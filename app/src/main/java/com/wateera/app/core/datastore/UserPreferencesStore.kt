@@ -55,6 +55,13 @@ class UserPreferencesStore @Inject constructor(
         )
     }
 
+    suspend fun setUserName(name: String) {
+        val clean = name.trim()
+        if (clean.isNotEmpty()) {
+            context.wateeraDataStore.edit { it[Keys.USER_NAME] = clean }
+        }
+    }
+
     suspend fun toggleLanguage() {
         context.wateeraDataStore.edit { p ->
             val current = p[Keys.LANGUAGE] ?: "ar"

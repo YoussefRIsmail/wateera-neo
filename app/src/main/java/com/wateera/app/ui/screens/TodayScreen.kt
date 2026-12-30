@@ -3,7 +3,6 @@ package com.wateera.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,6 +13,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,7 +26,9 @@ import com.wateera.app.R
 import com.wateera.app.core.database.HabitEntity
 import com.wateera.app.core.database.TaskEntity
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.core.util.DomainCalculators
 import com.wateera.app.ui.viewmodel.WateeraUiState
+import java.time.LocalDate
 
 @Composable
 fun TodayScreen(
@@ -36,9 +38,15 @@ fun TodayScreen(
     onTaskClick: (String) -> Unit,
     onToggleHabit: (HabitEntity) -> Unit,
     onOpenQuickCapture: () -> Unit,
-    onOpenInsights: () -> Unit
+    onOpenInsights: () -> Unit,
+    onOpenLifeHub: () -> Unit
 ) {
     val colors = WateeraTheme.colors
+    val isArabic = state.prefs.languageCode == "ar"
+    val formattedDate = remember(isArabic, state.prefs.dualHijriCalendar) {
+        DomainCalculators.formatDualDate(LocalDate.now(), isArabic, state.prefs.dualHijriCalendar)
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -55,7 +63,8 @@ fun TodayScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
@@ -65,11 +74,7 @@ fun TodayScreen(
                             .border(1.4.dp, colors.inkOutline, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = null,
-                            tint = colors.onSecondaryLilac
-                        )
+                        Icon(Icons.Rounded.Person, contentDescription = null, tint = colors.onSecondaryLilac)
                     }
                     Column {
                         Text(
@@ -80,15 +85,26 @@ fun TodayScreen(
                         Text(
                             text = state.prefs.userName,
                             style = MaterialTheme.typography.titleLarge,
-                            color = colors.textPrimary
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WateeraIconCircleButton(Icons.Rounded.Add, "Quick Capture", onOpenQuickCapture)
-                    WateeraIconCircleButton(Icons.Rounded.NotificationsNone, "Notifications", {})
+                    WateeraIconCircleButton(Icons.Rounded.Apps, stringResource(R.string.life_hub), onOpenLifeHub)
+                    WateeraIconCircleButton(Icons.Rounded.Add, stringResource(R.string.quick_capture), onOpenQuickCapture)
                 }
             }
+        }
+
+        // Dual Gregorian + Hijri Date Pill
+        item {
+            WateeraPillBadge(
+                text = formattedDate,
+                containerColor = colors.surfaceCard,
+                contentColor = colors.textSecondary
+            )
         }
 
         // Daily Momentum Hero Card
@@ -130,27 +146,28 @@ fun TodayScreen(
                         color = colors.textPrimary
                     )
                     Text(
-                        text = stringResource(R.string.momentum_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                    Text(
                         text = stringResource(R.string.streak_active, state.bestActiveStreak),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    WateeraPillButton(
-                        text = stringResource(R.string.review_day),
-                        onClick = onOpenInsights,
-                        showArrow = true
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WateeraPillButton(
+                            text = stringResource(R.string.review_day),
+                            onClick = onOpenInsights,
+                            showArrow = true
+                        )
+                        WateeraPillButton(
+                            text = stringResource(R.string.life_hub),
+                            onClick = onOpenLifeHub,
+                            filled = false
+                        )
+                    }
                 }
             }
         }
 
-        // Search & Filter Bar
+        // Search & Quick Capture Bar
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -189,13 +206,13 @@ fun TodayScreen(
                     border = BorderStroke(1.4.dp, colors.inkOutline)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Filter", tint = colors.onPrimaryEmerald)
+                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.quick_capture), tint = colors.onPrimaryEmerald)
                     }
                 }
             }
         }
 
-        // Today Priorities Section
+        // Today Priorities
         item {
             WateeraSectionHeader(
                 title = stringResource(R.string.today_priorities),
@@ -205,7 +222,7 @@ fun TodayScreen(
             )
         }
 
-        items(state.filteredTasks.take(5), key = { it.id }) { task ->
+        items(state.filteredTasks.take(6), key = { it.id }) { task ->
             WateeraOutlinedCard(
                 cornerRadius = 16.dp,
                 shadowOffset = 2.dp,
@@ -251,7 +268,7 @@ fun TodayScreen(
             }
         }
 
-        // Active Habits Section
+        // Active Habits
         item {
             Spacer(modifier = Modifier.height(4.dp))
             WateeraSectionHeader(
@@ -292,7 +309,7 @@ fun TodayScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Weekly target: ${habit.weeklyTargetDays} days · Streak: ${habit.currentStreak}",
+                            text = stringResource(R.string.habit_meta_format, habit.weeklyTargetDays, habit.currentStreak),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )

@@ -1,7 +1,9 @@
 package com.wateera.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -13,11 +15,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.core.util.DomainCalculators
 import com.wateera.app.ui.viewmodel.WateeraUiState
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -26,12 +30,17 @@ import java.util.Locale
 @Composable
 fun CalendarScreen(
     state: WateeraUiState,
+    onSelectDayOffset: (Int) -> Unit,
     onOpenQuickCapture: () -> Unit
 ) {
     val colors = WateeraTheme.colors
+    val context = LocalContext.current
+    val isArabic = state.prefs.languageCode == "ar"
+    val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
     val today = remember { LocalDate.now() }
-    val weekDays = remember(today) { (-2..4).map { today.plusDays(it.toLong()) } }
-    val nextEvent = state.events.firstOrNull()
+    val offsets = remember { (-2..4).toList() }
+    val dayEvents = state.eventsForSelectedDay
+    val nextEvent = dayEvents.firstOrNull() ?: state.events.firstOrNull()
 
     LazyColumn(
         modifier = Modifier
@@ -44,11 +53,10 @@ fun CalendarScreen(
             WateeraScreenHeader(
                 title = stringResource(R.string.nav_calendar),
                 onSearchClick = onOpenQuickCapture,
-                onNotificationClick = {}
+                onNotificationClick = onOpenQuickCapture
             )
         }
 
-        // Next Event Hero Card
         if (nextEvent != null) {
             item {
                 WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 20.dp) {
@@ -84,13 +92,19 @@ fun CalendarScreen(
                             color = colors.textSecondary
                         )
                         WateeraPillBadge(
-                            text = stringResource(R.string.starts_in_mins, 35),
+                            text = nextEvent.timeDisplay,
                             containerColor = colors.secondaryLilac,
                             contentColor = colors.onSecondaryLilac
                         )
                         WateeraPillButton(
-                            text = stringResource(R.string.join_meeting),
-                            onClick = {},
+                            text = stringResource(R.string.open_event_action),
+                            onClick = {
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "${nextEvent.title}\n${nextEvent.timeDisplay}\n${nextEvent.location}")
+                                }
+                                context.startActivity(Intent.createChooser(share, nextEvent.title))
+                            },
                             showArrow = true
                         )
                     }
@@ -98,7 +112,7 @@ fun CalendarScreen(
             }
         }
 
-        // Weekly Time-Block Grid
+        // Interactive 7-Day Time-Block Grid
         item {
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -106,28 +120,38 @@ fun CalendarScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        weekDays.forEach { day ->
-                            val isToday = day == today
+                        offsets.forEach { offset ->
+                            val day = today.plusDays(offset.toLong())
+                            val selected = offset == state.selectedCalendarDayOffset
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onSelectDayOffset(offset) }
+                                    .padding(horizontal = 4.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                                    text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
+                                        .size(30.dp)
                                         .clip(CircleShape)
-                                        .background(if (isToday) colors.primaryEmerald else colors.surfaceCard),
+                                        .background(if (selected) colors.primaryEmerald else colors.surfaceCard)
+                                        .border(
+                                            width = if (selected) 1.2.dp else 0.dp,
+                                            color = colors.inkOutline,
+                                            shape = CircleShape
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = day.dayOfMonth.toString(),
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (isToday) colors.onPrimaryEmerald else colors.textPrimary
+                                        color = if (selected) colors.onPrimaryEmerald else colors.textPrimary
                                     )
                                 }
                             }
@@ -136,9 +160,9 @@ fun CalendarScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(color = colors.dividerSubtle)
                     Spacer(modifier = Modifier.height(8.dp))
-                    val hours = listOf(9, 11, 14, 16)
+                    val hours = listOf(9, 10, 11, 14, 16)
                     hours.forEach { hour ->
-                        val slotEvent = state.events.firstOrNull { it.startHour == hour }
+                        val slotEvent = dayEvents.firstOrNull { it.startHour == hour }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -146,10 +170,10 @@ fun CalendarScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (hour < 12) "$hour am" else "${if (hour == 12) 12 else hour - 12} pm",
+                                text = DomainCalculators.formatHourLabel(hour, isArabic),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
-                                modifier = Modifier.width(46.dp)
+                                modifier = Modifier.width(50.dp)
                             )
                             if (slotEvent != null) {
                                 val (bg, fg) = when (slotEvent.toneIndex % 3) {
@@ -172,10 +196,7 @@ fun CalendarScreen(
                                     )
                                 }
                             } else {
-                                HorizontalDivider(
-                                    modifier = Modifier.weight(1f),
-                                    color = colors.dividerSubtle
-                                )
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = colors.dividerSubtle)
                             }
                         }
                     }
@@ -193,48 +214,48 @@ fun CalendarScreen(
             Spacer(modifier = Modifier.height(8.dp))
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    state.events.forEachIndexed { idx, event ->
-                        val dotColor = when (event.toneIndex % 3) {
-                            0 -> colors.primaryEmerald
-                            1 -> colors.onSecondaryLilac
-                            else -> colors.onTertiaryLime
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 5.dp)
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(dotColor)
-                                    .border(1.dp, colors.inkOutline, CircleShape)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = event.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = event.moduleLabel,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                                Text(
-                                    text = event.timeDisplay,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
+                    if (dayEvents.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.no_events_for_day),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary
+                        )
+                    } else {
+                        dayEvents.forEachIndexed { idx, event ->
+                            val dotColor = when (event.toneIndex % 3) {
+                                0 -> colors.primaryEmerald
+                                1 -> colors.onSecondaryLilac
+                                else -> colors.onTertiaryLime
                             }
-                        }
-                        if (idx < state.events.lastIndex) {
-                            HorizontalDivider(color = colors.dividerSubtle)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 5.dp)
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(dotColor)
+                                        .border(1.dp, colors.inkOutline, CircleShape)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = event.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(event.moduleLabel, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                    Text(event.timeDisplay, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                }
+                            }
+                            if (idx < dayEvents.lastIndex) {
+                                HorizontalDivider(color = colors.dividerSubtle)
+                            }
                         }
                     }
                 }

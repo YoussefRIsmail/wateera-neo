@@ -52,7 +52,6 @@ fun InsightsScreen(
             )
         }
 
-        // Segmented Time Range Pills
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ranges.forEachIndexed { idx, label ->
@@ -74,13 +73,11 @@ fun InsightsScreen(
             }
         }
 
-        // 2-Column KPI Bento Row
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Left Emerald Card: Habit Streak
                 WateeraOutlinedCard(
                     modifier = Modifier.weight(1f),
                     containerColor = colors.primaryEmerald,
@@ -97,7 +94,7 @@ fun InsightsScreen(
                         ) {
                             Icon(Icons.Rounded.LocalFireDepartment, null, tint = colors.onPrimaryEmerald)
                             WateeraPillBadge(
-                                text = "+18%",
+                                text = "${state.completedHabitsTodayCount}/${state.habits.size.coerceAtLeast(1)}",
                                 containerColor = colors.tertiaryLime,
                                 contentColor = colors.onTertiaryLime
                             )
@@ -108,7 +105,7 @@ fun InsightsScreen(
                             color = colors.onPrimaryEmerald.copy(alpha = 0.85f)
                         )
                         Text(
-                            text = stringResource(R.string.days_count, state.bestActiveStreak.coerceAtLeast(1)),
+                            text = stringResource(R.string.days_count, state.bestActiveStreak),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = colors.onPrimaryEmerald
@@ -118,14 +115,10 @@ fun InsightsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onPrimaryEmerald.copy(alpha = 0.75f)
                         )
-                        MiniSparkline(
-                            points = listOf(0.3f, 0.45f, 0.4f, 0.65f, 0.85f),
-                            lineColor = colors.tertiaryLime
-                        )
+                        MiniSparkline(listOf(0.3f, 0.45f, 0.4f, 0.65f, 0.85f), colors.tertiaryLime)
                     }
                 }
 
-                // Right Lilac Card: Task Completion
                 WateeraOutlinedCard(
                     modifier = Modifier.weight(1f),
                     containerColor = colors.secondaryLilac,
@@ -142,7 +135,7 @@ fun InsightsScreen(
                         ) {
                             Icon(Icons.Rounded.Bolt, null, tint = colors.onSecondaryLilac)
                             WateeraPillBadge(
-                                text = "+5%",
+                                text = "${state.completedTasksCount}/${state.tasks.size.coerceAtLeast(1)}",
                                 containerColor = colors.tertiaryLime,
                                 contentColor = colors.onTertiaryLime
                             )
@@ -163,16 +156,12 @@ fun InsightsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSecondaryLilac.copy(alpha = 0.75f)
                         )
-                        MiniSparkline(
-                            points = listOf(0.5f, 0.55f, 0.7f, 0.68f, 0.92f),
-                            lineColor = colors.onSecondaryLilac
-                        )
+                        MiniSparkline(listOf(0.5f, 0.55f, 0.7f, 0.68f, (state.taskCompletionPercent / 100f).coerceAtLeast(0.15f)), colors.onSecondaryLilac)
                     }
                 }
             }
         }
 
-        // Weekly Productivity Balance Chart Card
         item {
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(
@@ -201,7 +190,6 @@ fun InsightsScreen(
             }
         }
 
-        // Active Habits and Routines List
         item {
             Text(
                 text = stringResource(R.string.active_habits_routines),
@@ -225,12 +213,12 @@ fun InsightsScreen(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "${habit.currentStreak} Day streak",
+                                    text = stringResource(R.string.days_streak_label, habit.currentStreak),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.textPrimary
                                 )
                                 Text(
-                                    text = "Target ${habit.targetDays}",
+                                    text = stringResource(R.string.target_days_label, habit.targetDays),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -248,11 +236,7 @@ fun InsightsScreen(
 
 @Composable
 private fun MiniSparkline(points: List<Float>, lineColor: Color) {
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(26.dp)
-    ) {
+    Canvas(modifier = Modifier.fillMaxWidth().height(26.dp)) {
         if (points.size < 2) return@Canvas
         val stepX = size.width / (points.size - 1)
         val path = Path().apply {
@@ -275,11 +259,7 @@ private fun MultiSeriesChart(
     lilacColor: Color,
     limeColor: Color
 ) {
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(120.dp)
-    ) {
+    Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
         fun drawSeries(values: List<Float>, color: Color) {
             if (values.size < 2) return
             val stepX = size.width / (values.size - 1)
@@ -295,7 +275,6 @@ private fun MultiSeriesChart(
         drawSeries(lime, limeColor)
         drawSeries(lilac, lilacColor)
         drawSeries(emerald, emeraldColor)
-
         val peakIdx = 5
         val peakX = (size.width / (emerald.size - 1)) * peakIdx
         val peakY = size.height * (1f - emerald[peakIdx])

@@ -18,8 +18,13 @@ data class WateeraUiState(
     val tasks: List<TaskEntity> = emptyList(),
     val habits: List<HabitEntity> = emptyList(),
     val events: List<CalendarEventEntity> = emptyList(),
+    val notes: List<NoteEntity> = emptyList(),
+    val projects: List<ProjectEntity> = emptyList(),
+    val transactions: List<FinanceTransactionEntity> = emptyList(),
     val searchQuery: String = "",
-    val selectedTimeRange: Int = 0 // 0=Week, 1=Month, 2=Year
+    val selectedTimeRange: Int = 0,
+    val selectedCalendarDayOffset: Int = 0,
+    val lastDeletedTaskId: String? = null
 ) {
     val todayEpochDay: Long get() = LocalDate.now().toEpochDay()
     val completedTasksCount: Int get() = tasks.count { it.isCompleted }
@@ -28,12 +33,19 @@ data class WateeraUiState(
     val onTrackDailyItems: Int get() = completedTasksCount + completedHabitsTodayCount
     val taskCompletionPercent: Int get() = DomainCalculators.completionPercent(completedTasksCount, tasks.size)
     val bestActiveStreak: Int get() = habits.maxOfOrNull { it.currentStreak } ?: 0
+    val netFinanceMinorUnits: Long
+        get() = transactions.sumOf { if (it.isIncome) it.amountMinorUnits else -it.amountMinorUnits }
 
     val filteredTasks: List<TaskEntity>
         get() = if (searchQuery.isBlank()) tasks else tasks.filter {
             it.title.contains(searchQuery, ignoreCase = true) ||
-                it.lifeArea.contains(searchQuery, ignoreCase = true)
+                it.lifeArea.contains(searchQuery, ignoreCase = true) ||
+                it.notes.contains(searchQuery, ignoreCase = true)
         }
+
+    val selectedDayEpoch: Long get() = todayEpochDay + selectedCalendarDayOffset
+    val eventsForSelectedDay: List<CalendarEventEntity>
+        get() = events.filter { it.epochDay == selectedDayEpoch }
 }
 
 @HiltViewModel
@@ -44,42 +56,71 @@ class WateeraViewModel @Inject constructor(
 
     private val searchQuery = MutableStateFlow("")
     private val selectedTimeRange = MutableStateFlow(0)
+    private val selectedCalendarDayOffset = MutableStateFlow(0)
+    private val lastDeletedTaskId = MutableStateFlow<String?>(null)
 
-    val uiState: StateFlow<WateeraUiState> = combine(
-        prefsStore.prefsFlow,
+    private val dataFlow = combine(
         repository.observeTasks(),
         repository.observeHabits(),
         repository.observeEvents(),
-        searchQuery,
-        selectedTimeRange
-    ) { values ->
+        repository.observeNotes(),
+        repository.observeProjects(),
+        repository.observeTransactions()
+    ) { arr ->
         @Suppress("UNCHECKED_CAST")
+        DataBundle(
+            tasks = arr[0] as List<TaskEntity>,
+            habits = arr[1] as List<HabitEntity>,
+            events = arr[2] as List<CalendarEventEntity>,
+            notes = arr[3] as List<NoteEntity>,
+            projects = arr[4] as List<ProjectEntity>,
+            transactions = arr[5] as List<FinanceTransactionEntity>
+        )
+    }
+
+    val uiState: StateFlow<WateeraUiState> = combine(
+        prefsStore.prefsFlow,
+        dataFlow,
+        searchQuery,
+        selectedTimeRange,
+        selectedCalendarDayOffset,
+        lastDeletedTaskId
+    ) { arr ->
+        val bundle = arr[1] as DataBundle
         WateeraUiState(
-            prefs = values[0] as UserPrefs,
-            tasks = values[1] as List<TaskEntity>,
-            habits = values[2] as List<HabitEntity>,
-            events = values[3] as List<CalendarEventEntity>,
-            searchQuery = values[4] as String,
-            selectedTimeRange = values[5] as Int
+            prefs = arr[0] as UserPrefs,
+            tasks = bundle.tasks,
+            habits = bundle.habits,
+            events = bundle.events,
+            notes = bundle.notes,
+            projects = bundle.projects,
+            transactions = bundle.transactions,
+            searchQuery = arr[2] as String,
+            selectedTimeRange = arr[3] as Int,
+            selectedCalendarDayOffset = arr[4] as Int,
+            lastDeletedTaskId = arr[5] as String?
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WateeraUiState())
 
+    private data class DataBundle(
+        val tasks: List<TaskEntity>,
+        val habits: List<HabitEntity>,
+        val events: List<CalendarEventEntity>,
+        val notes: List<NoteEntity>,
+        val projects: List<ProjectEntity>,
+        val transactions: List<FinanceTransactionEntity>
+    )
+
     init {
-        viewModelScope.launch {
-            repository.ensureStarterTemplatesIfEmpty()
-        }
+        viewModelScope.launch { repository.ensureStarterTemplatesIfEmpty() }
     }
 
     fun observeTask(taskId: String): Flow<TaskEntity?> = repository.observeTask(taskId)
     fun observeSubtasks(taskId: String): Flow<List<SubtaskEntity>> = repository.observeSubtasks(taskId)
 
-    fun updateSearch(query: String) {
-        searchQuery.value = query
-    }
-
-    fun selectTimeRange(index: Int) {
-        selectedTimeRange.value = index
-    }
+    fun updateSearch(query: String) { searchQuery.value = query }
+    fun selectTimeRange(index: Int) { selectedTimeRange.value = index }
+    fun selectCalendarDayOffset(offset: Int) { selectedCalendarDayOffset.value = offset }
 
     fun toggleTask(task: TaskEntity) = viewModelScope.launch {
         repository.toggleTask(task.id, task.isCompleted)
@@ -87,6 +128,26 @@ class WateeraViewModel @Inject constructor(
 
     fun toggleTaskFavorite(task: TaskEntity) = viewModelScope.launch {
         repository.toggleTaskFavorite(task.id, task.isFavorite)
+    }
+
+    fun addSubtask(taskId: String, title: String, subtitle: String, toneIndex: Int) = viewModelScope.launch {
+        repository.addSubtask(taskId, title, subtitle, toneIndex)
+    }
+
+    fun softDeleteTask(taskId: String) = viewModelScope.launch {
+        repository.softDeleteTask(taskId)
+        lastDeletedTaskId.value = taskId
+    }
+
+    fun undoLastDelete() = viewModelScope.launch {
+        lastDeletedTaskId.value?.let { id ->
+            repository.restoreTask(id)
+            lastDeletedTaskId.value = null
+        }
+    }
+
+    fun clearLastDeleteBanner() {
+        lastDeletedTaskId.value = null
     }
 
     fun toggleSubtask(subtask: SubtaskEntity) = viewModelScope.launch {
@@ -97,37 +158,82 @@ class WateeraViewModel @Inject constructor(
         repository.toggleHabitToday(habit)
     }
 
+    fun advanceProject(project: ProjectEntity) = viewModelScope.launch {
+        repository.advanceProjectProgress(project)
+    }
+
+    fun addFinanceEntry(title: String, amountMinorUnits: Long, isIncome: Boolean, category: String) =
+        viewModelScope.launch {
+            if (title.isBlank() || amountMinorUnits <= 0L) return@launch
+            repository.saveTransaction(title, amountMinorUnits, isIncome, category)
+        }
+
     fun saveQuickCapture(
         title: String,
         moduleType: String,
         priority: String,
-        notes: String,
-        dueEpochDay: Long? = LocalDate.now().toEpochDay()
+        notes: String
+    ) = viewModelScope.launch {
+        if (title.isBlank()) return@launch
+        val today = LocalDate.now().toEpochDay()
+        when (moduleType) {
+            ItemModuleType.HABIT.name -> repository.saveHabit(
+                HabitEntity(title = title.trim(), category = priority, toneIndex = (0..2).random())
+            )
+            ItemModuleType.EVENT.name -> repository.saveEvent(
+                CalendarEventEntity(
+                    title = title.trim(),
+                    moduleLabel = priority,
+                    location = notes.ifBlank { "Local" },
+                    epochDay = today,
+                    startHour = 10,
+                    timeDisplay = "10:00 · ${notes.ifBlank { "Local" }}",
+                    toneIndex = (0..2).random()
+                )
+            )
+            ItemModuleType.NOTE.name -> repository.saveNote(
+                title = title.trim(),
+                content = notes.ifBlank { title.trim() }
+            )
+            ItemModuleType.PROJECT.name -> repository.saveProject(
+                name = title.trim(),
+                description = notes.trim()
+            )
+            else -> repository.saveTask(
+                TaskEntity(
+                    title = title.trim(),
+                    moduleType = moduleType,
+                    priority = priority,
+                    notes = notes.trim(),
+                    dueEpochDay = today
+                )
+            )
+        }
+    }
+
+    fun updateExistingTask(
+        existing: TaskEntity,
+        title: String,
+        priority: String,
+        location: String,
+        notes: String
     ) = viewModelScope.launch {
         if (title.isBlank()) return@launch
         repository.saveTask(
-            TaskEntity(
+            existing.copy(
                 title = title.trim(),
-                moduleType = moduleType,
                 priority = priority,
-                notes = notes.trim(),
-                dueEpochDay = dueEpochDay
+                locationLabel = location.trim(),
+                notes = notes.trim()
             )
         )
     }
 
-    fun updateExistingTask(existing: TaskEntity, title: String, priority: String, notes: String) =
-        viewModelScope.launch {
-            if (title.isBlank()) return@launch
-            repository.saveTask(
-                existing.copy(
-                    title = title.trim(),
-                    priority = priority,
-                    notes = notes.trim()
-                )
-            )
-        }
+    fun exportBackupJson(onReady: (String) -> Unit) = viewModelScope.launch {
+        onReady(repository.exportBackupJson())
+    }
 
+    fun setUserName(name: String) = viewModelScope.launch { prefsStore.setUserName(name) }
     fun toggleLanguage() = viewModelScope.launch { prefsStore.toggleLanguage() }
     fun cycleTheme() = viewModelScope.launch { prefsStore.cycleTheme() }
     fun cycleAccent() = viewModelScope.launch { prefsStore.cycleAccent() }

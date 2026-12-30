@@ -4,13 +4,15 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 import java.util.UUID
 
-enum class ItemModuleType { TASK, HABIT, EVENT, PROJECT, GOAL, NOTE, RESOURCE, FINANCE }
+enum class ItemModuleType { TASK, HABIT, EVENT, NOTE, PROJECT, FINANCE }
 enum class PriorityLevel { NONE, LOW, MEDIUM, HIGH, URGENT }
 enum class ItemStatus { INBOX, NEXT, SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED }
 enum class SyncState { LOCAL_ONLY, PENDING_UPLOAD, SYNCED, CONFLICT }
 
+@Serializable
 @Entity(
     tableName = "tasks",
     indices = [
@@ -41,6 +43,7 @@ data class TaskEntity(
     val syncState: String = SyncState.LOCAL_ONLY.name
 )
 
+@Serializable
 @Entity(
     tableName = "subtasks",
     foreignKeys = [
@@ -58,10 +61,11 @@ data class SubtaskEntity(
     val parentTaskId: String,
     val title: String,
     val subtitle: String = "",
-    val toneIndex: Int = 0, // 0=Emerald, 1=Lilac, 2=Lime
+    val toneIndex: Int = 0,
     val isCompleted: Boolean = false
 )
 
+@Serializable
 @Entity(
     tableName = "habits",
     indices = [Index(value = ["deletedAtUtc"])]
@@ -80,6 +84,7 @@ data class HabitEntity(
     val deletedAtUtc: Long? = null
 )
 
+@Serializable
 @Entity(
     tableName = "calendar_events",
     indices = [Index(value = ["epochDay"]), Index(value = ["deletedAtUtc"])]
@@ -90,13 +95,46 @@ data class CalendarEventEntity(
     val moduleLabel: String = "Work",
     val location: String = "",
     val epochDay: Long,
-    val startHour: Int, // 0..23
+    val startHour: Int,
     val durationMinutes: Int = 60,
     val timeDisplay: String,
     val toneIndex: Int = 0,
     val deletedAtUtc: Long? = null
 )
 
+@Serializable
+@Entity(
+    tableName = "notes",
+    indices = [Index(value = ["deletedAtUtc"]), Index(value = ["updatedAtUtc"])]
+)
+data class NoteEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val content: String,
+    val backlinksCsv: String = "",
+    val lifeArea: String = "Learning",
+    val isPinned: Boolean = false,
+    val updatedAtUtc: Long = System.currentTimeMillis(),
+    val deletedAtUtc: Long? = null
+)
+
+@Serializable
+@Entity(
+    tableName = "projects",
+    indices = [Index(value = ["deletedAtUtc"])]
+)
+data class ProjectEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val description: String = "",
+    val lifeArea: String = "Work",
+    val progressPercent: Int = 0,
+    val toneIndex: Int = 0,
+    val updatedAtUtc: Long = System.currentTimeMillis(),
+    val deletedAtUtc: Long? = null
+)
+
+@Serializable
 @Entity(
     tableName = "finance_transactions",
     indices = [Index(value = ["epochDay"]), Index(value = ["deletedAtUtc"])]
@@ -104,7 +142,6 @@ data class CalendarEventEntity(
 data class FinanceTransactionEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val title: String,
-    /** Stored strictly in integer minor units (e.g., piasters/cents) to avoid floating-point errors */
     val amountMinorUnits: Long,
     val currencyCode: String = "EGP",
     val isIncome: Boolean = false,

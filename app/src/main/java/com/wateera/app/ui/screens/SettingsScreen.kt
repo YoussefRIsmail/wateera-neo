@@ -1,5 +1,6 @@
 package com.wateera.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -7,11 +8,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wateera.app.R
@@ -21,15 +23,60 @@ import com.wateera.app.ui.viewmodel.WateeraUiState
 @Composable
 fun SettingsScreen(
     state: WateeraUiState,
+    onUpdateUserName: (String) -> Unit,
     onToggleLanguage: () -> Unit,
     onCycleTheme: () -> Unit,
     onCycleAccent: () -> Unit,
     onToggleHijri: (Boolean) -> Unit,
     onToggleBiometric: (Boolean) -> Unit,
-    onToggleFinance: (Boolean) -> Unit
+    onToggleFinance: (Boolean) -> Unit,
+    onExportJsonBackup: ((String) -> Unit) -> Unit
 ) {
     val colors = WateeraTheme.colors
     val prefs = state.prefs
+    val context = LocalContext.current
+
+    var showNameDialog by remember { mutableStateOf(false) }
+    var nameInput by remember(prefs.userName) { mutableStateOf(prefs.userName) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
+
+    if (showNameDialog) {
+        AlertDialog(
+            onDismissRequest = { showNameDialog = false },
+            title = { Text(stringResource(R.string.pref_profile_name)) },
+            text = {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onUpdateUserName(nameInput)
+                    showNameDialog = false
+                }) { Text(stringResource(R.string.action_save_changes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNameDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
+    if (showPrivacyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyDialog = false },
+            title = { Text(stringResource(R.string.pref_privacy)) },
+            text = { Text(stringResource(R.string.privacy_dialog_body)) },
+            confirmButton = {
+                TextButton(onClick = { showPrivacyDialog = false }) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -57,6 +104,16 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    SettingsRow(
+                        icon = Icons.Rounded.Person,
+                        tileBg = colors.surfaceMintTint,
+                        tileTint = colors.primaryEmerald,
+                        title = stringResource(R.string.pref_profile_name),
+                        subtitle = stringResource(R.string.pref_profile_name_desc),
+                        trailingText = prefs.userName,
+                        onClick = { showNameDialog = true }
+                    )
+                    HorizontalDivider(color = colors.dividerSubtle)
                     SettingsRow(
                         icon = Icons.Rounded.Language,
                         tileBg = colors.primaryEmerald,
@@ -127,8 +184,17 @@ fun SettingsScreen(
                         tileTint = colors.onPrimaryEmerald,
                         title = stringResource(R.string.pref_cloud_sync),
                         subtitle = stringResource(R.string.pref_cloud_sync_desc),
-                        trailingText = stringResource(R.string.local_first_badge),
-                        onClick = {}
+                        trailingText = stringResource(R.string.export_json_badge),
+                        onClick = {
+                            onExportJsonBackup { jsonText ->
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/json"
+                                    putExtra(Intent.EXTRA_SUBJECT, "wateera_backup.json")
+                                    putExtra(Intent.EXTRA_TEXT, jsonText)
+                                }
+                                context.startActivity(Intent.createChooser(intent, "Wateera Backup"))
+                            }
+                        }
                     )
                 }
             }
@@ -160,8 +226,13 @@ fun SettingsScreen(
                         tileBg = colors.primaryEmerald,
                         tileTint = colors.onPrimaryEmerald,
                         title = stringResource(R.string.pref_storage),
-                        subtitle = stringResource(R.string.pref_storage_desc),
-                        trailingText = "Room DB",
+                        subtitle = stringResource(
+                            R.string.pref_storage_desc,
+                            state.tasks.size,
+                            state.habits.size,
+                            state.notes.size
+                        ),
+                        trailingText = "v1.1.0",
                         onClick = {}
                     )
                     HorizontalDivider(color = colors.dividerSubtle)
@@ -171,8 +242,8 @@ fun SettingsScreen(
                         tileTint = colors.onSecondaryLilac,
                         title = stringResource(R.string.pref_privacy),
                         subtitle = stringResource(R.string.pref_privacy_desc),
-                        trailingText = "100% Private",
-                        onClick = {}
+                        trailingText = "100%",
+                        onClick = { showPrivacyDialog = true }
                     )
                 }
             }
@@ -220,9 +291,7 @@ private fun SettingsSwitchRow(
 ) {
     val colors = WateeraTheme.colors
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

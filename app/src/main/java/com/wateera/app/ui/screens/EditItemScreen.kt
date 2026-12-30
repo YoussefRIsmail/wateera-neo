@@ -20,13 +20,14 @@ import com.wateera.app.core.designsystem.WateeraTheme
 fun EditItemScreen(
     task: TaskEntity?,
     onBack: () -> Unit,
-    onSave: (TaskEntity, String, String, String) -> Unit
+    onSave: (TaskEntity, String, String, String, String) -> Unit
 ) {
     val colors = WateeraTheme.colors
     if (task == null) return
 
     var title by remember(task.id) { mutableStateOf(task.title) }
     var priority by remember(task.id) { mutableStateOf(task.priority) }
+    var location by remember(task.id) { mutableStateOf(task.locationLabel) }
     var notes by remember(task.id) { mutableStateOf(task.notes) }
 
     Column(
@@ -66,6 +67,13 @@ fun EditItemScreen(
         )
 
         CaptureFieldBlock(
+            label = stringResource(R.string.field_location),
+            helper = stringResource(R.string.field_location_helper),
+            value = location,
+            onValueChange = { location = it }
+        )
+
+        CaptureFieldBlock(
             label = stringResource(R.string.field_notes),
             helper = stringResource(R.string.field_notes_helper),
             value = notes,
@@ -86,7 +94,7 @@ fun EditItemScreen(
             WateeraPillButton(
                 text = stringResource(R.string.action_save_changes),
                 onClick = {
-                    onSave(task, title, priority, notes)
+                    onSave(task, title, priority, location, notes)
                     onBack()
                 },
                 filled = true,

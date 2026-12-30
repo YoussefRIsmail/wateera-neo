@@ -9,9 +9,11 @@ import androidx.room.RoomDatabase
         SubtaskEntity::class,
         HabitEntity::class,
         CalendarEventEntity::class,
+        NoteEntity::class,
+        ProjectEntity::class,
         FinanceTransactionEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class WateeraDatabase : RoomDatabase() {

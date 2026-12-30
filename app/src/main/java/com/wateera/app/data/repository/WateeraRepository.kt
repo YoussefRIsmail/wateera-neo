@@ -2,25 +2,58 @@ package com.wateera.app.data.repository
 
 import androidx.room.withTransaction
 import com.wateera.app.core.database.*
+import com.wateera.app.core.util.DomainCalculators
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+
+@Serializable
+data class WateeraBackupPayload(
+    val schemaVersion: Int = 2,
+    val exportedAtUtc: Long = System.currentTimeMillis(),
+    val tasks: List<TaskEntity>,
+    val habits: List<HabitEntity>,
+    val events: List<CalendarEventEntity>,
+    val notes: List<NoteEntity>,
+    val projects: List<ProjectEntity>,
+    val financeTransactions: List<FinanceTransactionEntity>
+)
 
 @Singleton
 class WateeraRepository @Inject constructor(
     private val db: WateeraDatabase,
     private val dao: WateeraDao
 ) {
+    private val json = Json { prettyPrint = true; encodeDefaults = true }
+
     fun observeTasks(): Flow<List<TaskEntity>> = dao.observeActiveTasks()
     fun observeTask(id: String): Flow<TaskEntity?> = dao.observeTaskById(id)
     fun observeSubtasks(taskId: String): Flow<List<SubtaskEntity>> = dao.observeSubtasks(taskId)
     fun observeHabits(): Flow<List<HabitEntity>> = dao.observeActiveHabits()
     fun observeEvents(): Flow<List<CalendarEventEntity>> = dao.observeEvents()
+    fun observeNotes(): Flow<List<NoteEntity>> = dao.observeNotes()
+    fun observeProjects(): Flow<List<ProjectEntity>> = dao.observeProjects()
     fun observeTransactions(): Flow<List<FinanceTransactionEntity>> = dao.observeFinanceTransactions()
 
     suspend fun saveTask(task: TaskEntity) {
         dao.upsertTask(task.copy(updatedAtUtc = System.currentTimeMillis()))
+    }
+
+    suspend fun addSubtask(parentTaskId: String, title: String, subtitle: String, toneIndex: Int) {
+        if (title.isBlank()) return
+        dao.upsertSubtask(
+            SubtaskEntity(
+                parentTaskId = parentTaskId,
+                title = title.trim(),
+                subtitle = subtitle.trim(),
+                toneIndex = toneIndex
+            )
+        )
     }
 
     suspend fun toggleTask(taskId: String, currentlyCompleted: Boolean) {
@@ -31,8 +64,20 @@ class WateeraRepository @Inject constructor(
         dao.setTaskFavorite(taskId, !currentlyFavorite, System.currentTimeMillis())
     }
 
+    suspend fun softDeleteTask(taskId: String) {
+        dao.softDeleteTask(taskId, System.currentTimeMillis())
+    }
+
+    suspend fun restoreTask(taskId: String) {
+        dao.restoreTask(taskId, System.currentTimeMillis())
+    }
+
     suspend fun toggleSubtask(subtaskId: String, currentlyCompleted: Boolean) {
         dao.setSubtaskCompleted(subtaskId, !currentlyCompleted)
+    }
+
+    suspend fun saveHabit(habit: HabitEntity) {
+        dao.upsertHabit(habit.copy(updatedAtUtc = System.currentTimeMillis()))
     }
 
     suspend fun toggleHabitToday(habit: HabitEntity) {
@@ -47,6 +92,64 @@ class WateeraRepository @Inject constructor(
                 updatedAtUtc = System.currentTimeMillis()
             )
         )
+    }
+
+    suspend fun saveEvent(event: CalendarEventEntity) {
+        dao.upsertEvent(event)
+    }
+
+    suspend fun saveNote(title: String, content: String, lifeArea: String = "Learning") {
+        val links = DomainCalculators.extractBacklinks(content)
+        dao.upsertNote(
+            NoteEntity(
+                title = title.trim(),
+                content = content.trim(),
+                backlinksCsv = links.joinToString(","),
+                lifeArea = lifeArea,
+                updatedAtUtc = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun saveProject(name: String, description: String, lifeArea: String = "Work", progress: Int = 10) {
+        dao.upsertProject(
+            ProjectEntity(
+                name = name.trim(),
+                description = description.trim(),
+                lifeArea = lifeArea,
+                progressPercent = progress.coerceIn(0, 100),
+                updatedAtUtc = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun advanceProjectProgress(project: ProjectEntity) {
+        val next = if (project.progressPercent >= 100) 0 else (project.progressPercent + 20).coerceAtMost(100)
+        dao.upsertProject(project.copy(progressPercent = next, updatedAtUtc = System.currentTimeMillis()))
+    }
+
+    suspend fun saveTransaction(title: String, amountMinorUnits: Long, isIncome: Boolean, category: String = "General") {
+        dao.upsertTransaction(
+            FinanceTransactionEntity(
+                title = title.trim(),
+                amountMinorUnits = amountMinorUnits,
+                isIncome = isIncome,
+                category = category,
+                epochDay = LocalDate.now().toEpochDay()
+            )
+        )
+    }
+
+    suspend fun exportBackupJson(): String {
+        val payload = WateeraBackupPayload(
+            tasks = dao.observeActiveTasks().first(),
+            habits = dao.observeActiveHabits().first(),
+            events = dao.observeEvents().first(),
+            notes = dao.observeNotes().first(),
+            projects = dao.observeProjects().first(),
+            financeTransactions = dao.observeFinanceTransactions().first()
+        )
+        return json.encodeToString(payload)
     }
 
     suspend fun ensureStarterTemplatesIfEmpty() {
@@ -165,12 +268,30 @@ class WateeraRepository @Inject constructor(
                         title = "Room Database Schema Review",
                         moduleLabel = "Backend Architecture",
                         location = "Office",
-                        epochDay = today,
+                        epochDay = today + 1,
                         startHour = 14,
                         durationMinutes = 45,
                         timeDisplay = "02:00 PM · 45m · Office",
                         toneIndex = 2
                     )
+                )
+            )
+            dao.upsertNote(
+                NoteEntity(
+                    title = "Wateera Architecture Principles",
+                    content = "Offline-first Room database linked with [[Daily Momentum]] and [[Biometric Security]].",
+                    backlinksCsv = "Daily Momentum,Biometric Security",
+                    lifeArea = "Work",
+                    isPinned = true
+                )
+            )
+            dao.upsertProject(
+                ProjectEntity(
+                    name = "Wateera Android v1.1 Release",
+                    description = "Tactile Outlined UI + Room v2 + Biometric Lock",
+                    lifeArea = "Work",
+                    progressPercent = 80,
+                    toneIndex = 0
                 )
             )
         }

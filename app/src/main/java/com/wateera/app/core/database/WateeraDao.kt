@@ -18,6 +18,9 @@ interface WateeraDao {
     suspend fun upsertTask(task: TaskEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSubtask(subtask: SubtaskEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSubtasks(subtasks: List<SubtaskEntity>)
 
     @Query("UPDATE tasks SET isCompleted = :completed, updatedAtUtc = :now WHERE id = :taskId")
@@ -32,6 +35,9 @@ interface WateeraDao {
     @Query("UPDATE tasks SET deletedAtUtc = :now, updatedAtUtc = :now WHERE id = :taskId")
     suspend fun softDeleteTask(taskId: String, now: Long)
 
+    @Query("UPDATE tasks SET deletedAtUtc = NULL, updatedAtUtc = :now WHERE id = :taskId")
+    suspend fun restoreTask(taskId: String, now: Long)
+
     @Query("SELECT * FROM habits WHERE deletedAtUtc IS NULL ORDER BY currentStreak DESC")
     fun observeActiveHabits(): Flow<List<HabitEntity>>
 
@@ -42,7 +48,22 @@ interface WateeraDao {
     fun observeEvents(): Flow<List<CalendarEventEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEvent(event: CalendarEventEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertEvents(events: List<CalendarEventEntity>)
+
+    @Query("SELECT * FROM notes WHERE deletedAtUtc IS NULL ORDER BY isPinned DESC, updatedAtUtc DESC")
+    fun observeNotes(): Flow<List<NoteEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNote(note: NoteEntity)
+
+    @Query("SELECT * FROM projects WHERE deletedAtUtc IS NULL ORDER BY updatedAtUtc DESC")
+    fun observeProjects(): Flow<List<ProjectEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProject(project: ProjectEntity)
 
     @Query("SELECT * FROM finance_transactions WHERE deletedAtUtc IS NULL ORDER BY epochDay DESC")
     fun observeFinanceTransactions(): Flow<List<FinanceTransactionEntity>>

@@ -32,6 +32,24 @@ fun WateeraRootScaffold(viewModel: WateeraViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "today"
+    val snackbarHostState = remember { SnackbarHostState() }
+    val trashMsg = stringResource(R.string.item_moved_to_trash)
+    val undoLabel = stringResource(R.string.action_undo)
+
+    LaunchedEffect(state.lastDeletedTaskId) {
+        if (state.lastDeletedTaskId != null) {
+            val res = snackbarHostState.showSnackbar(
+                message = trashMsg,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (res == SnackbarResult.ActionPerformed) {
+                viewModel.undoLastDelete()
+            } else {
+                viewModel.clearLastDeleteBanner()
+            }
+        }
+    }
 
     val tabs = remember {
         listOf(
@@ -61,12 +79,14 @@ fun WateeraRootScaffold(viewModel: WateeraViewModel) {
                     onTaskClick = { id -> navController.navigate("detail/$id") },
                     onToggleHabit = viewModel::toggleHabit,
                     onOpenQuickCapture = { navController.navigate("quick_capture") },
-                    onOpenInsights = { navController.navigate("insights") }
+                    onOpenInsights = { navController.navigate("insights") },
+                    onOpenLifeHub = { navController.navigate("life_hub") }
                 )
             }
             composable("calendar") {
                 CalendarScreen(
                     state = state,
+                    onSelectDayOffset = viewModel::selectCalendarDayOffset,
                     onOpenQuickCapture = { navController.navigate("quick_capture") }
                 )
             }
@@ -79,12 +99,23 @@ fun WateeraRootScaffold(viewModel: WateeraViewModel) {
             composable("settings") {
                 SettingsScreen(
                     state = state,
+                    onUpdateUserName = viewModel::setUserName,
                     onToggleLanguage = viewModel::toggleLanguage,
                     onCycleTheme = viewModel::cycleTheme,
                     onCycleAccent = viewModel::cycleAccent,
                     onToggleHijri = viewModel::setDualHijri,
                     onToggleBiometric = viewModel::setBiometricLock,
-                    onToggleFinance = viewModel::setFinanceEnabled
+                    onToggleFinance = viewModel::setFinanceEnabled,
+                    onExportJsonBackup = viewModel::exportBackupJson
+                )
+            }
+            composable("life_hub") {
+                LifeHubScreen(
+                    state = state,
+                    onBack = { navController.popBackStack() },
+                    onOpenQuickCapture = { navController.navigate("quick_capture") },
+                    onAdvanceProject = viewModel::advanceProject,
+                    onAddFinanceEntry = viewModel::addFinanceEntry
                 )
             }
             composable("quick_capture") {
@@ -105,10 +136,13 @@ fun WateeraRootScaffold(viewModel: WateeraViewModel) {
                 ItemDetailScreen(
                     task = task,
                     subtasks = subtasks,
+                    isArabic = state.prefs.languageCode == "ar",
                     onBack = { navController.popBackStack() },
                     onEdit = { id -> navController.navigate("edit/$id") },
                     onToggleFavorite = viewModel::toggleTaskFavorite,
-                    onToggleSubtask = viewModel::toggleSubtask
+                    onToggleSubtask = viewModel::toggleSubtask,
+                    onAddSubtask = { t, s -> viewModel.addSubtask(taskId, t, s, subtasks.size % 3) },
+                    onDeleteTask = viewModel::softDeleteTask
                 )
             }
             composable(
@@ -125,6 +159,14 @@ fun WateeraRootScaffold(viewModel: WateeraViewModel) {
             }
         }
 
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 86.dp)
+        )
+
         // Floating Outlined Pill Bottom Navigation Bar
         val colors = WateeraTheme.colors
         Box(
@@ -133,7 +175,6 @@ fun WateeraRootScaffold(viewModel: WateeraViewModel) {
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // Tactile bottom lip
             Box(
                 modifier = Modifier
                     .matchParentSize()

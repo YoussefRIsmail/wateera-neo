@@ -2,6 +2,8 @@ package com.wateera.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -57,7 +59,7 @@ fun QuickCaptureScreen(
         CaptureChipSelector(
             label = stringResource(R.string.field_module_type),
             helper = stringResource(R.string.field_module_helper),
-            options = listOf("TASK", "HABIT", "EVENT", "NOTE", "PROJECT", "GOAL"),
+            options = listOf("TASK", "HABIT", "EVENT", "NOTE", "PROJECT"),
             selected = moduleType,
             onSelect = { moduleType = it }
         )
@@ -143,11 +145,8 @@ internal fun CaptureChipSelector(
     val colors = WateeraTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(text = label, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            options.take(4).forEach { opt ->
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(options) { opt ->
                 val active = opt == selected
                 FilterChip(
                     selected = active,

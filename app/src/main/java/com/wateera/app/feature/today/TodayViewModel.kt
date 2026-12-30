@@ -84,7 +84,7 @@ class TodayViewModel @Inject constructor(
 
         val habitItems = core.habits.map { h ->
             val days = core.logs.filter { it.habitId == h.id }.map { it.epochDay }.toSet()
-            HabitItemUi(h, days.contains(todayEpoch), StreakAndAnalyticsEngine.currentStreak(days, todayEpoch))
+            HabitItemUi(h, days.contains(todayEpoch), StreakAndAnalyticsEngine.computeCurrentStreak(days, todayEpoch))
         }
 
         val dayTasks = core.tasks.filter { t ->

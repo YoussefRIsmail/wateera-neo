@@ -24,6 +24,7 @@ fun MoreScreen(
     onOpenInsights: () -> Unit,
     onOpenLifeHub: () -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenAdminBroadcast: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenNotifications: () -> Unit
@@ -80,6 +81,19 @@ fun MoreScreen(
                 subtitle = stringResource(R.string.more_trash_sub),
                 onClick = onOpenTrash
             )
+        }
+
+        if (com.wateera.app.core.notifications.AdminBroadcastManager.isMasterAdmin(prefs.userEmail)) {
+            item {
+                MoreActionCard(
+                    icon = Icons.Rounded.Campaign,
+                    tileBg = colors.tertiaryLime,
+                    tileTint = colors.onTertiaryLime,
+                    title = stringResource(R.string.admin_broadcast_title),
+                    subtitle = stringResource(R.string.admin_broadcast_row_desc),
+                    onClick = onOpenAdminBroadcast
+                )
+            }
         }
 
         item {

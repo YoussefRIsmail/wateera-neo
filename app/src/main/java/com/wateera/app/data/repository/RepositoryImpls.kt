@@ -73,7 +73,7 @@ class TaskRepositoryImpl @Inject constructor(
             syncDao.enqueue(SyncOperationEntity(entityType = "TASK", entityId = task.id, operation = "UPSERT"))
             if (nextDone) {
                 val baseDay = task.dueEpochDay ?: today
-                val nextDay = RecurrenceEngine.computeNextEpochDay(baseDay, task.recurrenceRule)
+                val nextDay = RecurrenceEngine.nextOccurrence(baseDay, task.recurrenceRule)
                 if (nextDay != null) {
                     val spawned = task.copy(
                         id = UUID.randomUUID().toString(),

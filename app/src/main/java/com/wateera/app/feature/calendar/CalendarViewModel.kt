@@ -48,7 +48,12 @@ class CalendarViewModel @Inject constructor(
             events = allEvents,
             dayEvents = forDay,
             dayTasks = tasksForDay,
-            conflictingIds = ConflictDetector.findConflictingEventIds(forDay),
+            conflictingIds = ConflictDetector.findOverlappingIds(
+                forDay.map { ev ->
+                    val startMin = ev.startHour * 60
+                    com.wateera.app.domain.engine.TimeSlot(ev.id, ev.epochDay, startMin, startMin + ev.durationMinutes)
+                }
+            ),
             eventDays = allEvents.map { it.epochDay }.toSet() + allTasks.mapNotNull { it.dueEpochDay }.toSet()
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarUiState())

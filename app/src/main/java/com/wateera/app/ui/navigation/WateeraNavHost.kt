@@ -76,12 +76,12 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
             composable("calendar") { CalendarScreen(isArabic = prefs.languageCode == "ar") }
             composable("insights") { InsightsScreen() }
             composable("settings") {
-                val updateState by shellVm.updateState.collectAsStateWithLifecycle()
+                val updateState by shellViewModel.updateState.collectAsStateWithLifecycle()
                 SettingsScreen(
                     prefs = prefs,
                     updateState = updateState,
-                    onToggleAutoUpdate = shellVm::setAutoCheckUpdates,
-                    onCheckForUpdates = { shellVm.checkForUpdates(manual = true) },
+                    onToggleAutoUpdate = shellViewModel::setAutoCheckUpdates,
+                    onCheckForUpdates = { shellViewModel.checkForUpdates(manual = true) },
                     onOpenTrash = { navController.navigate("trash") }
                 )
             }

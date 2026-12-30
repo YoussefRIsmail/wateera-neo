@@ -178,6 +178,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     composable("focus") {
                         FocusScreen(
                             isArabic = prefs.languageCode == "ar",
+                            onBack = { navController.popBackStack() },
                             onTaskClick = { navController.navigate("detail/$it") },
                             onOpenQuickCapture = { navController.navigate("quick_capture") },
                             onOpenSearch = { navController.navigate("search") },
@@ -187,6 +188,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     composable("notebook") {
                         NotebookScreen(
                             isArabic = prefs.languageCode == "ar",
+                            onBack = { navController.popBackStack() },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
@@ -221,6 +223,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     composable("quick_capture") {
                         QuickCaptureScreen(
                             prefillText = sharedIncomingText,
+                            isArabic = prefs.languageCode == "ar",
                             onBack = { onSharedConsumed(); navController.popBackStack() },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
@@ -240,6 +243,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     composable("edit/{taskId}", arguments = listOf(navArgument("taskId") { type = NavType.StringType })) { entry ->
                         EditItemScreen(
                             taskId = entry.arguments?.getString("taskId").orEmpty(),
+                            isArabic = prefs.languageCode == "ar",
                             onBack = { navController.popBackStack() },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }

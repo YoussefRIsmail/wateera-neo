@@ -27,6 +27,7 @@ import com.wateera.app.data.local.NoteEntity
 @Composable
 fun NotebookScreen(
     isArabic: Boolean = false,
+    onBack: () -> Unit = {},
     onOpenSearch: () -> Unit,
     onOpenNotifications: () -> Unit,
     viewModel: NotebookViewModel = hiltViewModel()
@@ -87,7 +88,7 @@ fun NotebookScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { WateeraScreenHeader(stringResource(R.string.nav_notebook), onSearchClick = onOpenSearch, onNotificationClick = onOpenNotifications) }
+        item { WateeraDetailTopBar(stringResource(R.string.nav_notebook), onBack, onOpenSearch, onOpenNotifications) }
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

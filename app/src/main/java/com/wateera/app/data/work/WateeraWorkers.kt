@@ -1,13 +1,15 @@
 package com.wateera.app.data.work
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
-import android.os.Build
+import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.work.*
+import com.wateera.app.MainActivity
 import com.wateera.app.R
 import com.wateera.app.core.notifications.AdminBroadcastManager
+import com.wateera.app.core.permissions.WateeraPermissionManager
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 
@@ -15,16 +17,30 @@ class WateeraReminderWorker(appContext: Context, params: WorkerParameters) : Wor
     override fun doWork(): Result {
         val title = inputData.getString(KEY_TITLE) ?: inputData.getString("title") ?: return Result.success()
         val body = inputData.getString(KEY_BODY) ?: inputData.getString("body").orEmpty()
-        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Wateera Reminders", NotificationManager.IMPORTANCE_HIGH))
+        WateeraPermissionManager.ensureAllNotificationChannels(applicationContext)
+        if (!WateeraPermissionManager.isNotificationPermissionGranted(applicationContext)) {
+            return Result.success()
         }
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val tapIntent = Intent(applicationContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pi = PendingIntent.getActivity(
+            applicationContext,
+            title.hashCode(),
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val n = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_wateera)
             .setColor(0xFF0D7A6E.toInt())
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setContentIntent(pi)
             .setAutoCancel(true)
             .build()
         manager.notify(title.hashCode(), n)
@@ -48,6 +64,11 @@ class WateeraReminderWorker(appContext: Context, params: WorkerParameters) : Wor
 
 class WateeraBroadcastWorker(appContext: Context, params: WorkerParameters) : Worker(appContext, params) {
     override fun doWork(): Result {
+        WateeraPermissionManager.ensureAllNotificationChannels(applicationContext)
+        // Do not consume/mark announcements as seen while notifications are blocked by OS
+        if (!WateeraPermissionManager.isNotificationPermissionGranted(applicationContext)) {
+            return Result.success()
+        }
         val latest = runBlocking { AdminBroadcastManager.fetchLatestAnnouncement() } ?: return Result.success()
         val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastSeen = prefs.getString(KEY_LAST_ID, "").orEmpty()

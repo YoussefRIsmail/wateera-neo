@@ -1,5 +1,10 @@
 package com.wateera.app.feature.onboarding
 
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,7 +34,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wateera.app.R
 import com.wateera.app.core.auth.GoogleAccountSyncManager
+import com.wateera.app.core.auth.GoogleSignInOutcome
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.core.permissions.WateeraPermissionManager
 import com.wateera.app.data.local.UserPrefs
 
 @Composable
@@ -47,15 +54,104 @@ fun OnboardingScreen(
     val isArabic = prefs.languageCode == "ar"
     val signedInToast = stringResource(R.string.google_signin_success)
     val skippedToast = stringResource(R.string.google_signin_skipped)
+    val netErrToast = stringResource(R.string.google_signin_network_err)
+    val sha1CopiedToast = stringResource(R.string.oauth_sha1_copied)
+    val notifEnabledToast = stringResource(R.string.perm_notif_granted_toast)
+
+    var notifGranted by remember { mutableStateOf(WateeraPermissionManager.isNotificationPermissionGranted(context)) }
+    var oauthHelpSha1 by remember { mutableStateOf<String?>(null) }
+    var manualGmail by remember { mutableStateOf(prefs.userEmail) }
+    var manualName by remember { mutableStateOf(prefs.userName) }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notifGranted = granted || WateeraPermissionManager.isNotificationPermissionGranted(context)
+        if (notifGranted) {
+            WateeraPermissionManager.ensureAllNotificationChannels(context)
+            Toast.makeText(context, notifEnabledToast, Toast.LENGTH_SHORT).show()
+        } else {
+            WateeraPermissionManager.openAppNotificationSettings(context)
+        }
+    }
 
     val googleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        GoogleAccountSyncManager.parseSignInResult(res.data).onSuccess { profile ->
-            onGoogleProfileSignedIn(profile.displayName, profile.email)
-            Toast.makeText(context, "$signedInToast (${profile.email})", Toast.LENGTH_SHORT).show()
-            onFinish()
-        }.onFailure { err ->
-            Toast.makeText(context, err.localizedMessage ?: skippedToast, Toast.LENGTH_SHORT).show()
+        when (val outcome = GoogleAccountSyncManager.parseSignInOutcome(context, res.data)) {
+            is GoogleSignInOutcome.Success -> {
+                onGoogleProfileSignedIn(outcome.profile.displayName, outcome.profile.email)
+                Toast.makeText(context, "$signedInToast (${outcome.profile.email})", Toast.LENGTH_SHORT).show()
+                onFinish()
+            }
+            is GoogleSignInOutcome.DeveloperError -> {
+                oauthHelpSha1 = outcome.sha1
+            }
+            GoogleSignInOutcome.Cancelled -> {
+                Toast.makeText(context, skippedToast, Toast.LENGTH_SHORT).show()
+            }
+            GoogleSignInOutcome.NetworkError -> {
+                Toast.makeText(context, netErrToast, Toast.LENGTH_LONG).show()
+            }
+            is GoogleSignInOutcome.OtherError -> {
+                Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
+            }
         }
+    }
+
+    // Smart OAuth Error 10 Recovery + Instant Manual Gmail Link Dialog
+    oauthHelpSha1?.let { sha1 ->
+        AlertDialog(
+            onDismissRequest = { oauthHelpSha1 = null },
+            title = { Text(stringResource(R.string.oauth_error10_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.oauth_error10_body), style = MaterialTheme.typography.bodySmall)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.surfaceMintTint,
+                        border = BorderStroke(1.dp, colors.inkOutline)
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Package: ${context.packageName}", style = MaterialTheme.typography.labelSmall, color = colors.textPrimary)
+                            Text("SHA-1: $sha1", style = MaterialTheme.typography.labelSmall, color = colors.primaryEmerald, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = manualName,
+                        onValueChange = { manualName = it },
+                        label = { Text(stringResource(R.string.pref_display_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = manualGmail,
+                        onValueChange = { manualGmail = it },
+                        label = { Text(stringResource(R.string.pref_account_email)) },
+                        placeholder = { Text("name@gmail.com") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cleanEmail = manualGmail.trim()
+                    if (cleanEmail.contains("@")) {
+                        val name = manualName.trim().ifBlank { cleanEmail.substringBefore("@") }
+                        onGoogleProfileSignedIn(name, cleanEmail)
+                        oauthHelpSha1 = null
+                        onFinish()
+                    }
+                }) { Text(stringResource(R.string.oauth_btn_link_now)) }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("SHA-1", sha1))
+                        Toast.makeText(context, sha1CopiedToast, Toast.LENGTH_SHORT).show()
+                    }) { Text(stringResource(R.string.oauth_btn_copy_sha1)) }
+                    TextButton(onClick = { oauthHelpSha1 = null }) { Text(stringResource(R.string.action_close)) }
+                }
+            }
+        )
     }
 
     Column(
@@ -122,6 +218,25 @@ fun OnboardingScreen(
                             Text(if (isArabic) theme.nameAr else theme.nameEn, style = MaterialTheme.typography.labelSmall, color = colors.textPrimary)
                         }
                     }
+                }
+                HorizontalDivider(color = colors.dividerSubtle)
+                // Live Notifications & Permissions Activation Row
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.perm_notif_title), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.perm_notif_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                    WateeraPillButton(
+                        text = if (notifGranted) stringResource(R.string.perm_status_enabled) else stringResource(R.string.perm_btn_enable),
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                WateeraPermissionManager.openAppNotificationSettings(context)
+                            }
+                        },
+                        filled = !notifGranted
+                    )
                 }
                 HorizontalDivider(color = colors.dividerSubtle)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

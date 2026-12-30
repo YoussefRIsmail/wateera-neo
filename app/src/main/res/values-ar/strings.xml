@@ -296,4 +296,35 @@
     <string name="action_open">فتح</string>
     <string name="smart_exit_message_count">لديك %1$d مهام متبقية اليوم. هل تود أخذ نسخة احتياطية على Google Drive أم الخروج الآن؟</string>
     <string name="smart_exit_message_done">أنجزت مهامك اليوم! هل تود حفظ نسخة احتياطية قبل مغادرة وتيرة؟</string>
+
+    <string name="channel_reminders_name">تذكيرات وتيرة</string>
+    <string name="channel_reminders_desc">تنبيهات المهام والمواعيد اليومية من تطبيق وتيرة</string>
+    <string name="test_notif_title">إشعارات وتيرة تعمل بنجاح</string>
+    <string name="test_notif_body">ممتاز! ستصلك الآن التذكيرات وإشعارات الإدارة الرسمية بانتظام على جهازك.</string>
+    <string name="test_notif_sent_toast">تم إرسال إشعار تجريبي! تحقق من شريط الإشعارات بالأعلى.</string>
+    <string name="test_notif_blocked_toast">الإشعارات غير مفعّلة. يرجى منح الإذن أولاً.</string>
+    <string name="section_permissions">الأذونات والإشعارات</string>
+    <string name="perm_notif_title">إذن الإشعارات</string>
+    <string name="perm_notif_desc">مطلوب على أندرويد 13+ لوصول التذكيرات والإشعارات الرسمية</string>
+    <string name="perm_notif_granted_toast">تم تفعيل الإشعارات بنجاح</string>
+    <string name="perm_status_enabled">مفعّلة</string>
+    <string name="perm_status_disabled">معطّلة</string>
+    <string name="perm_btn_enable">تفعيل</string>
+    <string name="perm_battery_title">العمل في الخلفية والبطارية</string>
+    <string name="perm_battery_desc">منع موفر البطارية من تأخير التذكيرات والإشعارات</string>
+    <string name="perm_status_unrestricted">غير مقيد</string>
+    <string name="perm_status_restricted">مقيد</string>
+    <string name="perm_test_notif_title">تجربة الإشعار الآن</string>
+    <string name="perm_test_notif_desc">اختبر وصول الإشعار وظهور أيقونة وتيرة في شريط الحالة فوراً</string>
+    <string name="perm_btn_test">اختبار</string>
+    <string name="perm_check_broadcast_title">فحص الإشعارات الرسمية الآن</string>
+    <string name="perm_check_broadcast_desc">التحقق الفوري من وجود إعلانات جديدة من الإدارة</string>
+    <string name="perm_check_broadcast_toast">جارٍ فحص الإشعارات الرسمية…</string>
+    <string name="google_signin_network_err">تعذر الاتصال بالإنترنت. تحقق من الشبكة وحاول مجدداً.</string>
+    <string name="oauth_error10_title">إعداد تسجيل دخول Google (خطأ 10)</string>
+    <string name="oauth_error10_body">لتفعيل تسجيل الدخول والنسخ السحابي على Google Drive لهذه النسخة الموقّعة، أضف اسم الحزمة وبصمة SHA-1 التالية في Google Cloud Console (Android OAuth 2.0 Client ID + تفعيل Google Drive API). ويمكنك ربط بريدك محلياً الآن فوراً:</string>
+    <string name="oauth_btn_copy_sha1">نسخ SHA-1</string>
+    <string name="oauth_btn_link_now">ربط الحساب الآن</string>
+    <string name="oauth_sha1_copied">تم نسخ بصمة SHA-1 إلى الحافظة</string>
+    <string name="oauth_sha1_row_title">بصمة SHA-1 للتطبيق (OAuth)</string>
 </resources>

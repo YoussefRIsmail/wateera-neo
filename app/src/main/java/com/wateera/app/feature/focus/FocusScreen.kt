@@ -29,6 +29,7 @@ import com.wateera.app.data.local.ItemStatus
 @Composable
 fun FocusScreen(
     isArabic: Boolean = false,
+    onBack: () -> Unit = {},
     onTaskClick: (String) -> Unit,
     onOpenQuickCapture: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -94,7 +95,7 @@ fun FocusScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { WateeraScreenHeader(stringResource(R.string.nav_focus), onSearchClick = onOpenSearch, onNotificationClick = onOpenNotifications) }
+        item { WateeraDetailTopBar(stringResource(R.string.nav_focus), onBack, onOpenSearch, onOpenNotifications) }
 
         // 4-Module Switcher: Tasks | Projects | Goals | Routines
         item {

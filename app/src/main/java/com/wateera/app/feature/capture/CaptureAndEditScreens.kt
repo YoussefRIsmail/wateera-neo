@@ -29,6 +29,7 @@ import java.time.LocalDate
 @Composable
 fun QuickCaptureScreen(
     prefillText: String = "",
+    isArabic: Boolean = false,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -55,11 +56,11 @@ fun QuickCaptureScreen(
         Text(stringResource(R.string.new_quick_capture_item), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
 
         TactileFieldBlock(stringResource(R.string.field_item_title), stringResource(R.string.field_title_helper), title) { title = it }
-        TactileDropdownField(stringResource(R.string.field_module_type), stringResource(R.string.field_module_helper), ItemModuleType.entries.map { it.name }, moduleType) { moduleType = it }
-        TactileDropdownField(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority) { priority = it }
-        TactileDropdownField(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Home", "Finance"), lifeArea) { lifeArea = it }
+        TactileDropdownField(stringResource(R.string.field_module_type), stringResource(R.string.field_module_helper), ItemModuleType.entries.map { it.name }, moduleType, { WateeraLabelFormatter.formatModuleType(it, isArabic) }) { moduleType = it }
+        TactileDropdownField(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority, { WateeraLabelFormatter.formatPriority(it, isArabic) }) { priority = it }
+        TactileDropdownField(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Home", "Finance", "Relationships"), lifeArea, { WateeraLabelFormatter.formatLifeArea(it, isArabic) }) { lifeArea = it }
         if (moduleType == ItemModuleType.TASK.name) {
-            TactileDropdownField(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence) { recurrence = it }
+            TactileDropdownField(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence, { WateeraLabelFormatter.formatRecurrence(it, isArabic) }) { recurrence = it }
         }
         TactileFieldBlock(stringResource(R.string.field_notes), stringResource(R.string.field_notes_helper), notes, minLines = 4) { notes = it }
 
@@ -78,6 +79,7 @@ fun QuickCaptureScreen(
 @Composable
 fun EditItemScreen(
     taskId: String,
+    isArabic: Boolean = false,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -108,10 +110,10 @@ fun EditItemScreen(
         Text(stringResource(R.string.edit_item), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
 
         TactileFieldBlock(stringResource(R.string.field_item_title), stringResource(R.string.field_title_helper), title) { title = it }
-        TactileDropdownField(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority) { priority = it }
+        TactileDropdownField(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority, { WateeraLabelFormatter.formatPriority(it, isArabic) }) { priority = it }
         TactileFieldBlock(stringResource(R.string.prop_due_date), "YYYY-MM-DD", dueDateIso) { dueDateIso = it }
-        TactileDropdownField(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Home", "Finance"), lifeArea) { lifeArea = it }
-        TactileDropdownField(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence) { recurrence = it }
+        TactileDropdownField(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Home", "Finance", "Relationships"), lifeArea, { WateeraLabelFormatter.formatLifeArea(it, isArabic) }) { lifeArea = it }
+        TactileDropdownField(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence, { WateeraLabelFormatter.formatRecurrence(it, isArabic) }) { recurrence = it }
         TactileFieldBlock(stringResource(R.string.field_location), stringResource(R.string.field_location_helper), location) { location = it }
         TactileFieldBlock(stringResource(R.string.field_notes), stringResource(R.string.field_notes_helper), notes, minLines = 4) { notes = it }
 
@@ -152,7 +154,7 @@ private fun TactileFieldBlock(label: String, helper: String, value: String, minL
 }
 
 @Composable
-private fun TactileDropdownField(label: String, helper: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
+private fun TactileDropdownField(label: String, helper: String, options: List<String>, selected: String, labelFormatter: (String) -> String = { it }, onSelect: (String) -> Unit) {
     val colors = WateeraTheme.colors
     val shape = RoundedCornerShape(14.dp)
     var expanded by remember { mutableStateOf(false) }
@@ -172,14 +174,14 @@ private fun TactileDropdownField(label: String, helper: String, options: List<St
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(selected, style = MaterialTheme.typography.bodyLarge, color = colors.textPrimary)
+                    Text(labelFormatter(selected), style = MaterialTheme.typography.bodyLarge, color = colors.textPrimary)
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = colors.textSecondary)
                 }
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 options.forEach { opt ->
                     DropdownMenuItem(
-                        text = { Text(opt, fontWeight = if (opt == selected) FontWeight.Bold else FontWeight.Normal) },
+                        text = { Text(labelFormatter(opt), fontWeight = if (opt == selected) FontWeight.Bold else FontWeight.Normal) },
                         onClick = { onSelect(opt); expanded = false }
                     )
                 }

@@ -296,4 +296,35 @@
     <string name="action_open">Open</string>
     <string name="smart_exit_message_count">You still have %1$d pending tasks for today. Would you like to back up to Google Drive or exit Wateera?</string>
     <string name="smart_exit_message_done">All caught up for today! Would you like to back up your data before leaving Wateera?</string>
+
+    <string name="channel_reminders_name">Wateera Reminders</string>
+    <string name="channel_reminders_desc">Task and schedule reminders from Wateera</string>
+    <string name="test_notif_title">Wateera Notifications Active</string>
+    <string name="test_notif_body">Great! Reminders and official announcements will now arrive reliably on your device.</string>
+    <string name="test_notif_sent_toast">Test notification sent! Check your status bar.</string>
+    <string name="test_notif_blocked_toast">Notifications are disabled. Please grant permission first.</string>
+    <string name="section_permissions">PERMISSIONS &amp; NOTIFICATIONS</string>
+    <string name="perm_notif_title">Notifications Permission</string>
+    <string name="perm_notif_desc">Required on Android 13+ for reminders and announcements</string>
+    <string name="perm_notif_granted_toast">Notifications enabled successfully</string>
+    <string name="perm_status_enabled">Enabled</string>
+    <string name="perm_status_disabled">Disabled</string>
+    <string name="perm_btn_enable">Enable</string>
+    <string name="perm_battery_title">Background Delivery</string>
+    <string name="perm_battery_desc">Prevent battery saver from delaying reminders &amp; alerts</string>
+    <string name="perm_status_unrestricted">Unrestricted</string>
+    <string name="perm_status_restricted">Restricted</string>
+    <string name="perm_test_notif_title">Test Notification Now</string>
+    <string name="perm_test_notif_desc">Verify status bar icon and alert delivery immediately</string>
+    <string name="perm_btn_test">Test</string>
+    <string name="perm_check_broadcast_title">Check Official Alerts</string>
+    <string name="perm_check_broadcast_desc">Fetch latest announcements from Wateera now</string>
+    <string name="perm_check_broadcast_toast">Checking for new announcements…</string>
+    <string name="google_signin_network_err">Network error. Check your internet connection and try again.</string>
+    <string name="oauth_error10_title">Google Sign-In Setup (Error 10)</string>
+    <string name="oauth_error10_body">To enable Google Drive Cloud Sign-In for this signed APK, register the Package Name and SHA-1 below in Google Cloud Console (Android OAuth 2.0 Client ID + Google Drive API). You can also link your Gmail profile locally right now:</string>
+    <string name="oauth_btn_copy_sha1">Copy SHA-1</string>
+    <string name="oauth_btn_link_now">Link Account Now</string>
+    <string name="oauth_sha1_copied">SHA-1 fingerprint copied to clipboard</string>
+    <string name="oauth_sha1_row_title">App SHA-1 Fingerprint (OAuth)</string>
 </resources>

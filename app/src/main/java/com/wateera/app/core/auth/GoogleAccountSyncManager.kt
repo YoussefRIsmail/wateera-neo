@@ -3,27 +3,40 @@ package com.wateera.app.core.auth
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 data class SignedInGoogleProfile(
     val displayName: String,
     val email: String
 )
 
+sealed interface GoogleSignInOutcome {
+    data class Success(val profile: SignedInGoogleProfile) : GoogleSignInOutcome
+    data class DeveloperError(val sha1: String, val packageName: String) : GoogleSignInOutcome
+    data object Cancelled : GoogleSignInOutcome
+    data object NetworkError : GoogleSignInOutcome
+    data class OtherError(val code: Int, val message: String) : GoogleSignInOutcome
+}
+
 /**
  * Free per-user Google Sign-In + Google Drive AppData (hidden personal folder) backup/restore.
- * Every user's data is saved privately inside their own free Google Drive quota (zero server cost, zero Firebase billing).
+ * Includes live APK SHA-1 fingerprint inspection to diagnose and resolve OAuth Error 10 cleanly.
  */
 object GoogleAccountSyncManager {
     private const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
@@ -40,6 +53,25 @@ object GoogleAccountSyncManager {
         return GoogleSignIn.getClient(context, gso)
     }
 
+    fun getAppSigningSha1(context: Context): String = runCatching {
+        val pm = context.packageManager
+        val sigBytes: ByteArray = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            val signingInfo = info.signingInfo
+            val sigs = if (signingInfo?.hasMultipleSigners() == true) {
+                signingInfo.apkContentsSigners
+            } else {
+                signingInfo?.signingCertificateHistory
+            }
+            sigs?.firstOrNull()?.toByteArray() ?: return "UNAVAILABLE"
+        } else {
+            val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+            info.signatures?.firstOrNull()?.toByteArray() ?: return "UNAVAILABLE"
+        }
+        val digest = MessageDigest.getInstance("SHA-1").digest(sigBytes)
+        digest.joinToString(":") { "%02X".format(it) }
+    }.getOrDefault("UNAVAILABLE")
+
     fun getLastSignedInProfile(context: Context): SignedInGoogleProfile? {
         val acc = GoogleSignIn.getLastSignedInAccount(context) ?: return null
         val email = acc.email?.trim().orEmpty()
@@ -48,6 +80,37 @@ object GoogleAccountSyncManager {
             displayName = acc.displayName?.takeIf { it.isNotBlank() } ?: email.substringBefore("@"),
             email = email
         )
+    }
+
+    fun parseSignInOutcome(context: Context, data: Intent?): GoogleSignInOutcome {
+        return try {
+            val task = GoogleSignIn.getSignedInAccountFromIntent(data)
+            val account = task.getResult(ApiException::class.java)
+            val email = account.email?.trim().orEmpty()
+            if (email.isBlank()) {
+                GoogleSignInOutcome.OtherError(-1, "Google account email unavailable")
+            } else {
+                GoogleSignInOutcome.Success(
+                    SignedInGoogleProfile(
+                        displayName = account.displayName?.takeIf { it.isNotBlank() } ?: email.substringBefore("@"),
+                        email = email
+                    )
+                )
+            }
+        } catch (e: ApiException) {
+            when (e.statusCode) {
+                CommonStatusCodes.DEVELOPER_ERROR -> GoogleSignInOutcome.DeveloperError(
+                    sha1 = getAppSigningSha1(context),
+                    packageName = context.packageName
+                )
+                GoogleSignInStatusCodes.SIGN_IN_CANCELLED,
+                CommonStatusCodes.CANCELED -> GoogleSignInOutcome.Cancelled
+                CommonStatusCodes.NETWORK_ERROR -> GoogleSignInOutcome.NetworkError
+                else -> GoogleSignInOutcome.OtherError(e.statusCode, e.localizedMessage ?: "Error ${e.statusCode}")
+            }
+        } catch (t: Throwable) {
+            GoogleSignInOutcome.OtherError(-1, t.localizedMessage ?: "Sign-in failed")
+        }
     }
 
     fun parseSignInResult(data: Intent?): Result<SignedInGoogleProfile> = runCatching {

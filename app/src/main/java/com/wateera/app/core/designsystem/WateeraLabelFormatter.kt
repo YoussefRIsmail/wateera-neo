@@ -67,4 +67,15 @@ object WateeraLabelFormatter {
         "FINANCE" -> if (isArabic) "مالية" else "Finance"
         else -> code
     }
+
+    fun formatModuleType(code: String, isArabic: Boolean): String = when (code.uppercase()) {
+        "TASK" -> if (isArabic) "مهمة" else "Task"
+        "HABIT" -> if (isArabic) "عادة" else "Habit"
+        "EVENT" -> if (isArabic) "موعد" else "Event"
+        "NOTE" -> if (isArabic) "ملاحظة" else "Note"
+        "PROJECT" -> if (isArabic) "مشروع" else "Project"
+        "GOAL" -> if (isArabic) "هدف" else "Goal"
+        "RESOURCE" -> if (isArabic) "مرجع" else "Resource"
+        else -> code
+    }
 }

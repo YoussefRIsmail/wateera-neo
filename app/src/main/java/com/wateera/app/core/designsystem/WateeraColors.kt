@@ -38,7 +38,7 @@ val WateeraThemeCatalog: List<WateeraThemePresetInfo> = listOf(
     WateeraThemePresetInfo("EMERALD", "Wateera Mint", "نعناع وتيرة", "Signature Tactile", Color(0xFF0D7A6E), Color(0xFFF1E4FF), Color(0xFFF3FAF8)),
     WateeraThemePresetInfo("NORD", "Nordic Frost", "صقيع الشمال", "Obsidian Nord", Color(0xFF3B6E8C), Color(0xFFE5EDF5), Color(0xFFF2F6FA)),
     WateeraThemePresetInfo("CATPPUCCIN", "Catppuccin Pastel", "كاتبوتشينو باستيل", "AnuPpuccin", Color(0xFF7287FD), Color(0xFFF2E2FF), Color(0xFFF6F4FB)),
-    WateeraThemePresetInfo("THINGS", "Things Clean Blue", "أزرق Things النقي", "Things 3", Color(0xFF2563EB), Color(0xFFDBEAFE), Color(0xFFF5F8FC)),
+    WateeraThemePresetInfo("THINGS", "Things Clean Blue", "الأزرق النقي", "Things 3", Color(0xFF2563EB), Color(0xFFDBEAFE), Color(0xFFF5F8FC)),
     WateeraThemePresetInfo("EVERFOREST", "Everforest Sage", "غابة المريمية", "Everforest", Color(0xFF4D7C5D), Color(0xFFE6F2D9), Color(0xFFF8F6EE)),
     WateeraThemePresetInfo("ROSE_PINE", "Rosé Pine Dawn", "ورد الصنوبر", "Rosé Pine", Color(0xFFB4637A), Color(0xFFFBE7EE), Color(0xFFFAF4ED)),
     WateeraThemePresetInfo("TOKYO_NIGHT", "Tokyo Night", "ليل طوكيو", "Tokyo Night", Color(0xFF4F46E5), Color(0xFFE0E7FF), Color(0xFFF3F5FC)),

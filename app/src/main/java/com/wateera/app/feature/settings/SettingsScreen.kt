@@ -32,12 +32,16 @@ fun SettingsScreen(
     onToggleAutoUpdate: (Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onOpenTrash: () -> Unit,
+    onOpenAdminBroadcast: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
     val context = LocalContext.current
     var showNameDialog by remember { mutableStateOf(false) }
+    var showEmailDialog by remember { mutableStateOf(false) }
+    var draftEmail by remember(prefs.userEmail) { mutableStateOf(prefs.userEmail) }
+    val isMasterAdmin = com.wateera.app.core.notifications.AdminBroadcastManager.isMasterAdmin(prefs.userEmail)
     var nameInput by remember(prefs.userName) { mutableStateOf(prefs.userName) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
 
@@ -76,6 +80,17 @@ fun SettingsScreen(
             dismissButton = { TextButton({ showNameDialog = false }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
+    
+    if (showEmailDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmailDialog = false },
+            title = { Text(stringResource(R.string.pref_account_email)) },
+            text = { OutlinedTextField(draftEmail, { draftEmail = it }, singleLine = true, placeholder = { Text("name@example.com") }) },
+            confirmButton = { TextButton({ viewModel.setUserEmail(draftEmail); showEmailDialog = false }) { Text(stringResource(R.string.action_save_changes)) } },
+            dismissButton = { TextButton({ showEmailDialog = false }) { Text(stringResource(R.string.action_cancel)) } }
+        )
+    }
+
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
@@ -143,7 +158,7 @@ fun SettingsScreen(
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     SetSwitch(Icons.Rounded.Fingerprint, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.pref_app_lock), stringResource(R.string.pref_app_lock_desc), prefs.biometricLockEnabled, viewModel::setBiometricLock)
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.Storage, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_storage), stringResource(R.string.pref_storage_desc, stats.tasksCount, stats.habitsCount, stats.notesCount), "v3.0.0") {}
+                    SetRow(Icons.Rounded.Storage, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_storage), stringResource(R.string.pref_storage_desc, stats.tasksCount, stats.habitsCount, stats.notesCount), "v${com.wateera.app.BuildConfig.VERSION_NAME}") {}
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetSwitch(Icons.Rounded.SystemUpdate, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_auto_update), stringResource(R.string.pref_auto_update_desc), prefs.autoCheckUpdates, onToggleAutoUpdate)
                     HorizontalDivider(color = colors.dividerSubtle)
@@ -157,6 +172,13 @@ fun SettingsScreen(
                     SetRow(Icons.Rounded.Refresh, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_check_updates), stringResource(R.string.pref_check_updates_desc), updateTrailing, onCheckForUpdates)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Shield, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_privacy), stringResource(R.string.pref_privacy_desc), "100%") { showPrivacyDialog = true }
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    SetRow(Icons.Rounded.Email, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_account_email), stringResource(R.string.pref_account_email_desc), prefs.userEmail.ifBlank { "—" }) { showEmailDialog = true }
+                    if (isMasterAdmin) {
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        SetRow(Icons.Rounded.Campaign, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.admin_broadcast_title), stringResource(R.string.admin_broadcast_row_desc), "ADMIN", onOpenAdminBroadcast)
+                    }
+
                 }
             }
         }

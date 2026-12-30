@@ -3,50 +3,75 @@ package com.wateera.app.feature.calendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wateera.app.data.local.CalendarEventEntity
+import com.wateera.app.data.local.TaskEntity
 import com.wateera.app.domain.engine.ConflictDetector
-import com.wateera.app.domain.engine.TimeSlot
 import com.wateera.app.domain.repository.CalendarRepository
+import com.wateera.app.domain.repository.TaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
+enum class CalendarViewMode { DAY, WEEK, MONTH, AGENDA }
+
 data class CalendarUiState(
-    val events: List<CalendarEventEntity> = emptyList(),
+    val viewMode: CalendarViewMode = CalendarViewMode.WEEK,
     val selectedDayOffset: Int = 0,
-    val conflictingIds: Set<String> = emptySet()
-) {
-    val selectedEpochDay: Long get() = LocalDate.now().toEpochDay() + selectedDayOffset
-    val dayEvents: List<CalendarEventEntity> get() = events.filter { it.epochDay == selectedEpochDay }
-}
+    val events: List<CalendarEventEntity> = emptyList(),
+    val dayEvents: List<CalendarEventEntity> = emptyList(),
+    val dayTasks: List<TaskEntity> = emptyList(),
+    val conflictingIds: Set<String> = emptySet(),
+    val eventDays: Set<Long> = emptySet()
+)
 
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
-    private val calendarRepo: CalendarRepository
+    private val calendarRepo: CalendarRepository,
+    private val taskRepo: TaskRepository
 ) : ViewModel() {
-    private val dayOffsetFlow = MutableStateFlow(0)
+    private val _selectedDayOffset = MutableStateFlow(0)
+    private val _viewMode = MutableStateFlow(CalendarViewMode.WEEK)
 
-    val uiState: StateFlow<CalendarUiState> = combine(calendarRepo.observeEvents(), dayOffsetFlow) { events, offset ->
-        val slots = events.map { TimeSlot(it.id, it.epochDay, it.startHour * 60, it.startHour * 60 + it.durationMinutes) }
-        CalendarUiState(events, offset, ConflictDetector.findOverlappingIds(slots))
+    val uiState: StateFlow<CalendarUiState> = combine(
+        calendarRepo.observeEvents(),
+        taskRepo.observeActive(),
+        _selectedDayOffset,
+        _viewMode
+    ) { allEvents, allTasks, offset, mode ->
+        val selectedEpoch = LocalDate.now().plusDays(offset.toLong()).toEpochDay()
+        val forDay = allEvents.filter { it.epochDay == selectedEpoch }
+        val tasksForDay = allTasks.filter { it.dueEpochDay == selectedEpoch }
+        CalendarUiState(
+            viewMode = mode,
+            selectedDayOffset = offset,
+            events = allEvents,
+            dayEvents = forDay,
+            dayTasks = tasksForDay,
+            conflictingIds = ConflictDetector.findConflictingEventIds(forDay),
+            eventDays = allEvents.map { it.epochDay }.toSet() + allTasks.mapNotNull { it.dueEpochDay }.toSet()
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarUiState())
 
-    fun selectDayOffset(offset: Int) { dayOffsetFlow.value = offset }
+    fun selectDayOffset(offset: Int) { _selectedDayOffset.value = offset }
+    fun selectViewMode(mode: CalendarViewMode) { _viewMode.value = mode }
 
-    fun addEvent(title: String, location: String, hour: Int) = viewModelScope.launch {
+    fun addEvent(title: String, location: String, moduleLabel: String, startHour: Int, durationMinutes: Int = 60) = viewModelScope.launch {
         if (title.isBlank()) return@launch
-        val safeHour = hour.coerceIn(0, 23)
-        val day = uiState.value.selectedEpochDay
+        val clampedHour = startHour.coerceIn(6, 22)
+        val epoch = LocalDate.now().plusDays(_selectedDayOffset.value.toLong()).toEpochDay()
+        val amPm = if (clampedHour < 12) "AM" else "PM"
+        val displayH = when { clampedHour == 0 -> 12; clampedHour > 12 -> clampedHour - 12; else -> clampedHour }
         calendarRepo.saveEvent(
             CalendarEventEntity(
                 title = title.trim(),
-                moduleLabel = "Personal",
+                moduleLabel = moduleLabel.ifBlank { "Work" },
                 location = location.trim().ifBlank { "Local" },
-                epochDay = day,
-                startHour = safeHour,
-                timeDisplay = String.format("%02d:00 · %s", safeHour, location.ifBlank { "Local" }),
-                toneIndex = (0..2).random()
+                epochDay = epoch,
+                startHour = clampedHour,
+                durationMinutes = durationMinutes.coerceIn(15, 240),
+                timeDisplay = String.format("%02d:00 %s · %dm", displayH, amPm, durationMinutes),
+                toneIndex = clampedHour % 3
             )
         )
     }

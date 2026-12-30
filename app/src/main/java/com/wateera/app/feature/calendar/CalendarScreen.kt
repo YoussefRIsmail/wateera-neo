@@ -1,11 +1,14 @@
 package com.wateera.app.feature.calendar
 
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -19,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,12 +30,17 @@ import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
 import com.wateera.app.domain.engine.DomainCalculators
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 @Composable
 fun CalendarScreen(
     isArabic: Boolean,
+    onOpenSearch: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onTaskClick: (String) -> Unit,
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -46,6 +55,7 @@ fun CalendarScreen(
     var showAddEvent by remember { mutableStateOf(false) }
     var evTitle by remember { mutableStateOf("") }
     var evLoc by remember { mutableStateOf("") }
+    var evArea by remember { mutableStateOf("Work") }
     var evHour by remember { mutableStateOf("10") }
 
     if (showAddEvent) {
@@ -56,12 +66,13 @@ fun CalendarScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(evTitle, { evTitle = it }, label = { Text(stringResource(R.string.field_item_title)) }, singleLine = true)
                     OutlinedTextField(evLoc, { evLoc = it }, label = { Text(stringResource(R.string.field_location)) }, singleLine = true)
+                    OutlinedTextField(evArea, { evArea = it }, label = { Text(stringResource(R.string.field_life_area)) }, singleLine = true)
                     OutlinedTextField(evHour, { evHour = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.event_hour_hint)) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.addEvent(evTitle, evLoc, evHour.toIntOrNull() ?: 10)
+                    viewModel.addEvent(evTitle, evLoc, evArea, evHour.toIntOrNull() ?: 10)
                     evTitle = ""; evLoc = ""; showAddEvent = false
                 }) { Text(stringResource(R.string.action_save_capture)) }
             },
@@ -71,11 +82,40 @@ fun CalendarScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(colors.canvasBg),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { WateeraScreenHeader(stringResource(R.string.nav_calendar), onSearchClick = { showAddEvent = true }, onNotificationClick = { showAddEvent = true }) }
+        item { WateeraScreenHeader(stringResource(R.string.nav_plan), onSearchClick = onOpenSearch, onNotificationClick = onOpenNotifications) }
 
+        // View Mode Switcher (Day / Week / Month / Agenda per Section 6.3)
+        item {
+            val modes = listOf(
+                CalendarViewMode.DAY to R.string.cal_view_day,
+                CalendarViewMode.WEEK to R.string.cal_view_week,
+                CalendarViewMode.MONTH to R.string.cal_view_month,
+                CalendarViewMode.AGENDA to R.string.cal_view_agenda
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(modes) { (mode, resId) ->
+                    val selected = state.viewMode == mode
+                    Surface(
+                        onClick = { viewModel.selectViewMode(mode) },
+                        shape = CircleShape,
+                        color = if (selected) colors.primaryEmerald else colors.surfaceCard,
+                        border = BorderStroke(1.3.dp, colors.inkOutline)
+                    ) {
+                        Text(
+                            stringResource(resId),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) colors.onPrimaryEmerald else colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Screenshot 1 NEXT EVENT Hero Card
         if (nextEvent != null) {
             val hasConflict = state.conflictingIds.contains(nextEvent.id)
             item {
@@ -91,7 +131,7 @@ fun CalendarScreen(
                             }
                         }
                         Text(nextEvent.title, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-                        Text(nextEvent.location, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text("${nextEvent.moduleLabel} · ${nextEvent.location}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         WateeraPillBadge(nextEvent.timeDisplay, colors.secondaryLilac, colors.onSecondaryLilac)
                         WateeraPillButton(stringResource(R.string.open_event_action), {
                             val share = Intent(Intent.ACTION_SEND).apply {
@@ -105,39 +145,43 @@ fun CalendarScreen(
             }
         }
 
-        item {
-            WateeraOutlinedCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        offsets.forEach { offset ->
-                            val day = today.plusDays(offset.toLong())
-                            val selected = offset == state.selectedDayOffset
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { viewModel.selectDayOffset(offset) }.padding(4.dp)
-                            ) {
-                                Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                                Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(if (selected) colors.primaryEmerald else colors.surfaceCard).border(if (selected) 1.2.dp else 0.dp, colors.inkOutline, CircleShape), contentAlignment = Alignment.Center) {
-                                    Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.labelMedium, color = if (selected) colors.onPrimaryEmerald else colors.textPrimary)
+        // MONTH VIEW GRID
+        if (state.viewMode == CalendarViewMode.MONTH) {
+            item {
+                val ym = YearMonth.from(today.plusDays(state.selectedDayOffset.toLong()))
+                val daysInMonth = ym.lengthOfMonth()
+                val firstDayOfMonth = ym.atDay(1)
+                val selectedDate = today.plusDays(state.selectedDayOffset.toLong())
+                WateeraOutlinedCard(cornerRadius = 18.dp) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "${ym.month.getDisplayName(TextStyle.FULL, locale)} ${ym.year}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary
+                        )
+                        val weeks = (1..daysInMonth).chunked(7)
+                        weeks.forEach { week ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                week.forEach { dayNum ->
+                                    val date = ym.atDay(dayNum)
+                                    val isSel = date == selectedDate
+                                    val hasItems = state.eventDays.contains(date.toEpochDay())
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
+                                            val diff = ChronoUnit.DAYS.between(today, date).toInt()
+                                            viewModel.selectDayOffset(diff)
+                                        }.padding(vertical = 4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.size(30.dp).clip(CircleShape).background(if (isSel) colors.primaryEmerald else colors.surfaceCard).border(if (isSel) 1.2.dp else 0.dp, colors.inkOutline, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) { Text(dayNum.toString(), style = MaterialTheme.typography.labelMedium, color = if (isSel) colors.onPrimaryEmerald else colors.textPrimary) }
+                                        Spacer(Modifier.height(2.dp))
+                                        Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(if (hasItems) colors.primaryEmerald else colors.surfaceCard))
+                                    }
                                 }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider(color = colors.dividerSubtle)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    listOf(9, 10, 11, 14, 16).forEach { hour ->
-                        val slot = dayEvents.firstOrNull { it.startHour == hour }
-                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(DomainCalculators.formatHourLabel(hour, isArabic), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, modifier = Modifier.width(50.dp))
-                            if (slot != null) {
-                                val (bg, fg) = when (slot.toneIndex % 3) { 0 -> colors.primaryEmerald to colors.onPrimaryEmerald; 1 -> colors.secondaryLilac to colors.onSecondaryLilac; else -> colors.tertiaryLime to colors.onTertiaryLime }
-                                Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(bg).border(1.2.dp, colors.inkOutline, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                    Text(slot.title, style = MaterialTheme.typography.labelMedium, color = fg)
-                                }
-                            } else {
-                                HorizontalDivider(modifier = Modifier.weight(1f), color = colors.dividerSubtle)
+                                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -145,7 +189,60 @@ fun CalendarScreen(
             }
         }
 
+        // DAY / WEEK TIME-BLOCK GRID (matching Screenshot 1)
+        if (state.viewMode == CalendarViewMode.DAY || state.viewMode == CalendarViewMode.WEEK) {
+            item {
+                WateeraOutlinedCard(cornerRadius = 18.dp) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            offsets.forEach { offset ->
+                                val day = today.plusDays(offset.toLong())
+                                val selected = offset == state.selectedDayOffset
+                                val hasItems = state.eventDays.contains(day.toEpochDay())
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { viewModel.selectDayOffset(offset) }.padding(4.dp)
+                                ) {
+                                    Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                    Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(if (selected) colors.primaryEmerald else colors.surfaceCard).border(if (selected) 1.2.dp else 0.dp, colors.inkOutline, CircleShape), contentAlignment = Alignment.Center) {
+                                        Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.labelMedium, color = if (selected) colors.onPrimaryEmerald else colors.textPrimary)
+                                    }
+                                    Box(modifier = Modifier.size(4.dp).clip(CircleShape).background(if (hasItems) colors.primaryEmerald else colors.surfaceCard))
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        val hours = if (state.viewMode == CalendarViewMode.DAY) (8..20).toList() else listOf(8, 9, 10, 11, 13, 15, 17, 19)
+                        hours.forEach { hour ->
+                            val slot = dayEvents.firstOrNull { it.startHour == hour }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    if (slot == null) { evHour = hour.toString(); showAddEvent = true }
+                                }.padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(DomainCalculators.formatHourLabel(hour, isArabic), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, modifier = Modifier.width(52.dp))
+                                if (slot != null) {
+                                    val (bg, fg) = when (slot.toneIndex % 3) { 0 -> colors.primaryEmerald to colors.onPrimaryEmerald; 1 -> colors.secondaryLilac to colors.onSecondaryLilac; else -> colors.tertiaryLime to colors.onTertiaryLime }
+                                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(bg).border(1.2.dp, colors.inkOutline, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                        Text("${slot.title} · ${slot.location}", style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                } else {
+                                    HorizontalDivider(modifier = Modifier.weight(1f), color = colors.dividerSubtle)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Upcoming Schedule Card (matching Screenshot 1 colored status dots)
         item {
+            val listToShow = if (state.viewMode == CalendarViewMode.AGENDA) state.events else dayEvents
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.upcoming_schedule), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                 WateeraPillButton("+ ${stringResource(R.string.add_event_title)}", { showAddEvent = true }, filled = false)
@@ -153,21 +250,39 @@ fun CalendarScreen(
             Spacer(modifier = Modifier.height(8.dp))
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    if (dayEvents.isEmpty()) {
+                    if (listToShow.isEmpty()) {
                         Text(stringResource(R.string.no_events_for_day), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                     } else {
-                        dayEvents.forEachIndexed { idx, event ->
-                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        listToShow.forEachIndexed { idx, event ->
+                            val dotColor = when (event.toneIndex % 3) { 0 -> colors.primaryEmerald; 1 -> colors.onSecondaryLilac; else -> colors.onTertiaryLime }
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(dotColor).border(1.dp, colors.inkOutline, CircleShape))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(event.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                                    Text(event.timeDisplay, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                    Text("${event.moduleLabel} · ${event.timeDisplay} · ${event.location}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                 }
                                 IconButton(onClick = { viewModel.deleteEvent(event.id) }) {
                                     Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = colors.dangerMuted)
                                 }
                             }
-                            if (idx < dayEvents.lastIndex) HorizontalDivider(color = colors.dividerSubtle)
+                            if (idx < listToShow.lastIndex) HorizontalDivider(color = colors.dividerSubtle)
                         }
+                    }
+                }
+            }
+        }
+
+        // Tasks Due on Selected Day (Time-blocking bridge)
+        if (state.dayTasks.isNotEmpty()) {
+            item { WateeraSectionHeader(stringResource(R.string.tasks_due_day), state.dayTasks.size) }
+            items(state.dayTasks, key = { it.id }) { task ->
+                WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onTaskClick(task.id) }) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text("${task.lifeArea} · ${task.priority}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        WateeraPillBadge(task.status, colors.secondaryLilac, colors.onSecondaryLilac)
                     }
                 }
             }

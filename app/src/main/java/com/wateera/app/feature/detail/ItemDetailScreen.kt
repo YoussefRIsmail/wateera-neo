@@ -1,11 +1,10 @@
 package com.wateera.app.feature.detail
 
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -21,8 +20,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
-import com.wateera.app.data.work.WateeraReminderWorker
 import com.wateera.app.domain.engine.DomainCalculators
+import java.time.LocalDate
 
 @Composable
 fun ItemDetailScreen(
@@ -31,102 +30,161 @@ fun ItemDetailScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     onDeleted: (String) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenNotifications: () -> Unit,
     viewModel: ItemDetailViewModel = hiltViewModel()
 ) {
-    val task by viewModel.observeTask(taskId).collectAsStateWithLifecycle(null)
-    val subtasks by viewModel.observeSubtasks(taskId).collectAsStateWithLifecycle(emptyList())
+    val task by viewModel.observeTask(taskId).collectAsStateWithLifecycle(initialValue = null)
+    val subtasks by viewModel.observeSubtasks(taskId).collectAsStateWithLifecycle(initialValue = emptyList())
     val colors = WateeraTheme.colors
     val context = LocalContext.current
-    var showAddSub by remember { mutableStateOf(false) }
+    var showAddSubtask by remember { mutableStateOf(false) }
     var subTitle by remember { mutableStateOf("") }
-    val current = task ?: return
+    var subDesc by remember { mutableStateOf("") }
+    var reminderSet by remember { mutableStateOf(false) }
+    var duplicated by remember { mutableStateOf(false) }
 
-    if (showAddSub) {
+    if (showAddSubtask && task != null) {
         AlertDialog(
-            onDismissRequest = { showAddSub = false },
+            onDismissRequest = { showAddSubtask = false },
             title = { Text(stringResource(R.string.add_subtask)) },
-            text = { OutlinedTextField(subTitle, { subTitle = it }, placeholder = { Text(stringResource(R.string.subtask_title_hint)) }, singleLine = true) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(subTitle, { subTitle = it }, label = { Text(stringResource(R.string.field_item_title)) }, singleLine = true)
+                    OutlinedTextField(subDesc, { subDesc = it }, label = { Text(stringResource(R.string.field_detailed_notes)) }, singleLine = true)
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    if (subTitle.isNotBlank()) { viewModel.addSubtask(taskId, subTitle, "", subtasks.size % 3); subTitle = ""; showAddSub = false }
+                    viewModel.addSubtask(taskId, subTitle, subDesc, subtasks.size % 3)
+                    subTitle = ""; subDesc = ""; showAddSubtask = false
                 }) { Text(stringResource(R.string.action_save_capture)) }
             },
-            dismissButton = { TextButton({ showAddSub = false }) { Text(stringResource(R.string.action_cancel)) } }
+            dismissButton = { TextButton({ showAddSubtask = false }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(colors.canvasBg),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { WateeraDetailTopBar(stringResource(R.string.item_details), onBack, { showAddSub = true }, { viewModel.archiveTask(taskId); onBack() }) }
+        item { WateeraDetailTopBar(stringResource(R.string.item_details_title), onBack, onOpenSearch, onOpenNotifications) }
 
-        item {
-            WateeraOutlinedCard(containerColor = colors.primaryEmerald, cornerRadius = 20.dp) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        WateeraIconCircleButton(if (current.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Fav", { viewModel.toggleFavorite(current) }, size = 34.dp)
-                        Spacer(Modifier.width(8.dp))
-                        WateeraIconCircleButton(Icons.Rounded.Share, "Share", {
-                            val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "${current.title}\n${current.notes}") }
-                            context.startActivity(Intent.createChooser(i, current.title))
-                        }, size = 34.dp)
-                        Spacer(Modifier.width(8.dp))
-                        WateeraIconCircleButton(Icons.Rounded.Edit, "Edit", { onEdit(current.id) }, size = 34.dp)
+        val current = task
+        if (current != null) {
+            // Screenshot 2 Solid Emerald Hero Card with 3 circular white action icons
+            item {
+                WateeraOutlinedCard(containerColor = colors.primaryEmerald, cornerRadius = 22.dp) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                WateeraIconCircleButton(
+                                    if (current.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    stringResource(R.string.action_favorite),
+                                    { viewModel.toggleFavorite(current) },
+                                    containerColor = colors.surfaceCard,
+                                    iconTint = colors.primaryEmerald,
+                                    size = 34.dp
+                                )
+                                WateeraIconCircleButton(
+                                    Icons.Rounded.Share,
+                                    stringResource(R.string.action_share),
+                                    {
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, "${current.title}\n${current.notes}")
+                                        }
+                                        context.startActivity(Intent.createChooser(share, current.title))
+                                    },
+                                    containerColor = colors.surfaceCard,
+                                    iconTint = colors.primaryEmerald,
+                                    size = 34.dp
+                                )
+                                WateeraIconCircleButton(
+                                    Icons.Rounded.Edit,
+                                    stringResource(R.string.edit_item_title),
+                                    { onEdit(current.id) },
+                                    containerColor = colors.surfaceCard,
+                                    iconTint = colors.primaryEmerald,
+                                    size = 34.dp
+                                )
+                            }
+                        }
+                        Text(current.title, style = MaterialTheme.typography.headlineSmall, color = colors.onPrimaryEmerald)
+                        if (current.notes.isNotBlank()) {
+                            Text(current.notes, style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryEmerald.copy(alpha = 0.9f))
+                        }
+                        WateeraPillBadge("${current.lifeArea} · ${current.priority}", colors.onPrimaryEmerald.copy(alpha = 0.18f), colors.onPrimaryEmerald, bordered = false)
                     }
-                    Text(current.title, style = MaterialTheme.typography.headlineMedium, color = colors.onPrimaryEmerald)
-                    WateeraPillBadge("${current.lifeArea} · ${current.priority}", colors.onPrimaryEmerald.copy(alpha = 0.16f), colors.onPrimaryEmerald, bordered = false)
                 }
             }
-        }
 
-        items(subtasks, key = { it.id }) { sub ->
-            val (bg, tint, icon) = when (sub.toneIndex % 3) {
-                0 -> Triple(colors.primaryEmerald, colors.onPrimaryEmerald, Icons.Rounded.Storage)
-                1 -> Triple(colors.secondaryLilac, colors.onSecondaryLilac, Icons.Rounded.Speed)
-                else -> Triple(colors.tertiaryLime, colors.onTertiaryLime, Icons.Rounded.Translate)
-            }
-            WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { viewModel.toggleSubtask(sub) }) {
-                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    WateeraColoredIconTile(icon, bg, tint)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(sub.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else null)
-                        if (sub.subtitle.isNotBlank()) Text(sub.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+            // Subtasks Checklist (Screenshot 2 colored icon tiles)
+            item { WateeraSectionHeader(stringResource(R.string.subtasks_title), subtasks.size, stringResource(R.string.add_subtask), { showAddSubtask = true }) }
+
+            itemsIndexed(subtasks, key = { _, s -> s.id }) { idx, sub ->
+                val (bg, fg, icon) = when ((sub.toneIndex + idx) % 3) {
+                    0 -> Triple(colors.primaryEmerald, colors.onPrimaryEmerald, Icons.Rounded.Checklist)
+                    1 -> Triple(colors.secondaryLilac, colors.onSecondaryLilac, Icons.Rounded.Schedule)
+                    else -> Triple(colors.tertiaryLime, colors.onTertiaryLime, Icons.Rounded.TaskAlt)
+                }
+                WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { viewModel.toggleSubtask(sub) }) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WateeraColoredIconTile(icon, bg, fg, 38.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(sub.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else null)
+                            if (sub.subtitle.isNotBlank()) Text(sub.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        Checkbox(checked = sub.isCompleted, onCheckedChange = { viewModel.toggleSubtask(sub) }, colors = CheckboxDefaults.colors(checkedColor = colors.primaryEmerald))
+                        IconButton(onClick = { viewModel.deleteSubtask(sub.id) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = colors.dangerMuted) }
                     }
-                    Checkbox(checked = sub.isCompleted, onCheckedChange = { viewModel.toggleSubtask(sub) })
                 }
             }
-        }
 
-        item {
-            val reminderMsg = stringResource(R.string.reminder_scheduled_msg)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WateeraPillButton(stringResource(R.string.add_subtask), { showAddSub = true }, filled = false, modifier = Modifier.weight(1f))
-                WateeraPillButton(stringResource(R.string.schedule_reminder_btn), {
-                    WateeraReminderWorker.schedule(context, current.title, current.notes, 30L)
-                    Toast.makeText(context, reminderMsg, Toast.LENGTH_SHORT).show()
-                }, filled = false, modifier = Modifier.weight(1f))
+            // Action Row: Reminder + Duplicate + Archive + Trash
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WateeraPillButton(
+                        text = if (reminderSet) stringResource(R.string.reminder_scheduled) else stringResource(R.string.schedule_reminder_30m),
+                        onClick = { viewModel.scheduleReminderIn30m(context, current); reminderSet = true },
+                        modifier = Modifier.weight(1f),
+                        filled = false
+                    )
+                    WateeraPillButton(
+                        text = if (duplicated) stringResource(R.string.action_duplicated) else stringResource(R.string.action_duplicate),
+                        onClick = { viewModel.duplicate(current); duplicated = true },
+                        modifier = Modifier.weight(1f),
+                        filled = false
+                    )
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WateeraPillButton(stringResource(R.string.archive_item), { viewModel.archiveTask(taskId); onBack() }, filled = false, modifier = Modifier.weight(1f))
-                WateeraPillButton(stringResource(R.string.delete_item), { viewModel.softDeleteTask(taskId); onDeleted(taskId); onBack() }, filled = false, modifier = Modifier.weight(1f))
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WateeraPillButton(stringResource(R.string.action_archive), { viewModel.archive(current.id); onBack() }, modifier = Modifier.weight(1f), filled = false)
+                    WateeraPillButton(stringResource(R.string.action_move_to_trash), { viewModel.softDelete(current.id); onDeleted(current.id); onBack() }, modifier = Modifier.weight(1f), filled = false)
+                }
             }
-        }
 
-        item {
-            Text(stringResource(R.string.item_properties), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-            Spacer(Modifier.height(6.dp))
-            WateeraOutlinedCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    PropRow(stringResource(R.string.prop_due_date), DomainCalculators.formatEpochDay(current.dueEpochDay, isArabic))
-                    HorizontalDivider(color = colors.dividerSubtle)
-                    PropRow(stringResource(R.string.prop_recurrence), current.recurrenceRule)
-                    HorizontalDivider(color = colors.dividerSubtle)
-                    PropRow(stringResource(R.string.prop_status), current.status)
-                    HorizontalDivider(color = colors.dividerSubtle)
-                    PropRow(stringResource(R.string.prop_location), current.locationLabel.ifBlank { "—" })
+            // Screenshot 2 Properties Card
+            item {
+                Text(stringResource(R.string.task_properties), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                Spacer(Modifier.height(8.dp))
+                val formattedDue = current.dueEpochDay?.let { DomainCalculators.formatDualDate(LocalDate.ofEpochDay(it), isArabic, true) } ?: "—"
+                WateeraOutlinedCard(cornerRadius = 18.dp) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        PropertyRow(stringResource(R.string.prop_due_date), formattedDue)
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        PropertyRow(stringResource(R.string.prop_recurrence), current.recurrenceRule)
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        PropertyRow(stringResource(R.string.prop_reminder), current.reminderLabel.ifBlank { "30m" })
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        PropertyRow(stringResource(R.string.prop_status), current.status)
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        PropertyRow(stringResource(R.string.field_life_area), current.lifeArea)
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        PropertyRow(stringResource(R.string.prop_location), current.locationLabel.ifBlank { "—" })
+                    }
                 }
             }
         }
@@ -134,10 +192,10 @@ fun ItemDetailScreen(
 }
 
 @Composable
-private fun PropRow(label: String, value: String) {
+private fun PropertyRow(label: String, value: String) {
     val colors = WateeraTheme.colors
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
     }
 }

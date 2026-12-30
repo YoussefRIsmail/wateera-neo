@@ -15,6 +15,8 @@ private val Context.wateeraDataStore by preferencesDataStore(name = "wateera_pre
 
 data class UserPrefs(
     val userName: String = "Youssef",
+    val userEmail: String = "",
+    val lastBroadcastId: String = "",
     val languageCode: String = "ar",
     val themeMode: String = "SYSTEM",
     val accentPreset: String = "EMERALD",
@@ -31,6 +33,8 @@ class UserPreferencesStore @Inject constructor(
 ) {
     private object Keys {
         val USER_NAME = stringPreferencesKey("user_name")
+        val USER_EMAIL = stringPreferencesKey("user_email")
+        val LAST_BROADCAST_ID = stringPreferencesKey("last_broadcast_id")
         val LANGUAGE = stringPreferencesKey("language_code")
         val THEME = stringPreferencesKey("theme_mode")
         val ACCENT = stringPreferencesKey("accent_preset")
@@ -44,6 +48,8 @@ class UserPreferencesStore @Inject constructor(
     val prefsFlow: Flow<UserPrefs> = context.wateeraDataStore.data.map { p ->
         UserPrefs(
             userName = p[Keys.USER_NAME] ?: "Youssef",
+            userEmail = p[Keys.USER_EMAIL] ?: "",
+            lastBroadcastId = p[Keys.LAST_BROADCAST_ID] ?: "",
             languageCode = p[Keys.LANGUAGE] ?: "ar",
             themeMode = p[Keys.THEME] ?: "SYSTEM",
             accentPreset = p[Keys.ACCENT] ?: "EMERALD",
@@ -56,6 +62,12 @@ class UserPreferencesStore @Inject constructor(
     }
 
     suspend fun setUserName(name: String) { val c = name.trim(); if (c.isNotEmpty()) context.wateeraDataStore.edit { it[Keys.USER_NAME] = c } }
+    suspend fun setUserEmail(email: String) {
+        val clean = email.trim().lowercase()
+        context.wateeraDataStore.edit { it[Keys.USER_EMAIL] = clean }
+        context.getSharedPreferences("wateera_broadcast_state", Context.MODE_PRIVATE).edit().putString("current_user_email", clean).apply()
+    }
+    suspend fun setLastBroadcastId(id: String) { context.wateeraDataStore.edit { it[Keys.LAST_BROADCAST_ID] = id } }
     suspend fun toggleLanguage() { context.wateeraDataStore.edit { it[Keys.LANGUAGE] = if ((it[Keys.LANGUAGE] ?: "ar") == "ar") "en" else "ar" } }
     suspend fun cycleTheme() { context.wateeraDataStore.edit { it[Keys.THEME] = when (it[Keys.THEME] ?: "SYSTEM") { "SYSTEM" -> "LIGHT"; "LIGHT" -> "DARK"; else -> "SYSTEM" } } }
     suspend fun cycleAccent() { context.wateeraDataStore.edit { it[Keys.ACCENT] = when (it[Keys.ACCENT] ?: "EMERALD") { "EMERALD" -> "OCEAN"; "OCEAN" -> "LILAC"; else -> "EMERALD" } } }

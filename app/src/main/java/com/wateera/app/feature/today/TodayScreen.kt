@@ -3,6 +3,7 @@ package com.wateera.app.feature.today
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -10,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -38,90 +40,88 @@ fun TodayScreen(
     onTaskClick: (String) -> Unit,
     onOpenQuickCapture: () -> Unit,
     onOpenInsights: () -> Unit,
-    onOpenLifeHub: () -> Unit,
+    onOpenFocus: () -> Unit,
+    onOpenPlan: () -> Unit,
+    onOpenNotebook: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenNotifications: () -> Unit,
     viewModel: TodayViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
     val isArabic = prefs.languageCode == "ar"
-    val formattedDate = remember(isArabic, prefs.dualHijriCalendar) {
-        DomainCalculators.formatDualDate(LocalDate.now(), isArabic, prefs.dualHijriCalendar)
+    val selectedDate = remember(state.selectedDayOffset) { LocalDate.now().plusDays(state.selectedDayOffset.toLong()) }
+    val formattedDate = remember(selectedDate, isArabic, prefs.dualHijriCalendar) {
+        DomainCalculators.formatDualDate(selectedDate, isArabic, prefs.dualHijriCalendar)
     }
-    val areas = listOf("ALL", "Work", "Personal", "Health", "Learning", "Finance")
+    val areas = listOf("ALL", "Work", "Personal", "Health", "Learning", "Home", "Finance", "Relationships")
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(colors.canvasBg),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Screenshot 1 Top Header: Avatar + Greeting/Name + Search & Notification circle buttons
         item {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                    Box(modifier = Modifier.size(42.dp).clip(CircleShape).background(colors.secondaryLilac).border(1.4.dp, colors.inkOutline, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Person, null, tint = colors.onSecondaryLilac)
-                    }
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.secondaryLilac).border(1.4.dp, colors.inkOutline, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Rounded.Person, null, tint = colors.onSecondaryLilac) }
                     Column {
                         Text(stringResource(R.string.good_morning), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         Text(prefs.userName, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WateeraIconCircleButton(Icons.Rounded.Apps, stringResource(R.string.life_hub), onOpenLifeHub)
-                    WateeraIconCircleButton(Icons.Rounded.Add, stringResource(R.string.quick_capture), onOpenQuickCapture)
+                    WateeraIconCircleButton(Icons.Rounded.Search, stringResource(R.string.search_title), onOpenSearch)
+                    WateeraIconCircleButton(Icons.Rounded.NotificationsNone, stringResource(R.string.notifications_title), onOpenNotifications)
                 }
             }
         }
 
-        item { WateeraPillBadge(formattedDate, colors.surfaceCard, colors.textSecondary) }
-
-        // Daily Momentum Hero
+        // Date Switcher Bar (Gregorian + Optional Hijri)
         item {
-            WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 20.dp) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                WateeraIconCircleButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.prev_day), { viewModel.shiftDay(-1) }, size = 34.dp)
+                WateeraPillBadge(
+                    text = formattedDate,
+                    containerColor = if (state.selectedDayOffset == 0) colors.surfaceMintTint else colors.surfaceCard,
+                    contentColor = colors.textPrimary,
+                    modifier = Modifier.clickable { viewModel.resetToToday() }
+                )
+                WateeraIconCircleButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next_day), { viewModel.shiftDay(1) }, size = 34.dp)
+            }
+        }
+
+        // Screenshot 1 DAILY MOMENTUM Hero Card
+        item {
+            WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 22.dp) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         WateeraPillBadge(stringResource(R.string.daily_momentum))
-                        Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(colors.primaryEmerald).border(1.2.dp, colors.inkOutline, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.EmojiEvents, null, tint = colors.onPrimaryEmerald, modifier = Modifier.size(18.dp))
-                        }
+                        Box(
+                            modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.primaryEmerald).border(1.3.dp, colors.inkOutline, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Rounded.EmojiEvents, null, tint = colors.onPrimaryEmerald, modifier = Modifier.size(20.dp)) }
                     }
-                    Text(stringResource(R.string.momentum_headline, state.completedDaily, state.totalDaily.coerceAtLeast(1)), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                    Text(
+                        stringResource(R.string.momentum_headline, state.completedDaily, state.totalDaily),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary
+                    )
+                    Text(stringResource(R.string.momentum_subtitle), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Text(stringResource(R.string.streak_active, state.bestStreak), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WateeraPillButton(stringResource(R.string.review_day), onOpenInsights, showArrow = true)
-                        WateeraPillButton(stringResource(R.string.life_hub), onOpenLifeHub, filled = false)
+                        WateeraPillButton("+ ${stringResource(R.string.quick_capture)}", onOpenQuickCapture, filled = false)
                     }
                 }
             }
         }
 
-        // Built-in Pomodoro Focus Timer Card
-        item {
-            WateeraOutlinedCard(containerColor = colors.surfaceCard, cornerRadius = 16.dp, shadowOffset = 2.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        WateeraColoredIconTile(Icons.Rounded.Timer, colors.secondaryLilac, colors.onSecondaryLilac, 36.dp)
-                        Column {
-                            Text(stringResource(R.string.focus_timer_title), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                            Text(DomainCalculators.formatTimerMmSs(state.focusSecondsRemaining), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WateeraPillButton(
-                            text = if (state.focusRunning) stringResource(R.string.focus_pause) else stringResource(R.string.focus_start),
-                            onClick = viewModel::toggleFocusTimer,
-                            filled = true
-                        )
-                        WateeraIconCircleButton(Icons.Rounded.Refresh, stringResource(R.string.focus_reset), viewModel::resetFocusTimer, size = 40.dp)
-                    }
-                }
-            }
-        }
-
-        // Search Bar
+        // Screenshot 1 Search Bar Pill + Emerald Filter Toggle Button with active badge
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
@@ -134,46 +134,97 @@ fun TodayScreen(
                     leadingIcon = { Icon(Icons.Rounded.Search, null, tint = colors.primaryEmerald) },
                     colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.surfaceCard, unfocusedContainerColor = colors.surfaceCard, focusedBorderColor = colors.inkOutline, unfocusedBorderColor = colors.inkOutline)
                 )
-                Surface(onClick = onOpenQuickCapture, modifier = Modifier.size(50.dp), shape = RoundedCornerShape(14.dp), color = colors.primaryEmerald, border = BorderStroke(1.4.dp, colors.inkOutline)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, stringResource(R.string.quick_capture), tint = colors.onPrimaryEmerald) }
-                }
-            }
-        }
-
-        // Life Areas Filter Strip
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(areas) { area ->
-                    val active = state.selectedArea == area
-                    FilterChip(
-                        selected = active,
-                        onClick = { viewModel.selectArea(area) },
-                        label = { Text(if (area == "ALL") stringResource(R.string.area_all) else area, style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
-                    )
-                }
-            }
-        }
-
-        if (state.searchQuery.isNotBlank()) {
-            item { WateeraPillBadge(stringResource(R.string.search_results_title, state.globalMatchCount), colors.secondaryLilac, colors.onSecondaryLilac) }
-        }
-
-        item { WateeraSectionHeader(stringResource(R.string.today_priorities), state.filteredTasks.size, stringResource(R.string.see_all), onOpenQuickCapture) }
-
-        items(state.filteredTasks.take(8), key = { it.id }) { task ->
-            WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onTaskClick(task.id) }) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Checkbox(checked = task.isCompleted, onCheckedChange = { viewModel.toggleTask(task) }, colors = CheckboxDefaults.colors(checkedColor = colors.primaryEmerald))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
-                        Text("${task.lifeArea} · ${if (task.recurrenceRule != "NONE") task.recurrenceRule else task.priority}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                Box {
+                    Surface(
+                        onClick = viewModel::toggleAreaFilters,
+                        modifier = Modifier.size(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.primaryEmerald,
+                        border = BorderStroke(1.4.dp, colors.inkOutline)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Tune, stringResource(R.string.filter_areas), tint = colors.onPrimaryEmerald) }
                     }
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textSecondary)
+                    if (state.selectedArea != "ALL") {
+                        Box(
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(18.dp).clip(CircleShape).background(colors.secondaryLilac).border(1.dp, colors.inkOutline, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) { Text("1", style = MaterialTheme.typography.labelSmall, color = colors.onSecondaryLilac) }
+                    }
                 }
             }
         }
 
+        // Collapsible Life Area Filter Strip
+        if (state.showAreaFilters || state.selectedArea != "ALL") {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(areas) { area ->
+                        val active = state.selectedArea == area
+                        FilterChip(
+                            selected = active,
+                            onClick = { viewModel.selectArea(area) },
+                            label = { Text(if (area == "ALL") stringResource(R.string.area_all) else area, style = MaterialTheme.typography.labelMedium) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Today Priorities Section (matching Screenshot 1)
+        item { WateeraSectionHeader(stringResource(R.string.today_priorities), state.tasks.size, stringResource(R.string.see_all), onOpenFocus) }
+
+        if (state.tasks.isEmpty()) {
+            item {
+                WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = onOpenQuickCapture) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.empty_today_tasks), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                        WateeraPillBadge("+ ${stringResource(R.string.add_label)}", colors.primaryEmerald, colors.onPrimaryEmerald)
+                    }
+                }
+            }
+        } else {
+            items(state.tasks.take(6), key = { it.id }) { task ->
+                WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onTaskClick(task.id) }) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Checkbox(checked = task.isCompleted, onCheckedChange = { viewModel.toggleTask(task) }, colors = CheckboxDefaults.colors(checkedColor = colors.primaryEmerald))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
+                            val meta = buildString {
+                                append(task.lifeArea)
+                                append(" · ")
+                                append(if (task.dueTimeLabel.isNotBlank()) task.dueTimeLabel else task.priority)
+                            }
+                            Text(meta, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Box(modifier = Modifier.size(28.dp).clip(CircleShape).border(1.1.dp, colors.inkOutline, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Today's Scheduled Events Strip (Section 6.1)
+        if (state.todayEvents.isNotEmpty()) {
+            item { WateeraSectionHeader(stringResource(R.string.today_schedule_section), state.todayEvents.size, stringResource(R.string.nav_plan), onOpenPlan) }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(state.todayEvents, key = { it.id }) { ev ->
+                        val bg = when (ev.toneIndex % 3) { 0 -> colors.surfaceMintTint; 1 -> colors.secondaryLilac; else -> colors.tertiaryLime }
+                        WateeraOutlinedCard(modifier = Modifier.width(210.dp), containerColor = bg, cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = onOpenPlan) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(ev.timeDisplay, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                                Text(ev.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (ev.location.isNotBlank()) Text(ev.location, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Active Habits Section (matching Screenshot 1)
         item { WateeraSectionHeader(stringResource(R.string.active_habits), state.habits.size, stringResource(R.string.manage), onOpenInsights) }
 
         items(state.habits, key = { it.habit.id }) { item ->
@@ -190,6 +241,64 @@ fun TodayScreen(
                         Text(stringResource(R.string.habit_meta_format, item.habit.weeklyTargetDays, item.currentStreak), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
                     Icon(if (item.doneToday) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (item.doneToday) colors.primaryEmerald else colors.textSecondary)
+                }
+            }
+        }
+
+        // Built-in Pomodoro Focus Timer Card
+        item {
+            WateeraOutlinedCard(containerColor = colors.surfaceCard, cornerRadius = 16.dp, shadowOffset = 2.dp) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            WateeraColoredIconTile(Icons.Rounded.Timer, colors.secondaryLilac, colors.onSecondaryLilac, 36.dp)
+                            Column {
+                                Text(stringResource(R.string.focus_timer_title), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                Text(DomainCalculators.formatTimerMmSs(state.focusSecondsRemaining), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            WateeraPillButton(if (state.focusRunning) stringResource(R.string.focus_pause) else stringResource(R.string.focus_start), viewModel::toggleFocusTimer, filled = true)
+                            WateeraIconCircleButton(Icons.Rounded.Refresh, stringResource(R.string.focus_reset), viewModel::resetFocusTimer, size = 40.dp)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(25, 15, 5).forEach { mins ->
+                            FilterChip(
+                                selected = state.focusPresetMinutes == mins,
+                                onClick = { viewModel.setFocusPreset(mins) },
+                                label = { Text("${mins}m") },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // "Continue where you left off" (Section 6.1)
+        if (state.continueProject != null || state.continueNote != null) {
+            item { WateeraSectionHeader(stringResource(R.string.continue_where_left_off)) }
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    state.continueProject?.let { proj ->
+                        WateeraOutlinedCard(modifier = Modifier.weight(1f), cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = onOpenFocus) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                WateeraPillBadge(stringResource(R.string.hub_projects), colors.surfaceMintTint, colors.primaryEmerald)
+                                Text(proj.name, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${proj.manualProgressPercent}%", style = MaterialTheme.typography.labelMedium, color = colors.primaryEmerald)
+                            }
+                        }
+                    }
+                    state.continueNote?.let { note ->
+                        WateeraOutlinedCard(modifier = Modifier.weight(1f), cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = onOpenNotebook) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                WateeraPillBadge(stringResource(R.string.hub_notes), colors.secondaryLilac, colors.onSecondaryLilac)
+                                Text(note.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(note.lifeArea, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -11,6 +11,9 @@ interface TaskRepository {
     fun observeSubtasks(taskId: String): Flow<List<SubtaskEntity>>
     suspend fun save(task: TaskEntity)
     suspend fun toggleCompleteWithRecurrence(task: TaskEntity)
+    suspend fun cycleStatus(task: TaskEntity)
+    suspend fun duplicate(task: TaskEntity)
+    suspend fun rescheduleToTomorrow(taskId: String)
     suspend fun toggleFavorite(taskId: String, current: Boolean)
     suspend fun archive(taskId: String)
     suspend fun softDelete(taskId: String)
@@ -18,6 +21,7 @@ interface TaskRepository {
     suspend fun purge(taskId: String)
     suspend fun addSubtask(taskId: String, title: String, subtitle: String, toneIndex: Int)
     suspend fun toggleSubtask(subtaskId: String, current: Boolean)
+    suspend fun deleteSubtask(subtaskId: String)
     suspend fun seedStarterIfEmpty()
 }
 
@@ -58,7 +62,7 @@ interface KnowledgeRepository {
     suspend fun updateNote(existing: NoteEntity, title: String, content: String)
     suspend fun togglePinNote(existing: NoteEntity)
     suspend fun deleteNote(id: String)
-    suspend fun saveResource(title: String, url: String)
+    suspend fun saveResource(title: String, url: String, type: String = "ARTICLE")
     suspend fun cycleResourceStatus(resource: ResourceEntity)
     suspend fun deleteResource(id: String)
 }

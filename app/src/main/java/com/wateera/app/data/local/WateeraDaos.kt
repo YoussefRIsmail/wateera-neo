@@ -25,11 +25,20 @@ interface TaskDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertSubtask(subtask: SubtaskEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertSubtasks(subtasks: List<SubtaskEntity>)
 
+    @Query("DELETE FROM subtasks WHERE id = :subtaskId")
+    suspend fun deleteSubtask(subtaskId: String)
+
     @Query("UPDATE tasks SET isFavorite = :favorite, updatedAtUtc = :now WHERE id = :taskId")
     suspend fun setFavorite(taskId: String, favorite: Boolean, now: Long)
 
     @Query("UPDATE tasks SET isArchived = :archived, updatedAtUtc = :now WHERE id = :taskId")
     suspend fun setArchived(taskId: String, archived: Boolean, now: Long)
+
+    @Query("UPDATE tasks SET status = :status, isCompleted = :completed, completedEpochDay = :completedDay, updatedAtUtc = :now WHERE id = :taskId")
+    suspend fun updateStatus(taskId: String, status: String, completed: Boolean, completedDay: Long?, now: Long)
+
+    @Query("UPDATE tasks SET dueEpochDay = :dueDay, updatedAtUtc = :now WHERE id = :taskId")
+    suspend fun updateDueDate(taskId: String, dueDay: Long, now: Long)
 
     @Query("UPDATE subtasks SET isCompleted = :completed WHERE id = :subtaskId")
     suspend fun setSubtaskCompleted(subtaskId: String, completed: Boolean)

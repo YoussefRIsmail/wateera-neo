@@ -6,20 +6,25 @@ import android.content.Context
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.*
+import com.wateera.app.R
+import com.wateera.app.core.notifications.AdminBroadcastManager
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 
 class WateeraReminderWorker(appContext: Context, params: WorkerParameters) : Worker(appContext, params) {
     override fun doWork(): Result {
-        val title = inputData.getString(KEY_TITLE) ?: return Result.success()
-        val body = inputData.getString(KEY_BODY).orEmpty()
+        val title = inputData.getString(KEY_TITLE) ?: inputData.getString("title") ?: return Result.success()
+        val body = inputData.getString(KEY_BODY) ?: inputData.getString("body").orEmpty()
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Wateera Reminders", NotificationManager.IMPORTANCE_DEFAULT))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Wateera Reminders", NotificationManager.IMPORTANCE_HIGH))
         }
         val n = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_stat_wateera)
+            .setColor(0xFF0D7A6E.toInt())
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .build()
         manager.notify(title.hashCode(), n)
@@ -37,6 +42,43 @@ class WateeraReminderWorker(appContext: Context, params: WorkerParameters) : Wor
                 .setInputData(workDataOf(KEY_TITLE to title, KEY_BODY to body))
                 .build()
             WorkManager.getInstance(context).enqueue(req)
+        }
+    }
+}
+
+class WateeraBroadcastWorker(appContext: Context, params: WorkerParameters) : Worker(appContext, params) {
+    override fun doWork(): Result {
+        val latest = runBlocking { AdminBroadcastManager.fetchLatestAnnouncement() } ?: return Result.success()
+        val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val lastSeen = prefs.getString(KEY_LAST_ID, "").orEmpty()
+        val currentEmail = prefs.getString("current_user_email", "").orEmpty()
+        if (latest.id.isNotBlank() && latest.id != lastSeen && AdminBroadcastManager.matchesAudience(latest.targetAudience, currentEmail)) {
+            AdminBroadcastManager.showRichNotification(applicationContext, latest)
+            prefs.edit().putString(KEY_LAST_ID, latest.id).apply()
+        }
+        return Result.success()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "wateera_broadcast_state"
+        private const val KEY_LAST_ID = "last_seen_broadcast_id"
+
+        fun schedulePeriodic(context: Context) {
+            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val req = PeriodicWorkRequestBuilder<WateeraBroadcastWorker>(6, TimeUnit.HOURS)
+                .setConstraints(constraints)
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "wateera_broadcast_poller",
+                ExistingPeriodicWorkPolicy.KEEP,
+                req
+            )
+        }
+
+        fun checkNow(context: Context) {
+            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val req = OneTimeWorkRequestBuilder<WateeraBroadcastWorker>().setConstraints(constraints).build()
+            WorkManager.getInstance(context).enqueueUniqueWork("wateera_broadcast_once", ExistingWorkPolicy.REPLACE, req)
         }
     }
 }

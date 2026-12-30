@@ -48,6 +48,7 @@ class SettingsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsStatsUi())
 
     fun setUserName(name: String) = viewModelScope.launch { prefsStore.setUserName(name) }
+    fun setUserEmail(email: String) = viewModelScope.launch { prefsStore.setUserEmail(email) }
     fun toggleLanguage() = viewModelScope.launch { prefsStore.toggleLanguage() }
     fun cycleTheme() = viewModelScope.launch { prefsStore.cycleTheme() }
     fun cycleAccent() = viewModelScope.launch { prefsStore.cycleAccent() }

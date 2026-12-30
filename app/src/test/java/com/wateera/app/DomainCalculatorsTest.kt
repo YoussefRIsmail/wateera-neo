@@ -40,4 +40,12 @@ class DomainCalculatorsTest {
         val result = DomainCalculators.formatDualDate(LocalDate.of(2026, 12, 30), isArabic = false, includeHijri = true)
         assertTrue(result.contains("·"))
     }
+
+    @Test
+    fun appUpdateChecker_comparesSemanticVersionsAccurately() {
+        assertTrue(com.wateera.app.core.update.AppUpdateChecker.isNewerVersion("v1.1.0", "1.0.0"))
+        assertTrue(com.wateera.app.core.update.AppUpdateChecker.isNewerVersion("1.2", "1.1.9"))
+        assertEquals(false, com.wateera.app.core.update.AppUpdateChecker.isNewerVersion("v1.1.0", "1.1.0"))
+        assertEquals(false, com.wateera.app.core.update.AppUpdateChecker.isNewerVersion("1.0.9", "1.1.0"))
+    }
 }

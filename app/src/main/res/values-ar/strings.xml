@@ -111,4 +111,18 @@
     <string name="finance_disabled_hint">فعّل وحدة المالية الشخصية من الإعدادات لتتبع ميزانيتك بخصوصية.</string>
     <string name="empty_notes_hint">لا توجد ملاحظات بعد. أضف ملاحظة من الإضافة السريعة مع دعم [[الروابط]].</string>
     <string name="empty_projects_hint">لا توجد مشاريع بعد. أنشئ مشروعاً من الإضافة السريعة.</string>
+    <string name="pref_auto_update">فحص التحديث عند الفتح</string>
+    <string name="pref_auto_update_desc">التحقق تلقائياً من GitHub Releases عند فتح وَتيرة</string>
+    <string name="pref_check_updates">التحقق من التحديثات يدوياً</string>
+    <string name="pref_check_updates_desc">اضغط للبحث عن إصدار جديد موقّع وتثبيته داخل التطبيق</string>
+    <string name="update_status_checking">جاري الفحص…</string>
+    <string name="update_status_up_to_date">أحدث إصدار</string>
+    <string name="update_status_available">جديد: v%1$s</string>
+    <string name="update_status_error">تعذر الفحص</string>
+    <string name="update_dialog_title">يتوفر تحديث جديد</string>
+    <string name="update_dialog_version">v%1$s ← v%2$s</string>
+    <string name="update_btn_install">تحميل وتثبيت</string>
+    <string name="update_btn_browser">المتصفح</string>
+    <string name="update_btn_later">لاحقاً</string>
+    <string name="update_downloading_pct">جاري التحميل %1$d%%</string>
 </resources>

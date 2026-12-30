@@ -22,7 +22,8 @@ data class UserPrefs(
     val notificationsEnabled: Boolean = true,
     val biometricLockEnabled: Boolean = false,
     val financeModuleEnabled: Boolean = false,
-    val cloudSyncActive: Boolean = false
+    val cloudSyncActive: Boolean = false,
+    val autoCheckUpdates: Boolean = true
 )
 
 @Singleton
@@ -39,6 +40,7 @@ class UserPreferencesStore @Inject constructor(
         val BIOMETRIC = booleanPreferencesKey("biometric_lock")
         val FINANCE = booleanPreferencesKey("finance_enabled")
         val CLOUD_SYNC = booleanPreferencesKey("cloud_sync_active")
+        val AUTO_UPDATE = booleanPreferencesKey("auto_check_updates")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.wateeraDataStore.data.map { p ->
@@ -51,7 +53,8 @@ class UserPreferencesStore @Inject constructor(
             notificationsEnabled = p[Keys.NOTIFICATIONS] ?: true,
             biometricLockEnabled = p[Keys.BIOMETRIC] ?: false,
             financeModuleEnabled = p[Keys.FINANCE] ?: false,
-            cloudSyncActive = p[Keys.CLOUD_SYNC] ?: false
+            cloudSyncActive = p[Keys.CLOUD_SYNC] ?: false,
+            autoCheckUpdates = p[Keys.AUTO_UPDATE] ?: true
         )
     }
 
@@ -101,5 +104,9 @@ class UserPreferencesStore @Inject constructor(
 
     suspend fun setFinanceEnabled(enabled: Boolean) {
         context.wateeraDataStore.edit { it[Keys.FINANCE] = enabled }
+    }
+
+    suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        context.wateeraDataStore.edit { it[Keys.AUTO_UPDATE] = enabled }
     }
 }

@@ -23,6 +23,7 @@ import com.wateera.app.ui.viewmodel.WateeraUiState
 @Composable
 fun SettingsScreen(
     state: WateeraUiState,
+    updateState: com.wateera.app.core.update.UpdateCheckState = com.wateera.app.core.update.UpdateCheckState.Idle,
     onUpdateUserName: (String) -> Unit,
     onToggleLanguage: () -> Unit,
     onCycleTheme: () -> Unit,
@@ -30,6 +31,8 @@ fun SettingsScreen(
     onToggleHijri: (Boolean) -> Unit,
     onToggleBiometric: (Boolean) -> Unit,
     onToggleFinance: (Boolean) -> Unit,
+    onToggleAutoUpdate: (Boolean) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
     onExportJsonBackup: ((String) -> Unit) -> Unit
 ) {
     val colors = WateeraTheme.colors
@@ -234,6 +237,37 @@ fun SettingsScreen(
                         ),
                         trailingText = "v1.1.0",
                         onClick = {}
+                    )
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.SystemUpdate,
+                        tileBg = colors.primaryEmerald,
+                        tileTint = colors.onPrimaryEmerald,
+                        title = stringResource(R.string.pref_auto_update),
+                        subtitle = stringResource(R.string.pref_auto_update_desc),
+                        checked = prefs.autoCheckUpdates,
+                        onCheckedChange = onToggleAutoUpdate
+                    )
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    val updateTrailing = when (val u = updateState) {
+                        is com.wateera.app.core.update.UpdateCheckState.Checking ->
+                            stringResource(R.string.update_status_checking)
+                        is com.wateera.app.core.update.UpdateCheckState.UpToDate ->
+                            stringResource(R.string.update_status_up_to_date)
+                        is com.wateera.app.core.update.UpdateCheckState.UpdateAvailable ->
+                            stringResource(R.string.update_status_available, u.latestVersion)
+                        is com.wateera.app.core.update.UpdateCheckState.Error ->
+                            stringResource(R.string.update_status_error)
+                        else -> "v${com.wateera.app.BuildConfig.VERSION_NAME}"
+                    }
+                    SettingsRow(
+                        icon = Icons.Rounded.Refresh,
+                        tileBg = colors.secondaryLilac,
+                        tileTint = colors.onSecondaryLilac,
+                        title = stringResource(R.string.pref_check_updates),
+                        subtitle = stringResource(R.string.pref_check_updates_desc),
+                        trailingText = updateTrailing,
+                        onClick = onCheckForUpdates
                     )
                     HorizontalDivider(color = colors.dividerSubtle)
                     SettingsRow(

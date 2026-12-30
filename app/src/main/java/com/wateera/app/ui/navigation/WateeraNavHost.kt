@@ -97,8 +97,10 @@ fun WateeraRootScaffold(viewModel: WateeraViewModel) {
                 )
             }
             composable("settings") {
+                val updateState by viewModel.updateState.collectAsStateWithLifecycle()
                 SettingsScreen(
                     state = state,
+                    updateState = updateState,
                     onUpdateUserName = viewModel::setUserName,
                     onToggleLanguage = viewModel::toggleLanguage,
                     onCycleTheme = viewModel::cycleTheme,
@@ -106,6 +108,8 @@ fun WateeraRootScaffold(viewModel: WateeraViewModel) {
                     onToggleHijri = viewModel::setDualHijri,
                     onToggleBiometric = viewModel::setBiometricLock,
                     onToggleFinance = viewModel::setFinanceEnabled,
+                    onToggleAutoUpdate = viewModel::setAutoCheckUpdates,
+                    onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
                     onExportJsonBackup = viewModel::exportBackupJson
                 )
             }

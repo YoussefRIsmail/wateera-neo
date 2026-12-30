@@ -2,9 +2,12 @@ package com.wateera.app.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wateera.app.BuildConfig
 import com.wateera.app.core.database.*
 import com.wateera.app.core.datastore.UserPreferencesStore
 import com.wateera.app.core.datastore.UserPrefs
+import com.wateera.app.core.update.AppUpdateChecker
+import com.wateera.app.core.update.UpdateCheckState
 import com.wateera.app.core.util.DomainCalculators
 import com.wateera.app.data.repository.WateeraRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -111,8 +114,65 @@ class WateeraViewModel @Inject constructor(
         val transactions: List<FinanceTransactionEntity>
     )
 
+    private val _updateState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
+    val updateState: StateFlow<UpdateCheckState> = _updateState.asStateFlow()
+
+    private val _downloadProgress = MutableStateFlow<Float?>(null)
+    val downloadProgress: StateFlow<Float?> = _downloadProgress.asStateFlow()
+
     init {
         viewModelScope.launch { repository.ensureStarterTemplatesIfEmpty() }
+        viewModelScope.launch {
+            val prefs = prefsStore.prefsFlow.first()
+            if (prefs.autoCheckUpdates) {
+                checkForUpdates(manual = false)
+            }
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean = true) {
+        if (_updateState.value is UpdateCheckState.Checking) return
+        viewModelScope.launch {
+            _updateState.value = UpdateCheckState.Checking
+            val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+            _updateState.value = if (!manual && result is UpdateCheckState.Error) {
+                UpdateCheckState.Idle
+            } else {
+                result
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate(
+        context: android.content.Context,
+        downloadUrl: String,
+        fallbackUrl: String
+    ) {
+        viewModelScope.launch {
+            _downloadProgress.value = 0f
+            val res = AppUpdateChecker.downloadApk(context, downloadUrl) { p ->
+                _downloadProgress.value = p
+            }
+            _downloadProgress.value = null
+            res.onSuccess { file ->
+                runCatching {
+                    context.startActivity(AppUpdateChecker.installApkIntent(context, file))
+                }.onFailure {
+                    runCatching { context.startActivity(AppUpdateChecker.openBrowserIntent(fallbackUrl)) }
+                }
+            }.onFailure {
+                runCatching { context.startActivity(AppUpdateChecker.openBrowserIntent(fallbackUrl)) }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _updateState.value = UpdateCheckState.Idle
+        _downloadProgress.value = null
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch {
+        prefsStore.setAutoCheckUpdates(enabled)
     }
 
     fun observeTask(taskId: String): Flow<TaskEntity?> = repository.observeTask(taskId)

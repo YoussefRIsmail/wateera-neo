@@ -111,4 +111,18 @@
     <string name="finance_disabled_hint">Enable Personal Finance in Settings to track private budgets.</string>
     <string name="empty_notes_hint">No notes yet. Use Quick Capture with NOTE and [[backlinks]].</string>
     <string name="empty_projects_hint">No projects yet. Create one from Quick Capture.</string>
+    <string name="pref_auto_update">Auto-check on Launch</string>
+    <string name="pref_auto_update_desc">Check GitHub Releases automatically when opening Wateera</string>
+    <string name="pref_check_updates">Check for Updates</string>
+    <string name="pref_check_updates_desc">Tap to check manually for a newer signed release</string>
+    <string name="update_status_checking">Checking…</string>
+    <string name="update_status_up_to_date">Up to date</string>
+    <string name="update_status_available">New: v%1$s</string>
+    <string name="update_status_error">Check failed</string>
+    <string name="update_dialog_title">Update Available</string>
+    <string name="update_dialog_version">v%1$s → v%2$s</string>
+    <string name="update_btn_install">Download &amp; Install</string>
+    <string name="update_btn_browser">Browser</string>
+    <string name="update_btn_later">Later</string>
+    <string name="update_downloading_pct">Downloading %1$d%%</string>
 </resources>

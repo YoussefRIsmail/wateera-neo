@@ -1,0 +1,30 @@
+# Build & IDE
+*.iml
+.gradle/
+/build/
+/app/build/
+/.idea/
+/captures/
+.externalNativeBuild/
+.cxx/
+.DS_Store
+Thumbs.db
+
+# STRICT SECURITY: NEVER COMMIT SECRETS OR SIGNING KEYS
+local.properties
+keystore.properties
+signing.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+.env
+.env.*
+!.env.example
+google-services.json
+firebase-adminsdk*.json
+service-account*.json
+secrets/

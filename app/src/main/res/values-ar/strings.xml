@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">وَتيرة</string>
+    <string name="nav_today">اليوم</string>
+    <string name="nav_calendar">التقويم</string>
+    <string name="nav_insights">الإحصائيات</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <string name="good_morning">صباح الخير</string>
+    <string name="daily_momentum">الزخم اليومي</string>
+    <string name="momentum_headline">%1$d من %2$d عادات ومهام على المسار</string>
+    <string name="momentum_subtitle">أين ومتى، في سطر واحد</string>
+    <string name="streak_active">سلسلة الالتزام: %1$d يوم متواصل</string>
+    <string name="review_day">مراجعة اليوم</string>
+    <string name="search_placeholder">ابحث في المهام والعادات والملاحظات</string>
+    <string name="today_priorities">أولويات اليوم</string>
+    <string name="see_all">عرض الكل</string>
+    <string name="active_habits">العادات النشطة</string>
+    <string name="manage">إدارة</string>
+    <string name="life_hub">وحدات وتيرة</string>
+
+    <string name="next_event">الحدث القادم</string>
+    <string name="starts_in_mins">يبدأ خلال %1$d دقيقة</string>
+    <string name="join_meeting">انضمام للاجتماع</string>
+    <string name="upcoming_schedule">الجدول القادم</string>
+
+    <string name="this_week">هذا الأسبوع</string>
+    <string name="this_month">هذا الشهر</string>
+    <string name="this_year">هذا العام</string>
+    <string name="habit_streak">سلسلة العادات</string>
+    <string name="days_count">%1$d يوم</string>
+    <string name="vs_last_month">مقارنة بالشهر الماضي</string>
+    <string name="task_completion">إنجاز المهام</string>
+    <string name="vs_last_week">مقارنة بالأسبوع الماضي</string>
+    <string name="weekly_productivity_balance">توازن الإنتاجية الأسبوعي</string>
+    <string name="deep_work">عمل عميق</string>
+    <string name="routine">روتين</string>
+    <string name="rest">راحة</string>
+    <string name="active_habits_routines">العادات والروتينات النشطة</string>
+
+    <string name="item_details">تفاصيل العنصر</string>
+    <string name="item_properties">خصائص المهمة والمشروع</string>
+    <string name="prop_due_date">تاريخ الاستحقاق</string>
+    <string name="prop_recurrence">التكرار</string>
+    <string name="prop_reminder">التذكير</string>
+    <string name="prop_status">الحالة</string>
+    <string name="prop_location">الموقع</string>
+
+    <string name="quick_capture">إضافة سريعة</string>
+    <string name="new_quick_capture_item">عنصر جديد سريع</string>
+    <string name="field_item_title">العنوان</string>
+    <string name="field_title_helper">أدخل عنواناً واضحاً للمهمة أو الحدث</string>
+    <string name="field_module_type">القسم</string>
+    <string name="field_module_helper">اختر الوحدة التي ينتمي إليها العنصر</string>
+    <string name="field_priority">الأولوية</string>
+    <string name="field_priority_helper">اختر مستوى الأولوية للجدولة</string>
+    <string name="field_due_date">تاريخ الاستحقاق</string>
+    <string name="field_due_helper">حدد موعد الاستحقاق حسب التقويم الميلادي أو الهجري</string>
+    <string name="field_notes">الوصف والملاحظات</string>
+    <string name="field_notes_helper">أضف ملاحظات تفصيلية أو عناصر فرعية</string>
+    <string name="action_discard">تجاهل</string>
+    <string name="action_save_capture">حفظ العنصر</string>
+    <string name="edit_item">تعديل العنصر</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_save_changes">حفظ التعديل</string>
+
+    <string name="section_general">عام</string>
+    <string name="section_preferences">التفضيلات</string>
+    <string name="section_system">النظام</string>
+    <string name="pref_language">اللغة</string>
+    <string name="pref_language_desc">لغة الواجهة واتجاه النص</string>
+    <string name="pref_theme">المظهر</string>
+    <string name="pref_theme_desc">الوضع الفاتح أو الداكن أو النظام</string>
+    <string name="pref_accent">لون التمييز</string>
+    <string name="pref_accent_desc">اللون الرئيسي لهوية التطبيق</string>
+    <string name="pref_calendar_display">عرض التقويم</string>
+    <string name="pref_calendar_desc">تنسيق التاريخ الهجري والميلادي</string>
+    <string name="pref_notifications">إعدادات التنبيهات</string>
+    <string name="pref_notifications_desc">التذكيرات وساعات الهدوء</string>
+    <string name="pref_cloud_sync">المزامنة السحابية</string>
+    <string name="pref_cloud_sync_desc">نسخ احتياطي اختياري وآمن</string>
+    <string name="pref_app_lock">قفل التطبيق</string>
+    <string name="pref_app_lock_desc">الحماية بالبصمة عبر BiometricPrompt</string>
+    <string name="pref_finance_module">المالية الشخصية</string>
+    <string name="pref_finance_desc">وحدة خاصة اختيارية لتتبع المصروفات</string>
+    <string name="pref_storage">مساحة التخزين</string>
+    <string name="pref_storage_desc">حجم قاعدة البيانات والمرفقات</string>
+    <string name="pref_privacy">سياسة الخصوصية</string>
+    <string name="pref_privacy_desc">بياناتك محلية أولاً وملكك بالكامل</string>
+    <string name="local_first_badge">محلي أولاً</string>
+</resources>

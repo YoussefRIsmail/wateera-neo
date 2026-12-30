@@ -215,8 +215,8 @@ class WateeraRepository @Inject constructor(
         rows.forEach { tx ->
             val type = if (tx.isIncome) "INCOME" else "EXPENSE"
             val formatted = DomainCalculators.formatMinorUnits(tx.amountMinorUnits, tx.currencyCode)
-            val safeTitle = tx.title.replace(""", """")
-            sb.append("${tx.id},"$safeTitle",$type,"$formatted",${tx.currencyCode},${tx.category},${tx.epochDay}\n")
+            val safeTitle = tx.title.replace("\"", "\"\"")
+            sb.append("${tx.id},\"$safeTitle\",$type,\"$formatted\",${tx.currencyCode},${tx.category},${tx.epochDay}\n")
         }
         return sb.toString()
     }

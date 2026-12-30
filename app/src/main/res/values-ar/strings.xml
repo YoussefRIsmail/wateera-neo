@@ -284,4 +284,16 @@
     <string name="splash_brand_tagline">مساحتك الخاصة لتنظيم يومك، عاداتك، وأهدافك بهدوء</string>
     <string name="splash_offline_badge">خاص بالكامل · يعمل دون إنترنت · نظام حياتك الشخصي</string>
     <string name="onboarding_welcome_badge">إعداد التشغيل الأول</string>
+
+    <string name="finance_amount_egp">المبلغ (ج.م)</string>
+    <string name="finance_income_label">دخل (+)</string>
+    <string name="google_signin_skipped">تم تخطي تسجيل الدخول بحساب Google</string>
+    <string name="google_signin_cancelled">تم إلغاء تسجيل الدخول بحساب Google</string>
+    <string name="drive_backup_failed">تعذر رفع النسخة إلى Google Drive</string>
+    <string name="drive_restore_failed">تعذر استعادة النسخة من Google Drive</string>
+    <string name="admin_publish_failed">تعذر نشر الإشعار</string>
+    <string name="life_hub_shortcut_desc">الملاحظات، المشاريع، الأهداف، الروتين، المراجع والمالية</string>
+    <string name="action_open">فتح</string>
+    <string name="smart_exit_message_count">لديك %1$d مهام متبقية اليوم. هل تود أخذ نسخة احتياطية على Google Drive أم الخروج الآن؟</string>
+    <string name="smart_exit_message_done">أنجزت مهامك اليوم! هل تود حفظ نسخة احتياطية قبل مغادرة وتيرة؟</string>
 </resources>

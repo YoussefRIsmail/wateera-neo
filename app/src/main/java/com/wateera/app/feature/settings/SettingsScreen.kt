@@ -43,6 +43,7 @@ fun SettingsScreen(
     onToggleAutoUpdate: (Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onOpenTrash: () -> Unit,
+    onOpenLifeHub: () -> Unit = {},
     onOpenAdminBroadcast: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -75,6 +76,9 @@ fun SettingsScreen(
     val googleSignedOutMsg = stringResource(R.string.google_signout_success)
     val driveUploadOk = stringResource(R.string.drive_backup_success)
     val driveRestoreOk = stringResource(R.string.drive_restore_success)
+    val googleCancelledMsg = stringResource(R.string.google_signin_cancelled)
+    val driveBackupFailMsg = stringResource(R.string.drive_backup_failed)
+    val driveRestoreFailMsg = stringResource(R.string.drive_restore_failed)
 
     val googleSignInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         GoogleAccountSyncManager.parseSignInResult(result.data).onSuccess { profile ->
@@ -83,7 +87,7 @@ fun SettingsScreen(
             viewModel.setUserEmail(profile.email)
             Toast.makeText(context, "$googleSignedInMsg (${profile.email})", Toast.LENGTH_SHORT).show()
         }.onFailure { err ->
-            Toast.makeText(context, err.localizedMessage ?: "Google Sign-In cancelled", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, err.localizedMessage ?: googleCancelledMsg, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -232,7 +236,7 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Language, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_language), stringResource(R.string.pref_language_desc), if (isArabic) "العربية" else "English", viewModel::toggleLanguage)
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.Contrast, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_theme), stringResource(R.string.pref_theme_desc), prefs.themeMode, viewModel::cycleTheme)
+                    SetRow(Icons.Rounded.Contrast, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_theme), stringResource(R.string.pref_theme_desc), WateeraLabelFormatter.formatThemeMode(prefs.themeMode, isArabic), viewModel::cycleTheme)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Palette, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.theme_gallery_title), stringResource(R.string.theme_gallery_desc), if (isArabic) currentThemeInfo.nameAr else currentThemeInfo.nameEn) { showThemeGallery = true }
                 }
@@ -280,7 +284,7 @@ fun SettingsScreen(
                                         scope.launch {
                                             val res = GoogleAccountSyncManager.uploadBackupToDrive(context, payload)
                                             driveBusy = false
-                                            Toast.makeText(context, res.fold({ driveUploadOk }, { it.message ?: "Drive backup failed" }), Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, res.fold({ driveUploadOk }, { it.message ?: driveBackupFailMsg }), Toast.LENGTH_LONG).show()
                                         }
                                     }
                                 },
@@ -301,7 +305,7 @@ fun SettingsScreen(
                                             }
                                         }.onFailure { err ->
                                             driveBusy = false
-                                            Toast.makeText(context, err.message ?: "Drive restore failed", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, err.message ?: driveRestoreFailMsg, Toast.LENGTH_LONG).show()
                                         }
                                     }
                                 },
@@ -324,6 +328,8 @@ fun SettingsScreen(
                     SetSwitch(Icons.Rounded.CalendarMonth, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_calendar_display), stringResource(R.string.pref_calendar_desc), prefs.dualHijriCalendar, viewModel::setDualHijri)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetSwitch(Icons.Rounded.AccountBalanceWallet, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.pref_finance_module), stringResource(R.string.pref_finance_desc), prefs.financeModuleEnabled, viewModel::setFinanceEnabled)
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    SetRow(Icons.Rounded.Widgets, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.life_hub), stringResource(R.string.life_hub_shortcut_desc), stringResource(R.string.action_open), onOpenLifeHub)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.SaveAlt, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_backup_export), stringResource(R.string.pref_backup_export_desc), stringResource(R.string.export_json_badge)) {
                         exportLauncher.launch("wateera_backup_v4.json")

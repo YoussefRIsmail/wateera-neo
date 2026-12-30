@@ -70,16 +70,24 @@ fun WateeraScreenHeader(
 }
 
 @Composable
-fun WateeraDetailTopBar(title: String, onBack: () -> Unit, onSearchClick: () -> Unit, onNotificationClick: () -> Unit) {
+fun WateeraDetailTopBar(
+    title: String,
+    onBack: () -> Unit,
+    onSearchClick: () -> Unit = {},
+    onNotificationClick: () -> Unit = {},
+    showActions: Boolean = true
+) {
     val colors = WateeraTheme.colors
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             WateeraIconCircleButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WateeraIconCircleButton(Icons.Rounded.Search, "Search", onSearchClick)
-            WateeraIconCircleButton(Icons.Rounded.NotificationsNone, "Notifications", onNotificationClick)
+        if (showActions) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WateeraIconCircleButton(Icons.Rounded.Search, "Search", onSearchClick)
+                WateeraIconCircleButton(Icons.Rounded.NotificationsNone, "Notifications", onNotificationClick)
+            }
         }
     }
 }

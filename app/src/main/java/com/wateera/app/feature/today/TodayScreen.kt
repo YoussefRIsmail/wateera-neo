@@ -43,6 +43,7 @@ fun TodayScreen(
     onOpenFocus: () -> Unit,
     onOpenPlan: () -> Unit,
     onOpenNotebook: () -> Unit,
+    onOpenLifeHub: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenNotifications: () -> Unit,
     viewModel: TodayViewModel = hiltViewModel()
@@ -121,6 +122,51 @@ fun TodayScreen(
             }
         }
 
+        // Quick Modules Access Strip (Focus, Notebook, Life Hub / Finance)
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    onClick = onOpenFocus,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.surfaceCard,
+                    border = BorderStroke(1.3.dp, colors.inkOutline)
+                ) {
+                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Rounded.CheckCircleOutline, null, tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(stringResource(R.string.nav_focus), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Surface(
+                    onClick = onOpenNotebook,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.surfaceCard,
+                    border = BorderStroke(1.3.dp, colors.inkOutline)
+                ) {
+                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Rounded.MenuBook, null, tint = colors.onSecondaryLilac, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(stringResource(R.string.nav_notebook), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Surface(
+                    onClick = onOpenLifeHub,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.surfaceCard,
+                    border = BorderStroke(1.3.dp, colors.inkOutline)
+                ) {
+                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Rounded.Widgets, null, tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(stringResource(R.string.life_hub), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
         // Screenshot 1 Search Bar Pill + Emerald Filter Toggle Button with active badge
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -163,7 +209,7 @@ fun TodayScreen(
                         FilterChip(
                             selected = active,
                             onClick = { viewModel.selectArea(area) },
-                            label = { Text(if (area == "ALL") stringResource(R.string.area_all) else area, style = MaterialTheme.typography.labelMedium) },
+                            label = { Text(WateeraLabelFormatter.formatLifeArea(area, isArabic), style = MaterialTheme.typography.labelMedium) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
                         )
                     }
@@ -191,9 +237,9 @@ fun TodayScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
                             val meta = buildString {
-                                append(task.lifeArea)
+                                append(WateeraLabelFormatter.formatLifeArea(task.lifeArea, isArabic))
                                 append(" · ")
-                                append(if (task.dueTimeLabel.isNotBlank()) task.dueTimeLabel else task.priority)
+                                append(if (task.dueTimeLabel.isNotBlank()) task.dueTimeLabel else WateeraLabelFormatter.formatPriority(task.priority, isArabic))
                             }
                             Text(meta, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -295,7 +341,7 @@ fun TodayScreen(
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 WateeraPillBadge(stringResource(R.string.hub_notes), colors.secondaryLilac, colors.onSecondaryLilac)
                                 Text(note.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(note.lifeArea, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                                Text(WateeraLabelFormatter.formatLifeArea(note.lifeArea, isArabic), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                             }
                         }
                     }

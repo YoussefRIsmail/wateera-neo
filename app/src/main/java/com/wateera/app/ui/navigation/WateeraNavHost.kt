@@ -47,6 +47,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
     val navController = rememberNavController()
     val prefs by shellViewModel.prefs.collectAsStateWithLifecycle()
     val lastDeleted by shellViewModel.lastDeletedTaskId.collectAsStateWithLifecycle()
+    val pendingTodayCount by shellViewModel.pendingTodayCount.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "today"
     val snackbarHostState = remember { SnackbarHostState() }
@@ -62,7 +63,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
         AlertDialog(
             onDismissRequest = { showSmartExitDialog = false },
             title = { Text(stringResource(R.string.smart_exit_title)) },
-            text = { Text(stringResource(R.string.smart_exit_message)) },
+            text = { Text(if (pendingTodayCount > 0) stringResource(R.string.smart_exit_message_count, pendingTodayCount) else stringResource(R.string.smart_exit_message_done)) },
             confirmButton = {
                 TextButton(onClick = { showSmartExitDialog = false; activity?.finish() }) {
                     Text(stringResource(R.string.smart_exit_confirm))
@@ -141,6 +142,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onOpenFocus = { navController.navigate("focus") },
                             onOpenPlan = { navigateTab("calendar") },
                             onOpenNotebook = { navController.navigate("notebook") },
+                            onOpenLifeHub = { navController.navigate("life_hub") },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
@@ -167,6 +169,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onToggleAutoUpdate = shellViewModel::setAutoCheckUpdates,
                             onCheckForUpdates = { shellViewModel.checkForUpdates(manual = true) },
                             onOpenTrash = { navController.navigate("trash") },
+                            onOpenLifeHub = { navController.navigate("life_hub") },
                             onOpenAdminBroadcast = { navController.navigate("admin_broadcast") },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
@@ -174,6 +177,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     }
                     composable("focus") {
                         FocusScreen(
+                            isArabic = prefs.languageCode == "ar",
                             onTaskClick = { navController.navigate("detail/$it") },
                             onOpenQuickCapture = { navController.navigate("quick_capture") },
                             onOpenSearch = { navController.navigate("search") },
@@ -182,6 +186,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     }
                     composable("notebook") {
                         NotebookScreen(
+                            isArabic = prefs.languageCode == "ar",
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
@@ -189,14 +194,17 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     composable("life_hub") {
                         LifeHubScreen(
                             financeEnabled = prefs.financeModuleEnabled,
+                            isArabic = prefs.languageCode == "ar",
                             onBack = { navController.popBackStack() },
-                            onOpenQuickCapture = { navController.navigate("quick_capture") }
+                            onOpenSearch = { navController.navigate("search") },
+                            onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
                     composable("trash") { TrashArchiveScreen(onBack = { navController.popBackStack() }) }
                     composable("admin_broadcast") { AdminBroadcastScreen(onBack = { navController.popBackStack() }) }
                     composable("search") {
                         GlobalSearchScreen(
+                            isArabic = prefs.languageCode == "ar",
                             onBack = { navController.popBackStack() },
                             onTaskClick = { navController.navigate("detail/$it") },
                             onOpenFocus = { navController.navigate("focus") },

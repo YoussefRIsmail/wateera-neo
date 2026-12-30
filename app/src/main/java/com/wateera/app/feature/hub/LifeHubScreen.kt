@@ -32,8 +32,10 @@ import com.wateera.app.domain.engine.DomainCalculators
 @Composable
 fun LifeHubScreen(
     financeEnabled: Boolean,
+    isArabic: Boolean = false,
     onBack: () -> Unit,
-    onOpenQuickCapture: () -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
     viewModel: LifeHubViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -76,8 +78,8 @@ fun LifeHubScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(txTitle, { txTitle = it }, label = { Text(stringResource(R.string.field_item_title)) }, singleLine = true)
-                    OutlinedTextField(txMajor, { txMajor = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Amount (EGP)") }, singleLine = true)
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(txIncome, { txIncome = it }); Text("Income (+)") }
+                    OutlinedTextField(txMajor, { txMajor = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text(stringResource(R.string.finance_amount_egp)) }, singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(txIncome, { txIncome = it }); Text(stringResource(R.string.finance_income_label)) }
                 }
             },
             confirmButton = {
@@ -98,7 +100,7 @@ fun LifeHubScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { WateeraDetailTopBar(stringResource(R.string.life_hub), onBack, onOpenQuickCapture, onOpenQuickCapture) }
+        item { WateeraDetailTopBar(stringResource(R.string.life_hub), onBack, onOpenSearch, onOpenNotifications) }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(tabs) { idx, label ->
@@ -194,7 +196,7 @@ fun LifeHubScreen(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(res.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                                WateeraPillBadge(res.status, colors.tertiaryLime, colors.onTertiaryLime)
+                                WateeraPillBadge(WateeraLabelFormatter.formatResourceStatus(res.status, isArabic), colors.tertiaryLime, colors.onTertiaryLime)
                                 if (res.url.startsWith("http")) {
                                     IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.url))) }) {
                                         Icon(Icons.Rounded.OpenInNew, null, tint = colors.primaryEmerald)
@@ -220,7 +222,7 @@ fun LifeHubScreen(
                                     WateeraPillButton(stringResource(R.string.export_csv_btn), {
                                         viewModel.exportFinanceCsv { csv ->
                                             val i = Intent(Intent.ACTION_SEND).apply { type = "text/csv"; putExtra(Intent.EXTRA_TEXT, csv) }
-                                            context.startActivity(Intent.createChooser(i, "Export CSV"))
+                                            context.startActivity(Intent.createChooser(i, context.getString(R.string.export_csv_btn)))
                                         }
                                     }, filled = false)
                                 }

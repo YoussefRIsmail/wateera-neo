@@ -42,13 +42,14 @@ fun AdminBroadcastScreen(onBack: () -> Unit) {
     val previewSentMsg = stringResource(R.string.admin_preview_sent)
     val copiedMsg = stringResource(R.string.admin_json_copied)
     val publishedMsg = stringResource(R.string.admin_publish_success)
+    val publishFailedMsg = stringResource(R.string.admin_publish_failed)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(colors.canvasBg),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { WateeraDetailTopBar(stringResource(R.string.admin_broadcast_title), onBack, {}, {}) }
+        item { WateeraDetailTopBar(stringResource(R.string.admin_broadcast_title), onBack, showActions = false) }
 
         item {
             WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 18.dp) {
@@ -150,7 +151,7 @@ fun AdminBroadcastScreen(onBack: () -> Unit) {
                                         publishing = false
                                         statusMessage = res.fold(
                                             onSuccess = { publishedMsg },
-                                            onFailure = { it.message ?: "Publish failed" }
+                                            onFailure = { it.message ?: publishFailedMsg }
                                         )
                                     }
                                 } else {

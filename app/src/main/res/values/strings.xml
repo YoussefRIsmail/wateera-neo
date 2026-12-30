@@ -284,4 +284,16 @@
     <string name="splash_brand_tagline">One private space to plan your days and move forward</string>
     <string name="splash_offline_badge">Private · Offline-First · Personal LifeOS</string>
     <string name="onboarding_welcome_badge">FIRST-TIME SETUP</string>
+
+    <string name="finance_amount_egp">Amount (EGP)</string>
+    <string name="finance_income_label">Income (+)</string>
+    <string name="google_signin_skipped">Google Sign-In skipped</string>
+    <string name="google_signin_cancelled">Google Sign-In cancelled</string>
+    <string name="drive_backup_failed">Google Drive backup failed</string>
+    <string name="drive_restore_failed">Google Drive restore failed</string>
+    <string name="admin_publish_failed">Failed to publish broadcast</string>
+    <string name="life_hub_shortcut_desc">Notes, Projects, Goals, Routines, Resources &amp; Finance</string>
+    <string name="action_open">Open</string>
+    <string name="smart_exit_message_count">You still have %1$d pending tasks for today. Would you like to back up to Google Drive or exit Wateera?</string>
+    <string name="smart_exit_message_done">All caught up for today! Would you like to back up your data before leaving Wateera?</string>
 </resources>

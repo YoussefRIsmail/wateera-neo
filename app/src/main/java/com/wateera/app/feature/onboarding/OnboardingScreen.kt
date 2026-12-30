@@ -46,6 +46,7 @@ fun OnboardingScreen(
     val context = LocalContext.current
     val isArabic = prefs.languageCode == "ar"
     val signedInToast = stringResource(R.string.google_signin_success)
+    val skippedToast = stringResource(R.string.google_signin_skipped)
 
     val googleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         GoogleAccountSyncManager.parseSignInResult(res.data).onSuccess { profile ->
@@ -53,7 +54,7 @@ fun OnboardingScreen(
             Toast.makeText(context, "$signedInToast (${profile.email})", Toast.LENGTH_SHORT).show()
             onFinish()
         }.onFailure { err ->
-            Toast.makeText(context, err.localizedMessage ?: "Google Sign-In skipped", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, err.localizedMessage ?: skippedToast, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -101,7 +102,7 @@ fun OnboardingScreen(
                 HorizontalDivider(color = colors.dividerSubtle)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.pref_theme), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                    WateeraPillButton(prefs.themeMode, onCycleTheme, filled = false)
+                    WateeraPillButton(WateeraLabelFormatter.formatThemeMode(prefs.themeMode, isArabic), onCycleTheme, filled = false)
                 }
                 HorizontalDivider(color = colors.dividerSubtle)
                 Text(stringResource(R.string.theme_gallery_title), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)

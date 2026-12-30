@@ -26,6 +26,7 @@ import com.wateera.app.data.local.NoteEntity
 
 @Composable
 fun NotebookScreen(
+    isArabic: Boolean = false,
     onOpenSearch: () -> Unit,
     onOpenNotifications: () -> Unit,
     viewModel: NotebookViewModel = hiltViewModel()
@@ -125,7 +126,7 @@ fun NotebookScreen(
                         }
                         Text(note.content, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            WateeraPillBadge("${note.lifeArea} · rev ${note.revisionCount}", colors.surfaceMintTint, colors.primaryEmerald)
+                            WateeraPillBadge("${WateeraLabelFormatter.formatLifeArea(note.lifeArea, isArabic)} · ${stringResource(R.string.revisions_badge, note.revisionCount)}", colors.surfaceMintTint, colors.primaryEmerald)
                             if (note.backlinksCsv.isNotBlank()) {
                                 WateeraPillBadge("[[${note.backlinksCsv}]]", colors.secondaryLilac, colors.onSecondaryLilac)
                             }
@@ -141,7 +142,7 @@ fun NotebookScreen(
                         FilterChip(
                             selected = state.resourceStatusFilter == st,
                             onClick = { viewModel.selectResourceFilter(st) },
-                            label = { Text(st) },
+                            label = { Text(WateeraLabelFormatter.formatResourceStatus(st, isArabic)) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.secondaryLilac, selectedLabelColor = colors.onSecondaryLilac)
                         )
                     }
@@ -153,7 +154,7 @@ fun NotebookScreen(
                     Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(res.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("${res.type} · ${res.status}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text("${res.type} · ${WateeraLabelFormatter.formatResourceStatus(res.status, isArabic)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                         Row {
                             if (res.url.startsWith("http")) {

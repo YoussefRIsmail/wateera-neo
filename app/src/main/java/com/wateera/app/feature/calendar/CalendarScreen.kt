@@ -280,9 +280,9 @@ fun CalendarScreen(
                     Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("${task.lifeArea} · ${task.priority}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text("${WateeraLabelFormatter.formatLifeArea(task.lifeArea, isArabic)} · ${WateeraLabelFormatter.formatPriority(task.priority, isArabic)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
-                        WateeraPillBadge(task.status, colors.secondaryLilac, colors.onSecondaryLilac)
+                        WateeraPillBadge(WateeraLabelFormatter.formatStatus(task.status, isArabic), colors.secondaryLilac, colors.onSecondaryLilac)
                     }
                 }
             }

@@ -115,7 +115,7 @@ fun ItemDetailScreen(
                         if (current.notes.isNotBlank()) {
                             Text(current.notes, style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryEmerald.copy(alpha = 0.9f))
                         }
-                        WateeraPillBadge("${current.lifeArea} · ${current.priority}", colors.onPrimaryEmerald.copy(alpha = 0.18f), colors.onPrimaryEmerald, bordered = false)
+                        WateeraPillBadge("${WateeraLabelFormatter.formatLifeArea(current.lifeArea, isArabic)} · ${WateeraLabelFormatter.formatPriority(current.priority, isArabic)}", colors.onPrimaryEmerald.copy(alpha = 0.18f), colors.onPrimaryEmerald, bordered = false)
                     }
                 }
             }
@@ -175,13 +175,13 @@ fun ItemDetailScreen(
                     Column(modifier = Modifier.padding(14.dp)) {
                         PropertyRow(stringResource(R.string.prop_due_date), formattedDue)
                         HorizontalDivider(color = colors.dividerSubtle)
-                        PropertyRow(stringResource(R.string.prop_recurrence), current.recurrenceRule)
+                        PropertyRow(stringResource(R.string.prop_recurrence), WateeraLabelFormatter.formatRecurrence(current.recurrenceRule, isArabic))
                         HorizontalDivider(color = colors.dividerSubtle)
                         PropertyRow(stringResource(R.string.prop_reminder), current.reminderLabel.ifBlank { "30m" })
                         HorizontalDivider(color = colors.dividerSubtle)
-                        PropertyRow(stringResource(R.string.prop_status), current.status)
+                        PropertyRow(stringResource(R.string.prop_status), WateeraLabelFormatter.formatStatus(current.status, isArabic))
                         HorizontalDivider(color = colors.dividerSubtle)
-                        PropertyRow(stringResource(R.string.field_life_area), current.lifeArea)
+                        PropertyRow(stringResource(R.string.field_life_area), WateeraLabelFormatter.formatLifeArea(current.lifeArea, isArabic))
                         HorizontalDivider(color = colors.dividerSubtle)
                         PropertyRow(stringResource(R.string.prop_location), current.locationLabel.ifBlank { "—" })
                     }

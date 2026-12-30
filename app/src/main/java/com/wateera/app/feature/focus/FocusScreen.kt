@@ -28,6 +28,7 @@ import com.wateera.app.data.local.ItemStatus
 
 @Composable
 fun FocusScreen(
+    isArabic: Boolean = false,
     onTaskClick: (String) -> Unit,
     onOpenQuickCapture: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -180,9 +181,9 @@ fun FocusScreen(
                                     Checkbox(checked = task.isCompleted, onCheckedChange = { viewModel.toggleTask(task) }, colors = CheckboxDefaults.colors(checkedColor = colors.primaryEmerald))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
-                                        Text("${task.lifeArea} · ${task.priority} · ${task.status}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                        Text("${WateeraLabelFormatter.formatLifeArea(task.lifeArea, isArabic)} · ${WateeraLabelFormatter.formatPriority(task.priority, isArabic)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                     }
-                                    WateeraPillBadge(task.status, colors.surfaceMintTint, colors.primaryEmerald, modifier = Modifier.clickable { viewModel.cycleTaskStatus(task) })
+                                    WateeraPillBadge(WateeraLabelFormatter.formatStatus(task.status, isArabic), colors.surfaceMintTint, colors.primaryEmerald, modifier = Modifier.clickable { viewModel.cycleTaskStatus(task) })
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(onClick = { viewModel.duplicateTask(task) }) { Text(stringResource(R.string.action_duplicate)) }
@@ -210,7 +211,7 @@ fun FocusScreen(
                                 IconButton(onClick = { viewModel.deleteProject(proj.id) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = colors.dangerMuted) }
                             }
                             if (proj.description.isNotBlank()) Text(proj.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                            Text("${proj.lifeArea} · ${linked.size} ${stringResource(R.string.focus_tab_tasks)}", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                            Text("${WateeraLabelFormatter.formatLifeArea(proj.lifeArea, isArabic)} · ${linked.size} ${stringResource(R.string.focus_tab_tasks)}", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                             LinearProgressIndicator(progress = { autoPct / 100f }, modifier = Modifier.fillMaxWidth(), color = colors.primaryEmerald)
                         }
                     }

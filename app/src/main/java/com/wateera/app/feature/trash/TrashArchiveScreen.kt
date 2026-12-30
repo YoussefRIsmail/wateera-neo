@@ -29,7 +29,7 @@ fun TrashArchiveScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltVi
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { WateeraDetailTopBar(stringResource(R.string.trash_title), onBack, {}, {}) }
+        item { WateeraDetailTopBar(stringResource(R.string.trash_title), onBack, showActions = false) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(stringResource(R.string.tab_archive), stringResource(R.string.tab_trash)).forEachIndexed { idx, label ->

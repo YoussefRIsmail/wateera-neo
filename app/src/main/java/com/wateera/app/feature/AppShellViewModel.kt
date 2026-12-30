@@ -30,6 +30,13 @@ class AppShellViewModel @Inject constructor(
     private val _downloadProgress = MutableStateFlow<Float?>(null)
     val downloadProgress: StateFlow<Float?> = _downloadProgress.asStateFlow()
 
+    val pendingTodayCount: StateFlow<Int> = taskRepository.observeActive()
+        .map { list ->
+            val today = java.time.LocalDate.now().toEpochDay()
+            list.count { !it.isCompleted && (it.dueEpochDay == null || it.dueEpochDay <= today) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     init {
         viewModelScope.launch { taskRepository.seedStarterIfEmpty() }
         viewModelScope.launch {

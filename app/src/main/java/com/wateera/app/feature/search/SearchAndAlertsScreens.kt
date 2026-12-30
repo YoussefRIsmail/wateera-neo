@@ -83,6 +83,7 @@ class GlobalSearchViewModel @Inject constructor(
 
 @Composable
 fun GlobalSearchScreen(
+    isArabic: Boolean = false,
     onBack: () -> Unit,
     onTaskClick: (String) -> Unit,
     onOpenFocus: () -> Unit,
@@ -101,7 +102,7 @@ fun GlobalSearchScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { WateeraDetailTopBar(stringResource(R.string.search_title), onBack, {}, {}) }
+        item { WateeraDetailTopBar(stringResource(R.string.search_title), onBack, showActions = false) }
         item {
             OutlinedTextField(
                 value = q,
@@ -120,7 +121,7 @@ fun GlobalSearchScreen(
                     FilterChip(
                         selected = type == t,
                         onClick = { viewModel.selectType(t) },
-                        label = { Text(t) },
+                        label = { Text(WateeraLabelFormatter.formatSearchType(t, isArabic)) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
                     )
                 }
@@ -140,7 +141,7 @@ fun GlobalSearchScreen(
                         Text(hit.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                         Text(hit.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
-                    WateeraPillBadge(hit.type, colors.secondaryLilac, colors.onSecondaryLilac)
+                    WateeraPillBadge(WateeraLabelFormatter.formatSearchType(hit.type, isArabic), colors.secondaryLilac, colors.onSecondaryLilac)
                 }
             }
         }
@@ -162,7 +163,7 @@ fun NotificationsScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { WateeraDetailTopBar(stringResource(R.string.notifications_title), onBack, {}, {}) }
+        item { WateeraDetailTopBar(stringResource(R.string.notifications_title), onBack, showActions = false) }
         if (alerts.isEmpty()) {
             item {
                 WateeraOutlinedCard(cornerRadius = 18.dp) {

@@ -44,22 +44,23 @@ val LightWateeraColors = WateeraExtendedColors(
     darkPillText = Color(0xFFFFFFFF)
 )
 
+// Lighter, brighter, high-contrast Dark Slate-Mint theme for clear readability & sharp outlines
 val DarkWateeraColors = WateeraExtendedColors(
-    canvasBg = Color(0xFF0C1514),
-    surfaceCard = Color(0xFF142220),
-    surfaceMintTint = Color(0xFF192D2A),
-    inkOutline = Color(0xFF345650),
+    canvasBg = Color(0xFF162321),
+    surfaceCard = Color(0xFF213431),
+    surfaceMintTint = Color(0xFF1E3E39),
+    inkOutline = Color(0xFF578E85),
     primaryEmerald = Color(0xFF2DD4BF),
-    onPrimaryEmerald = Color(0xFF07231F),
-    secondaryLilac = Color(0xFF2E1E42),
-    onSecondaryLilac = Color(0xFFDFB8FF),
-    tertiaryLime = Color(0xFF243818),
-    onTertiaryLime = Color(0xFFBEF264),
-    textPrimary = Color(0xFFEEF6F4),
-    textSecondary = Color(0xFF9BB2AE),
-    dividerSubtle = Color(0xFF233834),
-    brandGold = Color(0xFFF3C969),
-    dangerMuted = Color(0xFFF87171),
+    onPrimaryEmerald = Color(0xFF062520),
+    secondaryLilac = Color(0xFF3D2B59),
+    onSecondaryLilac = Color(0xFFF0DBFF),
+    tertiaryLime = Color(0xFF2E471C),
+    onTertiaryLime = Color(0xFFD9F99D),
+    textPrimary = Color(0xFFF7FCFB),
+    textSecondary = Color(0xFFBFD8D3),
+    dividerSubtle = Color(0xFF35524D),
+    brandGold = Color(0xFFF5D076),
+    dangerMuted = Color(0xFFFCA5A5),
     darkPillBg = Color(0xFF2DD4BF),
-    darkPillText = Color(0xFF07231F)
+    darkPillText = Color(0xFF062520)
 )

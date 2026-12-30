@@ -33,6 +33,8 @@ fun SettingsScreen(
     onCheckForUpdates: () -> Unit = {},
     onOpenTrash: () -> Unit,
     onOpenAdminBroadcast: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
@@ -105,7 +107,7 @@ fun SettingsScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { WateeraScreenHeader(stringResource(R.string.nav_settings), onSearchClick = {}, onNotificationClick = {}) }
+        item { WateeraScreenHeader(stringResource(R.string.nav_settings), onSearchClick = onOpenSearch, onNotificationClick = onOpenNotifications) }
 
         item {
             WateeraPillBadge(stringResource(R.string.section_general), colors.darkPillBg, colors.darkPillText, bordered = false)
@@ -194,7 +196,14 @@ private fun SetRow(icon: ImageVector, tileBg: Color, tileTint: Color, title: Str
             Text(title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
         }
-        Text(trailingText, style = MaterialTheme.typography.labelMedium, color = colors.primaryEmerald)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(trailingText, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
+            Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.surfaceMintTint, modifier = Modifier.size(22.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("›", style = MaterialTheme.typography.labelMedium, color = colors.primaryEmerald)
+                }
+            }
+        }
     }
 }
 

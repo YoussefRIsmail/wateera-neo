@@ -31,7 +31,7 @@ import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
 
 @Composable
-fun InsightsScreen(viewModel: InsightsViewModel = hiltViewModel()) {
+fun InsightsScreen(onOpenSearch: () -> Unit = {}, onOpenNotifications: () -> Unit = {}, viewModel: InsightsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
     val ranges = listOf(stringResource(R.string.this_week), stringResource(R.string.this_month), stringResource(R.string.this_year))
@@ -41,7 +41,7 @@ fun InsightsScreen(viewModel: InsightsViewModel = hiltViewModel()) {
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { WateeraScreenHeader(stringResource(R.string.nav_insights), onSearchClick = {}, onNotificationClick = {}) }
+        item { WateeraScreenHeader(stringResource(R.string.nav_insights), onSearchClick = onOpenSearch, onNotificationClick = onOpenNotifications) }
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

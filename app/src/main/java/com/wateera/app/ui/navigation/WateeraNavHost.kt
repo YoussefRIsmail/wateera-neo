@@ -29,7 +29,6 @@ import com.wateera.app.feature.detail.ItemDetailScreen
 import com.wateera.app.feature.focus.FocusScreen
 import com.wateera.app.feature.hub.LifeHubScreen
 import com.wateera.app.feature.insights.InsightsScreen
-import com.wateera.app.feature.more.MoreScreen
 import com.wateera.app.feature.notebook.NotebookScreen
 import com.wateera.app.feature.search.GlobalSearchScreen
 import com.wateera.app.feature.search.NotificationsScreen
@@ -59,14 +58,13 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
         }
     }
 
-    // Section 5 Master IA: 5 Primary Destinations (Today, Plan, Focus, Notebook, More)
+    // EXACT 4-Tab Floating Pill Bottom Navigation matching provided UI screenshots
     val tabs = remember {
         listOf(
             PrimaryTab("today", R.string.nav_today, Icons.Rounded.WbSunny),
-            PrimaryTab("plan", R.string.nav_plan, Icons.Rounded.CalendarToday),
-            PrimaryTab("focus", R.string.nav_focus, Icons.Rounded.CheckCircle),
-            PrimaryTab("notebook", R.string.nav_notebook, Icons.Rounded.MenuBook),
-            PrimaryTab("more", R.string.nav_more, Icons.Rounded.GridView)
+            PrimaryTab("calendar", R.string.nav_calendar, Icons.Rounded.CalendarToday),
+            PrimaryTab("insights", R.string.nav_insights, Icons.Rounded.BarChart),
+            PrimaryTab("settings", R.string.nav_settings, Icons.Rounded.Settings)
         )
     }
 
@@ -106,20 +104,39 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             prefs = prefs,
                             onTaskClick = { navController.navigate("detail/$it") },
                             onOpenQuickCapture = { navController.navigate("quick_capture") },
-                            onOpenInsights = { navController.navigate("insights") },
-                            onOpenFocus = { navigateTab("focus") },
-                            onOpenPlan = { navigateTab("plan") },
-                            onOpenNotebook = { navigateTab("notebook") },
+                            onOpenInsights = { navigateTab("insights") },
+                            onOpenFocus = { navController.navigate("focus") },
+                            onOpenPlan = { navigateTab("calendar") },
+                            onOpenNotebook = { navController.navigate("notebook") },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
-                    composable("plan") {
+                    composable("calendar") {
                         CalendarScreen(
                             isArabic = prefs.languageCode == "ar",
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") },
                             onTaskClick = { navController.navigate("detail/$it") }
+                        )
+                    }
+                    composable("insights") {
+                        InsightsScreen(
+                            onOpenSearch = { navController.navigate("search") },
+                            onOpenNotifications = { navController.navigate("notifications") }
+                        )
+                    }
+                    composable("settings") {
+                        val updateState by shellViewModel.updateState.collectAsStateWithLifecycle()
+                        SettingsScreen(
+                            prefs = prefs,
+                            updateState = updateState,
+                            onToggleAutoUpdate = shellViewModel::setAutoCheckUpdates,
+                            onCheckForUpdates = { shellViewModel.checkForUpdates(manual = true) },
+                            onOpenTrash = { navController.navigate("trash") },
+                            onOpenAdminBroadcast = { navController.navigate("admin_broadcast") },
+                            onOpenSearch = { navController.navigate("search") },
+                            onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
                     composable("focus") {
@@ -136,30 +153,6 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
-                    composable("more") {
-                        MoreScreen(
-                            prefs = prefs,
-                            onOpenInsights = { navController.navigate("insights") },
-                            onOpenLifeHub = { navController.navigate("life_hub") },
-                            onOpenTrash = { navController.navigate("trash") },
-                            onOpenAdminBroadcast = { navController.navigate("admin_broadcast") },
-                            onOpenSettings = { navController.navigate("settings") },
-                            onOpenSearch = { navController.navigate("search") },
-                            onOpenNotifications = { navController.navigate("notifications") }
-                        )
-                    }
-                    composable("insights") { InsightsScreen() }
-                    composable("settings") {
-                        val updateState by shellViewModel.updateState.collectAsStateWithLifecycle()
-                        SettingsScreen(
-                            prefs = prefs,
-                            updateState = updateState,
-                            onToggleAutoUpdate = shellViewModel::setAutoCheckUpdates,
-                            onCheckForUpdates = { shellViewModel.checkForUpdates(manual = true) },
-                            onOpenTrash = { navController.navigate("trash") },
-                            onOpenAdminBroadcast = { navController.navigate("admin_broadcast") }
-                        )
-                    }
                     composable("life_hub") {
                         LifeHubScreen(
                             financeEnabled = prefs.financeModuleEnabled,
@@ -173,9 +166,9 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         GlobalSearchScreen(
                             onBack = { navController.popBackStack() },
                             onTaskClick = { navController.navigate("detail/$it") },
-                            onOpenFocus = { navigateTab("focus") },
-                            onOpenPlan = { navigateTab("plan") },
-                            onOpenNotebook = { navigateTab("notebook") }
+                            onOpenFocus = { navController.navigate("focus") },
+                            onOpenPlan = { navigateTab("calendar") },
+                            onOpenNotebook = { navController.navigate("notebook") }
                         )
                     }
                     composable("notifications") {
@@ -185,7 +178,12 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         )
                     }
                     composable("quick_capture") {
-                        QuickCaptureScreen(prefillText = sharedIncomingText, onBack = { onSharedConsumed(); navController.popBackStack() })
+                        QuickCaptureScreen(
+                            prefillText = sharedIncomingText,
+                            onBack = { onSharedConsumed(); navController.popBackStack() },
+                            onOpenSearch = { navController.navigate("search") },
+                            onOpenNotifications = { navController.navigate("notifications") }
+                        )
                     }
                     composable("detail/{taskId}", arguments = listOf(navArgument("taskId") { type = NavType.StringType })) { entry ->
                         ItemDetailScreen(
@@ -199,27 +197,52 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         )
                     }
                     composable("edit/{taskId}", arguments = listOf(navArgument("taskId") { type = NavType.StringType })) { entry ->
-                        EditItemScreen(taskId = entry.arguments?.getString("taskId").orEmpty(), onBack = { navController.popBackStack() })
+                        EditItemScreen(
+                            taskId = entry.arguments?.getString("taskId").orEmpty(),
+                            onBack = { navController.popBackStack() },
+                            onOpenSearch = { navController.navigate("search") },
+                            onOpenNotifications = { navController.navigate("notifications") }
+                        )
                     }
                 }
 
-                SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 86.dp))
+                SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
 
                 if (!useRail) {
-                    Box(modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Box(modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Box(modifier = Modifier.matchParentSize().offset(y = 3.dp).clip(CircleShape).background(colors.inkOutline))
                         Surface(shape = CircleShape, color = colors.surfaceCard, border = BorderStroke(1.5.dp, colors.inkOutline)) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceAround,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 tabs.forEach { tab ->
                                     val selected = currentRoute == tab.route
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.clip(CircleShape).clickable { navigateTab(tab.route) }.padding(horizontal = 4.dp, vertical = 2.dp)
+                                        modifier = Modifier.clip(CircleShape).clickable { navigateTab(tab.route) }.padding(horizontal = 8.dp, vertical = 2.dp)
                                     ) {
-                                        Box(modifier = Modifier.clip(CircleShape).background(if (selected) colors.primaryEmerald else colors.surfaceCard).padding(horizontal = 11.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                                            Icon(tab.icon, stringResource(tab.labelRes), tint = if (selected) colors.onPrimaryEmerald else colors.textSecondary, modifier = Modifier.size(19.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(if (selected) colors.primaryEmerald else colors.surfaceCard)
+                                                .padding(horizontal = 14.dp, vertical = 5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                tab.icon,
+                                                stringResource(tab.labelRes),
+                                                tint = if (selected) colors.onPrimaryEmerald else colors.textSecondary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
                                         }
-                                        Text(stringResource(tab.labelRes), style = MaterialTheme.typography.labelSmall, color = if (selected) colors.primaryEmerald else colors.textSecondary, maxLines = 1)
+                                        Text(
+                                            stringResource(tab.labelRes),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (selected) colors.primaryEmerald else colors.textSecondary,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
                             }

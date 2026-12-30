@@ -1,16 +1,21 @@
 package com.wateera.app.feature.capture
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,11 +24,14 @@ import com.wateera.app.core.designsystem.*
 import com.wateera.app.data.local.ItemModuleType
 import com.wateera.app.data.local.PriorityLevel
 import com.wateera.app.feature.detail.ItemDetailViewModel
+import java.time.LocalDate
 
 @Composable
 fun QuickCaptureScreen(
     prefillText: String = "",
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
     viewModel: ItemDetailViewModel = hiltViewModel()
 ) {
     val colors = WateeraTheme.colors
@@ -36,90 +44,145 @@ fun QuickCaptureScreen(
     var notes by remember(prefillText) { mutableStateOf(prefillText) }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.canvasBg)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        WateeraDetailTopBar(stringResource(R.string.quick_capture), onBack, {}, {})
-        Text(stringResource(R.string.new_quick_capture_item), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+        WateeraDetailTopBar(stringResource(R.string.quick_capture), onBack, onOpenSearch, onOpenNotifications)
+        Text(stringResource(R.string.new_quick_capture_item), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
 
-        FieldBlock(stringResource(R.string.field_item_title), stringResource(R.string.field_title_helper), title) { title = it }
-        ChipRow(stringResource(R.string.field_module_type), stringResource(R.string.field_module_helper), ItemModuleType.entries.map { it.name }, moduleType) { moduleType = it }
-        ChipRow(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Finance"), lifeArea) { lifeArea = it }
-        ChipRow(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority) { priority = it }
+        TactileFieldBlock(stringResource(R.string.field_item_title), stringResource(R.string.field_title_helper), title) { title = it }
+        TactileDropdownField(stringResource(R.string.field_module_type), stringResource(R.string.field_module_helper), ItemModuleType.entries.map { it.name }, moduleType) { moduleType = it }
+        TactileDropdownField(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority) { priority = it }
+        TactileDropdownField(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Home", "Finance"), lifeArea) { lifeArea = it }
         if (moduleType == ItemModuleType.TASK.name) {
-            ChipRow(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence) { recurrence = it }
+            TactileDropdownField(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence) { recurrence = it }
         }
-        FieldBlock(stringResource(R.string.field_notes), stringResource(R.string.field_notes_helper), notes, minLines = 4) { notes = it }
+        TactileFieldBlock(stringResource(R.string.field_notes), stringResource(R.string.field_notes_helper), notes, minLines = 4) { notes = it }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WateeraPillButton(stringResource(R.string.action_discard), onBack, filled = false, modifier = Modifier.weight(1f))
             WateeraPillButton(stringResource(R.string.action_save_capture), {
-                if (title.isNotBlank()) { viewModel.saveCapture(title, moduleType, lifeArea, priority, recurrence, notes); onBack() }
-            }, filled = true, modifier = Modifier.weight(1.4f))
+                if (title.isNotBlank()) {
+                    viewModel.saveCapture(title, moduleType, lifeArea, priority, recurrence, notes)
+                    onBack()
+                }
+            }, filled = true, modifier = Modifier.weight(1.35f))
         }
     }
 }
 
 @Composable
-fun EditItemScreen(taskId: String, onBack: () -> Unit, viewModel: ItemDetailViewModel = hiltViewModel()) {
+fun EditItemScreen(
+    taskId: String,
+    onBack: () -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    viewModel: ItemDetailViewModel = hiltViewModel()
+) {
     val task by viewModel.observeTask(taskId).collectAsStateWithLifecycle(null)
     val current = task ?: return
     val colors = WateeraTheme.colors
     var title by remember(current.id) { mutableStateOf(current.title) }
     var lifeArea by remember(current.id) { mutableStateOf(current.lifeArea) }
     var priority by remember(current.id) { mutableStateOf(current.priority) }
+    var dueDateIso by remember(current.id) {
+        mutableStateOf(current.dueEpochDay?.let { LocalDate.ofEpochDay(it).toString() } ?: LocalDate.now().toString())
+    }
     var recurrence by remember(current.id) { mutableStateOf(current.recurrenceRule) }
     var location by remember(current.id) { mutableStateOf(current.locationLabel) }
     var notes by remember(current.id) { mutableStateOf(current.notes) }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.canvasBg)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        WateeraDetailTopBar(stringResource(R.string.edit_item), onBack, {}, {})
-        Text(stringResource(R.string.edit_item), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-        FieldBlock(stringResource(R.string.field_item_title), stringResource(R.string.field_title_helper), title) { title = it }
-        ChipRow(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Finance"), lifeArea) { lifeArea = it }
-        ChipRow(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority) { priority = it }
-        ChipRow(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence) { recurrence = it }
-        FieldBlock(stringResource(R.string.field_location), stringResource(R.string.field_location_helper), location) { location = it }
-        FieldBlock(stringResource(R.string.field_notes), stringResource(R.string.field_notes_helper), notes, minLines = 4) { notes = it }
+        WateeraDetailTopBar(stringResource(R.string.edit_item), onBack, onOpenSearch, onOpenNotifications)
+        Text(stringResource(R.string.edit_item), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TactileFieldBlock(stringResource(R.string.field_item_title), stringResource(R.string.field_title_helper), title) { title = it }
+        TactileDropdownField(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority) { priority = it }
+        TactileFieldBlock(stringResource(R.string.prop_due_date), "YYYY-MM-DD", dueDateIso) { dueDateIso = it }
+        TactileDropdownField(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Home", "Finance"), lifeArea) { lifeArea = it }
+        TactileDropdownField(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence) { recurrence = it }
+        TactileFieldBlock(stringResource(R.string.field_location), stringResource(R.string.field_location_helper), location) { location = it }
+        TactileFieldBlock(stringResource(R.string.field_notes), stringResource(R.string.field_notes_helper), notes, minLines = 4) { notes = it }
+
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WateeraPillButton(stringResource(R.string.action_cancel), onBack, filled = false, modifier = Modifier.weight(1f))
             WateeraPillButton(stringResource(R.string.action_save_changes), {
-                viewModel.updateTask(current, title, priority, recurrence, lifeArea, location, notes); onBack()
-            }, filled = true, modifier = Modifier.weight(1.4f))
+                viewModel.updateTask(current, title, priority, recurrence, lifeArea, location, notes, dueDateIso)
+                onBack()
+            }, filled = true, modifier = Modifier.weight(1.35f))
         }
     }
 }
 
 @Composable
-private fun FieldBlock(label: String, helper: String, value: String, minLines: Int = 1, onChange: (String) -> Unit) {
+private fun TactileFieldBlock(label: String, helper: String, value: String, minLines: Int = 1, onChange: (String) -> Unit) {
     val colors = WateeraTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-        OutlinedTextField(
-            value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth(), minLines = minLines, shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.surfaceCard, unfocusedContainerColor = colors.surfaceCard, focusedBorderColor = colors.inkOutline, unfocusedBorderColor = colors.inkOutline)
-        )
+    val shape = RoundedCornerShape(14.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.matchParentSize().offset(y = 2.dp).clip(shape).background(colors.inkOutline))
+            OutlinedTextField(
+                value = value,
+                onValueChange = onChange,
+                modifier = Modifier.fillMaxWidth(),
+                minLines = minLines,
+                shape = shape,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = colors.surfaceCard,
+                    unfocusedContainerColor = colors.surfaceCard,
+                    focusedBorderColor = colors.inkOutline,
+                    unfocusedBorderColor = colors.inkOutline
+                )
+            )
+        }
         Text(helper, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
     }
 }
 
 @Composable
-private fun ChipRow(label: String, helper: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
+private fun TactileDropdownField(label: String, helper: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
     val colors = WateeraTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(options) { opt ->
-                FilterChip(
-                    selected = opt == selected,
-                    onClick = { onSelect(opt) },
-                    label = { Text(opt, style = MaterialTheme.typography.labelMedium) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
-                )
+    val shape = RoundedCornerShape(14.dp)
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.matchParentSize().offset(y = 2.dp).clip(shape).background(colors.inkOutline))
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { expanded = true },
+                shape = shape,
+                color = colors.surfaceCard,
+                border = BorderStroke(1.4.dp, colors.inkOutline)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(selected, style = MaterialTheme.typography.bodyLarge, color = colors.textPrimary)
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = colors.textSecondary)
+                }
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { opt ->
+                    DropdownMenuItem(
+                        text = { Text(opt, fontWeight = if (opt == selected) FontWeight.Bold else FontWeight.Normal) },
+                        onClick = { onSelect(opt); expanded = false }
+                    )
+                }
             }
         }
         Text(helper, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)

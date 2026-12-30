@@ -88,10 +88,15 @@ class ItemDetailViewModel @Inject constructor(
         recurrence: String,
         lifeArea: String,
         location: String,
-        notes: String
+        notes: String,
+        dueDateIso: String = ""
     ) = viewModelScope.launch {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return@launch
+        val parsedDueDay = dueDateIso.trim()
+            .takeIf { it.isNotEmpty() }
+            ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() }
+            ?: existing.dueEpochDay
         taskRepo.save(
             existing.copy(
                 title = cleanTitle,
@@ -100,6 +105,7 @@ class ItemDetailViewModel @Inject constructor(
                 lifeArea = lifeArea,
                 locationLabel = location.trim(),
                 notes = notes.trim(),
+                dueEpochDay = parsedDueDay,
                 updatedAtUtc = System.currentTimeMillis(),
                 revision = existing.revision + 1
             )

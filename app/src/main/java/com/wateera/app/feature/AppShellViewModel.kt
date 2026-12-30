@@ -73,6 +73,11 @@ class AppShellViewModel @Inject constructor(
     fun clearDeleteBanner() { _lastDeletedTaskId.value = null }
     fun toggleLanguage() = viewModelScope.launch { prefsStore.toggleLanguage() }
     fun cycleTheme() = viewModelScope.launch { prefsStore.cycleTheme() }
+    fun setAccentPreset(id: String) = viewModelScope.launch { prefsStore.setAccentPreset(id) }
+    fun saveGoogleProfile(name: String, email: String) = viewModelScope.launch {
+        prefsStore.setUserName(name)
+        prefsStore.setUserEmail(email)
+    }
     fun setFinanceEnabled(enabled: Boolean) = viewModelScope.launch { prefsStore.setFinanceEnabled(enabled) }
     fun completeOnboarding() = viewModelScope.launch { prefsStore.completeOnboarding() }
 }

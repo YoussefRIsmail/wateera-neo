@@ -1,6 +1,9 @@
 package com.wateera.app.ui.navigation
 
+import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -47,6 +50,36 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "today"
     val snackbarHostState = remember { SnackbarHostState() }
+    val activity = LocalContext.current as? Activity
+    var showSmartExitDialog by remember { mutableStateOf(false) }
+
+    // Smart Exit Question when pressing Back on the root Home screen
+    BackHandler(enabled = currentRoute == "today") {
+        showSmartExitDialog = true
+    }
+
+    if (showSmartExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showSmartExitDialog = false },
+            title = { Text(stringResource(R.string.smart_exit_title)) },
+            text = { Text(stringResource(R.string.smart_exit_message)) },
+            confirmButton = {
+                TextButton(onClick = { showSmartExitDialog = false; activity?.finish() }) {
+                    Text(stringResource(R.string.smart_exit_confirm))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { showSmartExitDialog = false; navController.navigate("settings") }) {
+                        Text(stringResource(R.string.smart_exit_backup_first))
+                    }
+                    TextButton(onClick = { showSmartExitDialog = false }) {
+                        Text(stringResource(R.string.smart_exit_stay))
+                    }
+                }
+            }
+        )
+    }
     val trashMsg = stringResource(R.string.item_moved_to_trash)
     val undoLabel = stringResource(R.string.action_undo)
 

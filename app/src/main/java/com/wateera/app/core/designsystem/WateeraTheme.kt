@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 
@@ -32,19 +31,30 @@ fun WateeraAppTheme(
         "LIGHT" -> false
         else -> systemDark
     }
-    val extended = remember(useDark, accentPreset) {
-        val base = if (useDark) DarkWateeraColors else LightWateeraColors
-        when (accentPreset) {
-            "LILAC" -> base.copy(primaryEmerald = base.onSecondaryLilac)
-            "OCEAN" -> base.copy(primaryEmerald = if (useDark) Color(0xFF38BDF8) else Color(0xFF125B6B))
-            else -> base
-        }
-    }
+    val extended = remember(useDark, accentPreset) { resolveWateeraPalette(accentPreset, useDark) }
     val m3Scheme = remember(useDark, extended) {
         if (useDark) {
-            darkColorScheme(primary = extended.primaryEmerald, onPrimary = extended.onPrimaryEmerald, secondary = extended.onSecondaryLilac, background = extended.canvasBg, surface = extended.surfaceCard, onBackground = extended.textPrimary, onSurface = extended.textPrimary, outline = extended.inkOutline)
+            darkColorScheme(
+                primary = extended.primaryEmerald,
+                onPrimary = extended.onPrimaryEmerald,
+                secondary = extended.onSecondaryLilac,
+                background = extended.canvasBg,
+                surface = extended.surfaceCard,
+                onBackground = extended.textPrimary,
+                onSurface = extended.textPrimary,
+                outline = extended.inkOutline
+            )
         } else {
-            lightColorScheme(primary = extended.primaryEmerald, onPrimary = extended.onPrimaryEmerald, secondary = extended.onSecondaryLilac, background = extended.canvasBg, surface = extended.surfaceCard, onBackground = extended.textPrimary, onSurface = extended.textPrimary, outline = extended.inkOutline)
+            lightColorScheme(
+                primary = extended.primaryEmerald,
+                onPrimary = extended.onPrimaryEmerald,
+                secondary = extended.onSecondaryLilac,
+                background = extended.canvasBg,
+                surface = extended.surfaceCard,
+                onBackground = extended.textPrimary,
+                onSurface = extended.textPrimary,
+                outline = extended.inkOutline
+            )
         }
     }
     val typography = remember { wateeraTypography() }

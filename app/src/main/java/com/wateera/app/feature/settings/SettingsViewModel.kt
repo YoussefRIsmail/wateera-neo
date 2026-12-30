@@ -51,6 +51,7 @@ class SettingsViewModel @Inject constructor(
     fun setUserEmail(email: String) = viewModelScope.launch { prefsStore.setUserEmail(email) }
     fun toggleLanguage() = viewModelScope.launch { prefsStore.toggleLanguage() }
     fun cycleTheme() = viewModelScope.launch { prefsStore.cycleTheme() }
+    fun setAccentPreset(presetId: String) = viewModelScope.launch { prefsStore.setAccentPreset(presetId) }
     fun cycleAccent() = viewModelScope.launch { prefsStore.cycleAccent() }
     fun setDualHijri(enabled: Boolean) = viewModelScope.launch { prefsStore.setDualHijri(enabled) }
     fun setBiometricLock(enabled: Boolean) = viewModelScope.launch { prefsStore.setBiometricLock(enabled) }

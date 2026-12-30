@@ -70,6 +70,7 @@ class UserPreferencesStore @Inject constructor(
     suspend fun setLastBroadcastId(id: String) { context.wateeraDataStore.edit { it[Keys.LAST_BROADCAST_ID] = id } }
     suspend fun toggleLanguage() { context.wateeraDataStore.edit { it[Keys.LANGUAGE] = if ((it[Keys.LANGUAGE] ?: "ar") == "ar") "en" else "ar" } }
     suspend fun cycleTheme() { context.wateeraDataStore.edit { it[Keys.THEME] = when (it[Keys.THEME] ?: "SYSTEM") { "SYSTEM" -> "LIGHT"; "LIGHT" -> "DARK"; else -> "SYSTEM" } } }
+    suspend fun setAccentPreset(presetId: String) { context.wateeraDataStore.edit { it[Keys.ACCENT] = presetId } }
     suspend fun cycleAccent() { context.wateeraDataStore.edit { it[Keys.ACCENT] = when (it[Keys.ACCENT] ?: "EMERALD") { "EMERALD" -> "OCEAN"; "OCEAN" -> "LILAC"; else -> "EMERALD" } } }
     suspend fun setBiometricLock(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.BIOMETRIC] = enabled } }
     suspend fun setDualHijri(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.HIJRI] = enabled } }

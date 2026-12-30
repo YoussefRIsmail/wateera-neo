@@ -29,7 +29,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wateera.app.core.designsystem.*
 import com.wateera.app.core.security.BiometricLockGate
 import com.wateera.app.feature.AppShellViewModel
+import androidx.compose.animation.Crossfade
 import com.wateera.app.feature.onboarding.OnboardingScreen
+import com.wateera.app.feature.splash.WateeraSplashScreen
 import com.wateera.app.ui.navigation.WateeraRootScaffold
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -50,6 +52,7 @@ class MainActivity : AppCompatActivity() {
             val shellVm: AppShellViewModel = hiltViewModel()
             val prefs by shellVm.prefs.collectAsStateWithLifecycle()
             var isUnlocked by remember { mutableStateOf(false) }
+            var showSplash by remember { mutableStateOf(true) }
 
             LaunchedEffect(prefs.languageCode) {
                 val targetLocales = LocaleListCompat.forLanguageTags(prefs.languageCode)
@@ -60,7 +63,9 @@ class MainActivity : AppCompatActivity() {
 
             WateeraAppTheme(themeMode = prefs.themeMode, accentPreset = prefs.accentPreset, isRtl = prefs.languageCode == "ar") {
                 val lockRequired = prefs.biometricLockEnabled && !isUnlocked && BiometricLockGate.canAuthenticate(this)
-                if (lockRequired) {
+                if (showSplash) {
+                    WateeraSplashScreen(onFinished = { showSplash = false })
+                } else if (lockRequired) {
                     val bioTitle = stringResource(R.string.biometric_title)
                     val bioSub = stringResource(R.string.biometric_subtitle)
                     LaunchedEffect(Unit) { BiometricLockGate.promptUnlock(this@MainActivity, bioTitle, bioSub, { isUnlocked = true }, {}) }
@@ -77,7 +82,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 } else if (!prefs.onboardingCompleted) {
-                    OnboardingScreen(prefs, shellVm::toggleLanguage, shellVm::cycleTheme, shellVm::setFinanceEnabled, shellVm::completeOnboarding)
+                    OnboardingScreen(prefs, shellVm::toggleLanguage, shellVm::cycleTheme, shellVm::setAccentPreset, shellVm::setFinanceEnabled, shellVm::saveGoogleProfile, shellVm::completeOnboarding)
                 } else {
                     WateeraRootScaffold(shellVm, incomingShareState.value) { incomingShareState.value = "" }
                 }

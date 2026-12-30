@@ -1,0 +1,78 @@
+package com.wateera.app.feature
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.wateera.app.BuildConfig
+import com.wateera.app.core.update.AppUpdateChecker
+import com.wateera.app.core.update.UpdateCheckState
+import com.wateera.app.data.local.UserPreferencesStore
+import com.wateera.app.data.local.UserPrefs
+import com.wateera.app.domain.repository.TaskRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class AppShellViewModel @Inject constructor(
+    private val prefsStore: UserPreferencesStore,
+    private val taskRepository: TaskRepository
+) : ViewModel() {
+    val prefs: StateFlow<UserPrefs> = prefsStore.prefsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPrefs())
+
+    private val _lastDeletedTaskId = MutableStateFlow<String?>(null)
+    val lastDeletedTaskId: StateFlow<String?> = _lastDeletedTaskId.asStateFlow()
+
+    private val _updateState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
+    val updateState: StateFlow<UpdateCheckState> = _updateState.asStateFlow()
+
+    private val _downloadProgress = MutableStateFlow<Float?>(null)
+    val downloadProgress: StateFlow<Float?> = _downloadProgress.asStateFlow()
+
+    init {
+        viewModelScope.launch { taskRepository.seedStarterIfEmpty() }
+        viewModelScope.launch {
+            val currentPrefs = prefsStore.prefsFlow.first()
+            if (currentPrefs.autoCheckUpdates) checkForUpdates(manual = false)
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean = true) {
+        if (_updateState.value is UpdateCheckState.Checking) return
+        viewModelScope.launch {
+            _updateState.value = UpdateCheckState.Checking
+            val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+            _updateState.value = if (!manual && result is UpdateCheckState.Error) UpdateCheckState.Idle else result
+        }
+    }
+
+    fun downloadAndInstallUpdate(context: android.content.Context, downloadUrl: String, fallbackUrl: String) {
+        viewModelScope.launch {
+            _downloadProgress.value = 0f
+            val res = AppUpdateChecker.downloadApk(context, downloadUrl) { _downloadProgress.value = it }
+            _downloadProgress.value = null
+            res.onSuccess { file ->
+                runCatching { context.startActivity(AppUpdateChecker.installApkIntent(context, file)) }
+                    .onFailure { runCatching { context.startActivity(AppUpdateChecker.openBrowserIntent(fallbackUrl)) } }
+            }.onFailure {
+                runCatching { context.startActivity(AppUpdateChecker.openBrowserIntent(fallbackUrl)) }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _updateState.value = UpdateCheckState.Idle
+        _downloadProgress.value = null
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch { prefsStore.setAutoCheckUpdates(enabled) }
+
+    fun notifyTaskDeleted(id: String) { _lastDeletedTaskId.value = id }
+    fun undoLastDelete() = viewModelScope.launch { _lastDeletedTaskId.value?.let { taskRepository.restore(it); _lastDeletedTaskId.value = null } }
+    fun clearDeleteBanner() { _lastDeletedTaskId.value = null }
+    fun toggleLanguage() = viewModelScope.launch { prefsStore.toggleLanguage() }
+    fun cycleTheme() = viewModelScope.launch { prefsStore.cycleTheme() }
+    fun setFinanceEnabled(enabled: Boolean) = viewModelScope.launch { prefsStore.setFinanceEnabled(enabled) }
+    fun completeOnboarding() = viewModelScope.launch { prefsStore.completeOnboarding() }
+}

@@ -367,7 +367,6 @@
     <string name="update_uptodate_body">لديك بالفعل أحدث إصدار من وتيرة (v%1$s). لا توجد تحديثات جديدة حالياً.</string>
     <string name="update_error_title">تعذّر التحقق من التحديثات</string>
     <string name="update_error_body">تأكد من اتصالك بالإنترنت وحاول مجدداً.</string>
-    <string name="action_ok">حسناً</string>
     <string name="action_retry">إعادة المحاولة</string>
 
     <string name="comp_profile_title">بيانات تكميلية (اختيارية)</string>

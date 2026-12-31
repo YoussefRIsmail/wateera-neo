@@ -367,7 +367,6 @@
     <string name="update_uptodate_body">You already have the latest version of Wateera (v%1$s). No new updates available right now.</string>
     <string name="update_error_title">Could Not Check for Updates</string>
     <string name="update_error_body">Please check your internet connection and try again.</string>
-    <string name="action_ok">OK</string>
     <string name="action_retry">Retry</string>
 
     <string name="comp_profile_title">Optional Preferences</string>

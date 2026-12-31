@@ -200,6 +200,7 @@ fun CalendarScreen(
                             CalendarViewMode.THREE_DAY -> 3
                             CalendarViewMode.WEEK -> 7
                             CalendarViewMode.MONTH -> 30
+                            CalendarViewMode.HABITS -> 30
                             CalendarViewMode.AGENDA -> 7
                         }
                         WateeraIconCircleButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.prev_day), { viewModel.shiftDays(-stepDays) }, size = 34.dp)

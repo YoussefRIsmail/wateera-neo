@@ -109,4 +109,6 @@ class AppShellViewModel @Inject constructor(
     fun setStreakFreeze(active: Boolean) = viewModelScope.launch { prefsStore.setStreakFreeze(active) }
     fun markMorningRitualDone() = viewModelScope.launch { prefsStore.markMorningRitualDone() }
     fun markEveningRitualDone() = viewModelScope.launch { prefsStore.markEveningRitualDone() }
+
+    fun setNavBarOrderCsv(csv: String) = viewModelScope.launch { prefsStore.setNavBarOrderCsv(csv) }
 }

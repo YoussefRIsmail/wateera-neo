@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            WateeraAppTheme(themeMode = prefs.themeMode, accentPreset = prefs.accentPreset, appLook = prefs.appLook, isRtl = prefs.languageCode == "ar") {
+            WateeraAppTheme(themeMode = prefs.themeMode, accentPreset = prefs.accentPreset, appLook = prefs.appLook, isRtl = prefs.languageCode == "ar", fontScaleStep = prefs.fontScaleStep) {
                 val lockRequired = prefs.biometricLockEnabled && !isUnlocked && BiometricLockGate.canAuthenticate(this)
                 if (showSplash || !prefsLoaded) {
                     WateeraSplashScreen(onFinished = { showSplash = false })

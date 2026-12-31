@@ -15,7 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 
 enum class WateeraAppLook(
@@ -25,6 +27,13 @@ enum class WateeraAppLook(
     val descEn: String,
     val descAr: String
 ) {
+    CALM_DOT_GRID(
+        "CALM_DOT_GRID",
+        "Wateera Calm Dot-Grid",
+        "ورق نقطي هادئ (هوية وتيرة)",
+        "Warm ivory dot-grid canvas with crisp hairline cards and calm focus",
+        "خلفية ورقية نقطية هادئة مع بطاقات نقية وتنظيم بصري مريح للعين"
+    ),
     TACTILE_EDITORIAL(
         "TACTILE_EDITORIAL",
         "Tactile Editorial",
@@ -63,12 +72,12 @@ enum class WateeraAppLook(
 
     companion object {
         fun fromId(id: String?): WateeraAppLook =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: TACTILE_EDITORIAL
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CALM_DOT_GRID
     }
 }
 
-val LocalWateeraColors = staticCompositionLocalOf { LightWateeraColors }
-val LocalWateeraLook = staticCompositionLocalOf { WateeraAppLook.TACTILE_EDITORIAL }
+val LocalWateeraColors = staticCompositionLocalOf { SakinaLightColors }
+val LocalWateeraLook = staticCompositionLocalOf { WateeraAppLook.CALM_DOT_GRID }
 
 
 data class WateeraResponsiveMetrics(
@@ -93,9 +102,10 @@ object WateeraTheme {
 @Composable
 fun WateeraAppTheme(
     themeMode: String = "SYSTEM",
-    accentPreset: String = "EMERALD",
-    appLook: String = WateeraAppLook.TACTILE_EDITORIAL.id,
+    accentPreset: String = "WATEERA_SAKINA",
+    appLook: String = WateeraAppLook.CALM_DOT_GRID.id,
     isRtl: Boolean = true,
+    fontScaleStep: Int = 1,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -152,10 +162,21 @@ fun WateeraAppTheme(
     }
     val typography = remember { wateeraTypography() }
     val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val baseDensity = LocalDensity.current
+    val scaleFactor = when (fontScaleStep.coerceIn(0, 3)) {
+        0 -> 0.90f
+        2 -> 1.12f
+        3 -> 1.24f
+        else -> 1.00f
+    }
+    val adjustedDensity = remember(baseDensity, scaleFactor) {
+        Density(density = baseDensity.density, fontScale = baseDensity.fontScale * scaleFactor)
+    }
     CompositionLocalProvider(
         LocalWateeraColors provides extended,
         LocalWateeraLook provides resolvedLook,
         LocalWateeraMetrics provides responsive,
+        LocalDensity provides adjustedDensity,
         LocalLayoutDirection provides layoutDirection
     ) {
         MaterialTheme(colorScheme = m3Scheme, typography = typography, content = content)

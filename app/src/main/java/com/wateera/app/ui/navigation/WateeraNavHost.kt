@@ -29,6 +29,10 @@ import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.WateeraTheme
+import com.wateera.app.core.designsystem.WateeraDotGridBackground
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.wateera.app.feature.AppShellViewModel
 import com.wateera.app.feature.calendar.CalendarScreen
 import com.wateera.app.feature.capture.EditItemScreen
@@ -58,6 +62,8 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
     val snackbarHostState = remember { SnackbarHostState() }
     val activity = LocalContext.current as? Activity
     var showSmartExitDialog by remember { mutableStateOf(false) }
+    var showMorePopover by remember { mutableStateOf(false) }
+    var showCustomizeBarDialog by remember { mutableStateOf(false) }
     var draftReligion by remember(prefs.religion) { mutableStateOf(prefs.religion) }
     var draftGender by remember(prefs.gender) { mutableStateOf(prefs.gender) }
 
@@ -172,6 +178,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
 
     val colors = WateeraTheme.colors
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(colors.canvasBg).statusBarsPadding().imePadding()) {
+        WateeraDotGridBackground(modifier = Modifier.fillMaxSize())
         val useRail = maxWidth >= 600.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -337,84 +344,302 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                 SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
 
                 if (!useRail) {
-                    val showFab = currentRoute !in listOf("quick_capture", "search", "trash", "admin_broadcast") &&
+                    val allNavItems = remember {
+                        listOf(
+                            PrimaryTab("today", R.string.nav_today, Icons.Rounded.CheckCircleOutline),
+                            PrimaryTab("calendar", R.string.nav_calendar, Icons.Rounded.CalendarMonth),
+                            PrimaryTab("notebook", R.string.notebook_title, Icons.Rounded.MenuBook),
+                            PrimaryTab("insights", R.string.nav_insights, Icons.Rounded.BarChart),
+                            PrimaryTab("life_hub", R.string.life_hub, Icons.Rounded.Flag),
+                            PrimaryTab("focus", R.string.focus_title, Icons.Rounded.Timer),
+                            PrimaryTab("prayer", R.string.prayer_screen_title, Icons.Rounded.NightsStay),
+                            PrimaryTab("settings", R.string.nav_settings, Icons.Rounded.Settings)
+                        )
+                    }
+                    val pinnedRoutes = remember(prefs.navBarOrderCsv) {
+                        val parsed = prefs.navBarOrderCsv.split(",").map { it.trim() }.filter { r -> allNavItems.any { it.route == r } }.distinct()
+                        if (parsed.size >= 3) parsed.take(4) else listOf("today", "calendar", "notebook", "insights")
+                    }
+                    val barTabs = remember(pinnedRoutes) {
+                        pinnedRoutes.mapNotNull { r -> allNavItems.firstOrNull { it.route == r } }
+                    }
+                    val moreTabs = remember(pinnedRoutes) {
+                        allNavItems.filter { it.route !in pinnedRoutes }
+                    }
+                    val showFab = currentRoute !in listOf("quick_capture", "search", "trash", "admin_broadcast", "settings") &&
                         !currentRoute.startsWith("detail/") &&
                         !currentRoute.startsWith("edit/")
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                            .fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+
+                    if (showFab) {
                         Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = CircleShape,
-                            color = androidx.compose.ui.graphics.Color(0xFF1A152E),
+                            onClick = { navController.navigate("quick_capture") },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .navigationBarsPadding()
+                                .padding(end = 18.dp, bottom = 78.dp)
+                                .size(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = colors.primaryEmerald,
+                            shadowElevation = 6.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Add,
+                                    contentDescription = stringResource(R.string.quick_capture),
+                                    tint = colors.onPrimaryEmerald,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Floating "More" Popover Card (Exact calm pattern)
+                    if (showMorePopover) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                ) { showMorePopover = false }
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .navigationBarsPadding()
+                                .padding(end = 14.dp, bottom = 74.dp)
+                                .widthIn(min = 196.dp, max = 230.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            color = colors.surfaceCard,
+                            border = BorderStroke(1.dp, colors.dividerSubtle),
                             shadowElevation = 10.dp
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 7.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                tabs.forEach { tab ->
-                                    val selected = currentRoute == tab.route
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.nav_more_menu),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.textSecondary,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                     Surface(
-                                        onClick = { navigateTab(tab.route) },
+                                        onClick = { showMorePopover = false; showCustomizeBarDialog = true },
                                         shape = CircleShape,
-                                        color = if (selected) androidx.compose.ui.graphics.Color(0xFFFFFFFF) else androidx.compose.ui.graphics.Color.Transparent
+                                        color = colors.surfaceMintTint,
+                                        modifier = Modifier.size(30.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(
-                                                horizontal = if (selected) 14.dp else 12.dp,
-                                                vertical = 10.dp
-                                            ),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                tab.icon,
-                                                contentDescription = stringResource(tab.labelRes),
-                                                tint = if (selected) androidx.compose.ui.graphics.Color(0xFF1A152E) else androidx.compose.ui.graphics.Color(0xFFFFFFFF).copy(alpha = 0.78f),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            if (selected) {
-                                                Text(
-                                                    text = stringResource(tab.labelRes),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = androidx.compose.ui.graphics.Color(0xFF1A152E),
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.nav_customize_bar), tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
                                         }
+                                    }
+                                }
+                                HorizontalDivider(color = colors.dividerSubtle)
+                                moreTabs.forEach { tab ->
+                                    val isCurrent = currentRoute == tab.route
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isCurrent) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent)
+                                            .clickable {
+                                                showMorePopover = false
+                                                navigateTab(tab.route)
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(tab.icon, contentDescription = null, tint = if (isCurrent) colors.primaryEmerald else colors.textPrimary, modifier = Modifier.size(20.dp))
+                                        Text(
+                                            text = stringResource(tab.labelRes),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isCurrent) colors.primaryEmerald else colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
                         }
-                        if (showFab) {
-                            Surface(
-                                onClick = { navController.navigate("quick_capture") },
-                                modifier = Modifier.size(56.dp),
-                                shape = CircleShape,
-                                color = colors.primaryEmerald,
-                                shadowElevation = 8.dp
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Rounded.Add,
-                                        contentDescription = stringResource(R.string.quick_capture),
-                                        tint = colors.onPrimaryEmerald,
-                                        modifier = Modifier.size(28.dp)
+                    }
+
+                    // Clean Docked Calm Editorial Bottom Bar
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth(),
+                        color = colors.surfaceCard,
+                        border = BorderStroke(1.dp, colors.dividerSubtle),
+                        shadowElevation = 4.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            barTabs.forEach { tab ->
+                                val selected = currentRoute == tab.route
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            showMorePopover = false
+                                            navigateTab(tab.route)
+                                        }
+                                        .padding(vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (selected) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent)
+                                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            tab.icon,
+                                            contentDescription = stringResource(tab.labelRes),
+                                            tint = if (selected) colors.primaryEmerald else colors.textSecondary,
+                                            modifier = Modifier.size(21.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(tab.labelRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) colors.primaryEmerald else colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
+                            // "More" Button
+                            val moreActive = showMorePopover || moreTabs.any { it.route == currentRoute }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { showMorePopover = !showMorePopover }
+                                    .padding(vertical = 5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (moreActive) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent)
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.MoreHoriz,
+                                        contentDescription = stringResource(R.string.nav_more_menu),
+                                        tint = if (moreActive) colors.primaryEmerald else colors.textSecondary,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.nav_more_menu),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (moreActive) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (moreActive) colors.primaryEmerald else colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
+                    }
+
+                    // Bottom Bar Order Customizer Dialog ("ترتيب الشريط")
+                    if (showCustomizeBarDialog) {
+                        var draftOrder by remember(prefs.navBarOrderCsv) {
+                            mutableStateOf(
+                                (pinnedRoutes + allNavItems.map { it.route }.filter { it !in pinnedRoutes }).distinct()
+                            )
+                        }
+                        AlertDialog(
+                            onDismissRequest = { showCustomizeBarDialog = false },
+                            title = { Text(stringResource(R.string.nav_customize_bar), fontWeight = FontWeight.Bold) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(stringResource(R.string.nav_customize_bar_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                    Text(stringResource(R.string.nav_in_bar_label), style = MaterialTheme.typography.labelMedium, color = colors.primaryEmerald, fontWeight = FontWeight.Bold)
+                                    draftOrder.forEachIndexed { idx, route ->
+                                        if (idx == 4) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(stringResource(R.string.nav_in_more_label), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary, fontWeight = FontWeight.Bold)
+                                        }
+                                        val item = allNavItems.first { it.route == route }
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (idx < 4) colors.surfaceMintTint else colors.surfaceCard,
+                                            border = BorderStroke(1.dp, colors.dividerSubtle)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Icon(item.icon, null, tint = if (idx < 4) colors.primaryEmerald else colors.textSecondary, modifier = Modifier.size(18.dp))
+                                                    Text(stringResource(item.labelRes), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                                }
+                                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            if (idx > 0) {
+                                                                val mutable = draftOrder.toMutableList()
+                                                                val tmp = mutable[idx - 1]
+                                                                mutable[idx - 1] = mutable[idx]
+                                                                mutable[idx] = tmp
+                                                                draftOrder = mutable
+                                                            }
+                                                        },
+                                                        enabled = idx > 0,
+                                                        modifier = Modifier.size(30.dp)
+                                                    ) { Icon(Icons.Rounded.KeyboardArrowUp, null, modifier = Modifier.size(18.dp)) }
+                                                    IconButton(
+                                                        onClick = {
+                                                            if (idx < draftOrder.lastIndex) {
+                                                                val mutable = draftOrder.toMutableList()
+                                                                val tmp = mutable[idx + 1]
+                                                                mutable[idx + 1] = mutable[idx]
+                                                                mutable[idx] = tmp
+                                                                draftOrder = mutable
+                                                            }
+                                                        },
+                                                        enabled = idx < draftOrder.lastIndex,
+                                                        modifier = Modifier.size(30.dp)
+                                                    ) { Icon(Icons.Rounded.KeyboardArrowDown, null, modifier = Modifier.size(18.dp)) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    shellViewModel.setNavBarOrderCsv(draftOrder.take(4).joinToString(","))
+                                    showCustomizeBarDialog = false
+                                }) { Text(stringResource(R.string.action_save)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = {
+                                    shellViewModel.setNavBarOrderCsv("today,calendar,notebook,insights")
+                                    showCustomizeBarDialog = false
+                                }) { Text(stringResource(R.string.nav_reset_order)) }
+                            }
+                        )
                     }
                 }
             }

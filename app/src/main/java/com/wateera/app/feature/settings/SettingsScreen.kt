@@ -429,6 +429,9 @@ fun SettingsScreen(
         WateeraThemeCatalog.firstOrNull { it.id.equals(prefs.accentPreset, ignoreCase = true) } ?: WateeraThemeCatalog.first()
     }
     var selectedCategory by remember { mutableStateOf(SettingsCategory.ALL) }
+    var showReadyPacksDialog by remember { mutableStateOf(false) }
+    var showHelpCenterDialog by remember { mutableStateOf(false) }
+    var supportExpanded by remember { mutableStateOf(false) }
     val photoUpdatedMsg = stringResource(R.string.pref_profile_photo_updated)
     val photoRemovedMsg = stringResource(R.string.pref_profile_photo_removed)
     val photoErrorMsg = stringResource(R.string.pref_profile_photo_error)
@@ -451,7 +454,7 @@ fun SettingsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = metrics.horizontalPadding, end = metrics.horizontalPadding, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(metrics.sectionSpacing)
     ) {
@@ -605,6 +608,41 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.dividerSubtle)
                     val currentLook = WateeraAppLook.fromId(prefs.appLook)
                     SetRow(Icons.Rounded.Style, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_app_look_title), stringResource(R.string.pref_app_look_desc), if (isArabic) currentLook.nameAr else currentLook.nameEn) { showLookPicker = true }
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            WateeraColoredIconTile(Icons.Rounded.FormatSize, colors.secondaryLilac, colors.onSecondaryLilac, 36.dp)
+                            Text(stringResource(R.string.pref_font_size), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                        }
+                        val sizeLabels = listOf(
+                            0 to stringResource(R.string.pref_font_small),
+                            1 to stringResource(R.string.pref_font_normal),
+                            2 to stringResource(R.string.pref_font_large),
+                            3 to stringResource(R.string.pref_font_xlarge)
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            sizeLabels.forEach { (step, lbl) ->
+                                val active = prefs.fontScaleStep == step
+                                Surface(
+                                    onClick = { viewModel.setFontScaleStep(step) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (active) colors.primaryEmerald else colors.canvasBg,
+                                    border = BorderStroke(1.dp, if (active) colors.primaryEmerald else colors.dividerSubtle)
+                                ) {
+                                    Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = lbl,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) colors.onPrimaryEmerald else colors.textPrimary,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -880,6 +918,8 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    SetRow(Icons.Rounded.AutoAwesome, colors.brandGold, Color(0xFF18222D), stringResource(R.string.pref_ready_packs_title), stringResource(R.string.pref_ready_packs_desc), stringResource(R.string.action_open)) { showReadyPacksDialog = true }
+                    HorizontalDivider(color = colors.dividerSubtle)
                     SetSwitch(Icons.Rounded.CalendarMonth, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_calendar_display), stringResource(R.string.pref_calendar_desc), prefs.dualHijriCalendar, viewModel::setDualHijri)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetSwitch(Icons.Rounded.AccountBalanceWallet, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.pref_finance_module), stringResource(R.string.pref_finance_desc), prefs.financeModuleEnabled, viewModel::setFinanceEnabled)
@@ -1004,8 +1044,58 @@ fun SettingsScreen(
             }
         }
         }
+
+        // CLEAN 4-ACTION FOOTER BAR (Help · About · Contact · Share)
+        item {
+            val shareAppMsg = stringResource(R.string.share_app_text)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    SettingsFooterAction(Icons.Rounded.HelpOutline, stringResource(R.string.footer_help)) { showHelpCenterDialog = true }
+                    SettingsFooterAction(Icons.Rounded.Info, stringResource(R.string.footer_about)) { showPolicyDialog = true }
+                    SettingsFooterAction(Icons.Rounded.ChatBubbleOutline, stringResource(R.string.footer_contact)) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/201019584594"))) }
+                    }
+                    SettingsFooterAction(Icons.Rounded.Share, stringResource(R.string.footer_share)) {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareAppMsg)
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                    }
+                }
+                Text(
+                    text = "${stringResource(R.string.app_name)} v${BuildConfig.VERSION_NAME} · © 2026 Eng. Youssef Reda",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+            }
+        }
     }
         WateeraProcessingOverlay(visible = driveBusy, message = processingLabel.ifBlank { processingDriveMsg })
+    }
+
+    if (showReadyPacksDialog) {
+        WateeraReadyPacksDialog(
+            isArabic = isArabic,
+            onDismiss = { showReadyPacksDialog = false },
+            onAddItems = { items ->
+                viewModel.addStarterPackItems(items) { added ->
+                    Toast.makeText(context, context.getString(R.string.pref_ready_packs_added, added), Toast.LENGTH_SHORT).show()
+                }
+                showReadyPacksDialog = false
+            }
+        )
+    }
+
+    if (showHelpCenterDialog) {
+        WateeraHelpCenterDialog(
+            isArabic = isArabic,
+            onDismiss = { showHelpCenterDialog = false },
+            onContact = {
+                showHelpCenterDialog = false
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/201019584594"))) }
+            }
+        )
     }
 
     if (showPolicyDialog) {
@@ -1194,3 +1284,239 @@ private fun saveProfileAvatarFromUri(context: Context, uri: Uri): String? = runC
     scaled.recycle()
     outFile.absolutePath
 }.getOrNull()
+
+
+@Composable
+private fun SettingsFooterAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val colors = WateeraTheme.colors
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Icon(icon, contentDescription = label, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+    }
+}
+
+private data class ReadyPackDef(
+    val id: String,
+    val titleAr: String,
+    val titleEn: String,
+    val quoteAr: String,
+    val quoteEn: String,
+    val category: String,
+    val icon: ImageVector,
+    val itemsAr: List<String>,
+    val itemsEn: List<String>
+)
+
+@Composable
+private fun WateeraReadyPacksDialog(
+    isArabic: Boolean,
+    onDismiss: () -> Unit,
+    onAddItems: (List<Pair<String, String>>) -> Unit
+) {
+    val colors = WateeraTheme.colors
+    val packs = remember {
+        listOf(
+            ReadyPackDef(
+                "azkar", "أذكار الصباح والمساء", "Morning & Evening Adhkar",
+                "فَاذْكُرُونِي أَذْكُرْكُمْ — البقرة 152", "Remember Me; I will remember you — Al-Baqarah 152",
+                "Personal", Icons.Rounded.WbTwilight,
+                listOf("أذكار الصباح", "أذكار المساء"),
+                listOf("Morning Adhkar", "Evening Adhkar")
+            ),
+            ReadyPackDef(
+                "quran", "ورد القرآن", "Daily Quran Wird",
+                "اقرؤوا القرآن فإنه يأتي يوم القيامة شفيعاً لأصحابه", "Recite the Quran; it will intercede for its companions.",
+                "Personal", Icons.Rounded.MenuBook,
+                listOf("ورد القرآن اليومي", "مراجعة الحفظ الأسبوعية"),
+                listOf("Daily Quran Reading", "Weekly Memorization Review")
+            ),
+            ReadyPackDef(
+                "sunan", "سنن يومية", "Daily Sunnahs",
+                "أحب الأعمال إلى الله أدومها وإن قلّ", "The most beloved deeds are the most consistent.",
+                "Personal", Icons.Rounded.NightsStay,
+                listOf("سنة الفجر", "صلاة الضحى", "صلاة الوتر", "صيام الاثنين والخميس"),
+                listOf("Fajr Sunnah", "Duha Prayer", "Witr Prayer", "Mon & Thu Fasting")
+            ),
+            ReadyPackDef(
+                "health", "عادات صحية", "Healthy Habits",
+                "جسمك أمانة — خطوات صغيرة تصنع فرقاً كبيراً", "Small daily health habits compound into lifelong energy.",
+                "Health", Icons.Rounded.DirectionsRun,
+                listOf("مشي 30 دقيقة", "شرب 2 لتر ماء", "تمارين إطالة", "تناول الفيتامينات"),
+                listOf("30-min Walk", "Drink 2L Water", "Daily Stretching", "Take Vitamins")
+            ),
+            ReadyPackDef(
+                "reading", "القراءة والتعلّم", "Reading & Learning",
+                "20 دقيقة يومياً تصنع 12 كتاباً في السنة", "20 minutes a day equals 12+ books a year.",
+                "Learning", Icons.Rounded.AutoStories,
+                listOf("قراءة 20 دقيقة", "تدوين فكرة مفيدة"),
+                listOf("Read 20 Minutes", "Capture 1 Key Insight")
+            ),
+            ReadyPackDef(
+                "sleep", "راحة ونوم هادئ", "Calm Sleep & Rest",
+                "بلا شاشات قبل النوم لنوم أعمق وصباح أنشط", "Screen-free wind-down for deeper sleep and calmer mornings.",
+                "Health", Icons.Rounded.Bedtime,
+                listOf("إغلاق الشاشات قبل النوم", "النوم مبكراً", "قيلولة قصيرة"),
+                listOf("Screen-Free Wind Down", "Sleep Early", "Short Power Nap")
+            )
+        )
+    }
+    var selectedPack by remember { mutableStateOf<ReadyPackDef?>(null) }
+
+    if (selectedPack == null) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.pref_ready_packs_title), fontWeight = FontWeight.Bold) },
+            text = {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 380.dp)) {
+                    items(packs.size) { i ->
+                        val p = packs[i]
+                        val count = p.itemsAr.size
+                        Surface(
+                            onClick = { selectedPack = p },
+                            shape = RoundedCornerShape(16.dp),
+                            color = colors.surfaceCard,
+                            border = BorderStroke(1.dp, colors.dividerSubtle)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                WateeraColoredIconTile(p.icon, colors.surfaceMintTint, colors.primaryEmerald, 42.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (isArabic) p.titleAr else p.titleEn, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                                    Text(if (isArabic) "$count مهام جاهزة" else "$count ready items", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                }
+                                Icon(Icons.Rounded.ChevronRight, null, tint = colors.textSecondary)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+        )
+    } else {
+        val pack = selectedPack!!
+        val labels = if (isArabic) pack.itemsAr else pack.itemsEn
+        val checked = remember(pack.id) { mutableStateListOf<Boolean>().apply { repeat(labels.size) { add(true) } } }
+        val selectedCount = checked.count { it }
+        AlertDialog(
+            onDismissRequest = { selectedPack = null },
+            title = { Text(if (isArabic) pack.titleAr else pack.titleEn, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = colors.surfaceMintTint) {
+                        Text(
+                            text = if (isArabic) pack.quoteAr else pack.quoteEn,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.primaryEmerald,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                    labels.forEachIndexed { idx, label ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { checked[idx] = !checked[idx] }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Checkbox(checked = checked[idx], onCheckedChange = { checked[idx] = it })
+                            Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = selectedCount > 0,
+                    onClick = {
+                        val toAdd = labels.mapIndexedNotNull { idx, lbl -> if (checked[idx]) lbl to pack.category else null }
+                        onAddItems(toAdd)
+                    }
+                ) { Text(stringResource(R.string.pref_ready_packs_add_btn, selectedCount)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedPack = null }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun WateeraHelpCenterDialog(
+    isArabic: Boolean,
+    onDismiss: () -> Unit,
+    onContact: () -> Unit
+) {
+    val colors = WateeraTheme.colors
+    var query by remember { mutableStateOf("") }
+    var expandedIdx by remember { mutableStateOf<Int?>(null) }
+    val faqs = remember(isArabic) {
+        if (isArabic) listOf(
+            "كيف أزامن مواعيد تقويم Google بدون خطأ 403؟" to "من الإعدادات ← السحابة والمزامنة، اضغط تسجيل خروج (مع إبقاء البيانات محلياً) ثم سجّل الدخول مرة واحدة بحساب Google لمنح صلاحية التقويم، ثم اضغط سحب المواعيد.",
+            "كيف أغيّر ترتيب الشريط السفلي؟" to "اضغط على زر «المزيد» في الشريط السفلي ثم اضغط أيقونة القلم في أعلى القائمة لاختيار الشاشات الأربع المثبتة في الشريط.",
+            "هل يعمل وتيرة بدون إنترنت؟" to "نعم 100% — كل مهامك وملاحظاتك ومواقيت الصلاة محفوظة محلياً على جهازك وتعمل بدون اتصال، والمزامنة السحابية اختيارية بالكامل.",
+            "كيف أغيّر حجم الخط أو المظهر الورقي؟" to "من الإعدادات ← المظهر، اختر حجم الخط (صغير / عادي / كبير / أكبر) وجرّب مظهر «ورق نقطي هادئ» وثيم «وتيرة السكينة».",
+            "كيف أضيف عادات جاهزة بسرعة؟" to "من الإعدادات ← الوحدات والبيانات ← مجموعات جاهزة، اختر الباقة المناسبة واضغط إضافة المهام."
+        ) else listOf(
+            "How do I fix Google Calendar 403 sync?" to "In Settings → Cloud & Sync, tap Sign Out (Keep Local Data), sign in once again to grant Calendar access, then tap Pull Events.",
+            "How do I customize the bottom navigation bar?" to "Tap More on the bottom bar, then tap the edit pencil icon at the top of the popup to reorder your 4 pinned tabs.",
+            "Does Wateera work offline?" to "Yes 100% — all tasks, habits, notes, and prayer times run offline on your device. Google Drive sync is completely optional.",
+            "How do I adjust font size or paper dot-grid look?" to "Go to Settings → Appearance to choose Small / Normal / Large / XL font scale and select Wateera Calm Dot-Grid look.",
+            "How do I add ready-made habit packs?" to "Open Settings → Modules & Data → Ready-made habit packs, pick a pack, and tap Add items."
+        )
+    }
+    val filtered = remember(faqs, query) {
+        if (query.isBlank()) faqs else faqs.filter { it.first.contains(query, true) || it.second.contains(query, true) }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.help_center_title), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.heightIn(max = 400.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.help_center_search)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(filtered.size) { idx ->
+                        val (q, a) = filtered[idx]
+                        val open = expandedIdx == idx
+                        Surface(
+                            onClick = { expandedIdx = if (open) null else idx },
+                            shape = RoundedCornerShape(14.dp),
+                            color = colors.surfaceCard,
+                            border = BorderStroke(1.dp, colors.dividerSubtle)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                    Text(q, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                                    Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = colors.textSecondary)
+                                }
+                                if (open) {
+                                    Text(a, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onContact) { Text(stringResource(R.string.footer_contact)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        }
+    )
+}

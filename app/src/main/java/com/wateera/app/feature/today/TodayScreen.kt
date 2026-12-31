@@ -1,6 +1,13 @@
 package com.wateera.app.feature.today
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.wateera.app.core.prayer.PrayerTimeCalculator
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,7 +66,7 @@ fun TodayScreen(
     val areas = listOf("ALL", "Work", "Personal", "Health", "Learning", "Home", "Finance", "Relationships")
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -94,6 +101,110 @@ fun TodayScreen(
             }
         }
 
+
+        // Wateera Calm Solar Prayer Arc Card (inspired by editorial calm rhythm)
+        if (prefs.religion != "OTHER") {
+            item {
+                val schedule = remember(selectedDate, prefs.prayerCityId, prefs.prayerAuthorityId, prefs.hanafiAsr) {
+                    val city = PrayerTimeCalculator.cityById(prefs.prayerCityId)
+                    val auth = PrayerTimeCalculator.authorityById(prefs.prayerAuthorityId)
+                    PrayerTimeCalculator.calculate(selectedDate, city, auth, prefs.hanafiAsr)
+                }
+                val nowTime = remember { LocalTime.now() }
+                val nextPair = remember(schedule, nowTime) { schedule.nextPrayer(nowTime) }
+                val countdown = remember(schedule, nowTime) { schedule.formatMinutesUntil(nowTime) }
+                val timeFmt = remember { DateTimeFormatter.ofPattern("h:mm") }
+                val prayerRows = listOf(
+                    Triple("FAJR", if (isArabic) "الفجر" else "Fajr", schedule.fajr),
+                    Triple("DHUHR", if (isArabic) "الظهر" else "Dhuhr", schedule.dhuhr),
+                    Triple("ASR", if (isArabic) "العصر" else "Asr", schedule.asr),
+                    Triple("MAGHRIB", if (isArabic) "المغرب" else "Maghrib", schedule.maghrib),
+                    Triple("ISHA", if (isArabic) "العشاء" else "Isha", schedule.isha)
+                )
+                val nextLabel = prayerRows.firstOrNull { it.first == nextPair.first }?.second ?: nextPair.first
+                val fajrSec = schedule.fajr.toSecondOfDay().toFloat()
+                val ishaSec = schedule.isha.toSecondOfDay().toFloat().coerceAtLeast(fajrSec + 1f)
+                val sunProgress = ((nowTime.toSecondOfDay().toFloat() - fajrSec) / (ishaSec - fajrSec)).coerceIn(0.04f, 0.96f)
+
+                WateeraOutlinedCard(cornerRadius = 20.dp) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "$nextLabel  ${nextPair.second.format(timeFmt)}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = if (isArabic) "بعد $countdown" else "in $countdown",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.brandGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Canvas(modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            val padX = 16.dp.toPx()
+                            val startX = padX
+                            val endX = w - padX
+                            val baseY = h - 8.dp.toPx()
+                            val peakY = 10.dp.toPx()
+
+                            val bgPath = Path().apply {
+                                moveTo(startX, baseY)
+                                quadraticTo(w / 2f, peakY - 12.dp.toPx(), endX, baseY)
+                            }
+                            drawPath(
+                                path = bgPath,
+                                color = colors.dividerSubtle,
+                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                            val t = sunProgress
+                            val oneMinusT = 1f - t
+                            val cx = w / 2f
+                            val cy = peakY - 12.dp.toPx()
+                            val sunX = oneMinusT * oneMinusT * startX + 2f * oneMinusT * t * cx + t * t * endX
+                            val sunY = oneMinusT * oneMinusT * baseY + 2f * oneMinusT * t * cy + t * t * baseY
+
+                            val steps = 18
+                            for (s in 0..steps) {
+                                val st = (s.toFloat() / steps) * t
+                                val omt = 1f - st
+                                val px = omt * omt * startX + 2f * omt * st * cx + st * st * endX
+                                val py = omt * omt * baseY + 2f * omt * st * cy + st * st * baseY
+                                drawCircle(color = colors.primaryEmerald, radius = 1.8.dp.toPx(), center = Offset(px, py))
+                            }
+                            drawCircle(color = colors.brandGold.copy(alpha = 0.25f), radius = 10.dp.toPx(), center = Offset(sunX, sunY))
+                            drawCircle(color = colors.brandGold, radius = 5.dp.toPx(), center = Offset(sunX, sunY))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            prayerRows.forEach { (key, label, time) ->
+                                val isNext = key == nextPair.first
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isNext) colors.primaryEmerald else colors.textSecondary
+                                    )
+                                    Text(
+                                        text = time.format(timeFmt),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.Medium,
+                                        color = if (isNext) colors.primaryEmerald else colors.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // 2-Minute Calm Daily Ritual Card (Morning Priorities / Evening Carry-Over)
         if (state.selectedDayOffset == 0) {

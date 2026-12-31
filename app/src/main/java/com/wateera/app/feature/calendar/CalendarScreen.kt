@@ -152,7 +152,7 @@ fun CalendarScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = metrics.horizontalPadding, end = metrics.horizontalPadding, top = 12.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(metrics.sectionSpacing)
     ) {

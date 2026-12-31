@@ -13,7 +13,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.AcUnit
+import android.content.Intent
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,23 +43,38 @@ import com.wateera.app.data.local.UserPrefs
 @Composable
 fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolean) -> Unit = {}, onOpenSearch: () -> Unit = {}, onOpenNotifications: () -> Unit = {}, viewModel: InsightsViewModel = hiltViewModel()) {
     var showAnnualGrid by remember { mutableStateOf(false) }
+    var showAchievementCard by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
     val ranges = listOf(stringResource(R.string.this_week), stringResource(R.string.this_month), stringResource(R.string.this_year))
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { WateeraScreenHeader(stringResource(R.string.nav_insights), onSearchClick = onOpenSearch, onNotificationClick = onOpenNotifications) }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ranges.forEachIndexed { idx, label ->
-                    val selected = state.selectedRange == idx
-                    Surface(onClick = { viewModel.selectRange(idx) }, shape = CircleShape, color = if (selected) colors.primaryEmerald else colors.surfaceCard, border = BorderStroke(1.3.dp, colors.inkOutline)) {
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) colors.onPrimaryEmerald else colors.textPrimary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ranges.forEachIndexed { idx, label ->
+                        val selected = state.selectedRange == idx
+                        Surface(onClick = { viewModel.selectRange(idx) }, shape = CircleShape, color = if (selected) colors.primaryEmerald else colors.surfaceCard, border = BorderStroke(1.dp, if (selected) colors.primaryEmerald else colors.dividerSubtle)) {
+                            Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) colors.onPrimaryEmerald else colors.textPrimary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
+                    }
+                }
+                Surface(
+                    onClick = { showAchievementCard = true },
+                    shape = CircleShape,
+                    color = colors.surfaceMintTint,
+                    border = BorderStroke(1.dp, colors.dividerSubtle)
+                ) {
+                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
+                        Text(stringResource(R.string.insights_share_card_btn), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colors.primaryEmerald)
                     }
                 }
             }
@@ -224,6 +242,88 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
                 }
             }
         }
+    }
+
+    if (showAchievementCard) {
+        var cardTab by remember { mutableStateOf(state.selectedRange) }
+        val pct = ((state.completedHabitsToday.toFloat() / state.totalHabits.coerceAtLeast(1).toFloat()) * 100f).toInt().coerceIn(0, 100)
+        val periodTitle = when (cardTab) {
+            0 -> stringResource(R.string.insights_card_week_title)
+            1 -> stringResource(R.string.insights_card_month_title)
+            else -> stringResource(R.string.insights_card_year_title)
+        }
+        val shareText = stringResource(
+            R.string.insights_share_card_text,
+            prefs.userName.ifBlank { stringResource(R.string.app_name) },
+            periodTitle,
+            pct,
+            state.bestStreak
+        )
+        AlertDialog(
+            onDismissRequest = { showAchievementCard = false },
+            title = { Text(stringResource(R.string.insights_share_card_title), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ranges.forEachIndexed { idx, lbl ->
+                            val active = cardTab == idx
+                            Surface(
+                                onClick = { cardTab = idx },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (active) colors.primaryEmerald else colors.surfaceCard,
+                                border = BorderStroke(1.dp, if (active) colors.primaryEmerald else colors.dividerSubtle)
+                            ) {
+                                Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                    Text(lbl, style = MaterialTheme.typography.labelMedium, color = if (active) colors.onPrimaryEmerald else colors.textPrimary)
+                                }
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = colors.canvasBg,
+                        border = BorderStroke(1.2.dp, colors.dividerSubtle)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("• ${stringResource(R.string.app_name)}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = colors.primaryEmerald)
+                                Text(prefs.userName.ifBlank { "Wateera" }, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                            }
+                            Text(periodTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = colors.textPrimary)
+                            HorizontalDivider(color = colors.dividerSubtle)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text("$pct%", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = colors.brandGold)
+                                    Text(stringResource(R.string.insights_completion_rate), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("${state.bestStreak}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = colors.primaryEmerald)
+                                    Text(stringResource(R.string.habit_streak), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, shareText)
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                    showAchievementCard = false
+                }) {
+                    Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.action_share))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAchievementCard = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
     }
 }
 

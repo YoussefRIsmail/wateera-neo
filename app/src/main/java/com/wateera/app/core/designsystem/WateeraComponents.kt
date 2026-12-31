@@ -64,12 +64,14 @@ fun WateeraOutlinedCard(
         WateeraAppLook.NEO_GLASS -> BorderStroke(1.1.dp, colors.primaryEmerald.copy(alpha = 0.45f))
         WateeraAppLook.PAPER_JOURNAL -> BorderStroke(1.1.dp, if (isDark) Color(0xFF4F5D55) else Color(0xFFCBBBA0))
         WateeraAppLook.HIGH_CONTRAST -> BorderStroke(2.0.dp, colors.inkOutline)
+        WateeraAppLook.CALM_DOT_GRID -> BorderStroke(1.dp, colors.dividerSubtle)
         WateeraAppLook.TACTILE_EDITORIAL -> BorderStroke(1.1.dp, colors.dividerSubtle)
     }
 
     val showHardShadow = look == WateeraAppLook.HIGH_CONTRAST
     val effectiveShadow = if (look == WateeraAppLook.HIGH_CONTRAST) shadowOffset + 1.dp else shadowOffset
     val softElevation = when (look) {
+        WateeraAppLook.CALM_DOT_GRID -> 1.dp
         WateeraAppLook.TACTILE_EDITORIAL -> 4.dp
         WateeraAppLook.SOFT_MINIMAL -> 3.dp
         WateeraAppLook.NEO_GLASS -> 2.dp
@@ -107,23 +109,96 @@ fun WateeraOutlinedCard(
 }
 
 @Composable
+fun WateeraDotGridBackground(modifier: Modifier = Modifier) {
+    val colors = WateeraTheme.colors
+    val look = WateeraTheme.look
+    val isDark = colors.canvasBg.luminance() < 0.3f
+    Box(modifier = modifier.background(colors.canvasBg)) {
+        if (look == WateeraAppLook.CALM_DOT_GRID || look == WateeraAppLook.PAPER_JOURNAL) {
+            val dotColor = if (isDark) Color(0xFFFFFFFF).copy(alpha = 0.05f) else Color(0xFF8C8273).copy(alpha = 0.16f)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val step = 18.dp.toPx()
+                val radius = 1.dp.toPx()
+                var y = step / 2f
+                while (y < size.height) {
+                    var x = step / 2f
+                    while (x < size.width) {
+                        drawCircle(color = dotColor, radius = radius, center = Offset(x, y))
+                        x += step
+                    }
+                    y += step
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun WateeraScreenHeader(
     title: String,
-    accentColor: Color = WateeraTheme.colors.onSecondaryLilac,
+    accentColor: Color = WateeraTheme.colors.brandGold,
     onSearchClick: () -> Unit,
     onNotificationClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = WateeraTheme.colors
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Column {
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            Spacer(modifier = Modifier.height(3.dp))
-            Box(modifier = Modifier.width(26.dp).height(3.5.dp).clip(CircleShape).background(accentColor))
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Wateera Signature Brand Wordmark
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Text(
+                    text = androidx.compose.ui.res.stringResource(com.wateera.app.R.string.app_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.primaryEmerald,
+                    maxLines = 1
+                )
+            }
+            // Serene Pill Search Trigger
+            Surface(
+                onClick = onSearchClick,
+                modifier = Modifier.weight(1f).height(40.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = colors.surfaceCard,
+                border = BorderStroke(1.dp, colors.dividerSubtle)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = androidx.compose.ui.res.stringResource(com.wateera.app.R.string.search_placeholder_short),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            WateeraIconCircleButton(Icons.Rounded.NotificationsNone, "Notifications", onNotificationClick, size = 40.dp)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WateeraIconCircleButton(Icons.Rounded.Search, "Search", onSearchClick)
-            WateeraIconCircleButton(Icons.Rounded.NotificationsNone, "Notifications", onNotificationClick)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = colors.textPrimary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

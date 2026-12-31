@@ -19,8 +19,10 @@ data class UserPrefs(
     val lastBroadcastId: String = "",
     val languageCode: String = "ar",
     val themeMode: String = "SYSTEM",
-    val accentPreset: String = "VIOLET_PASTEL",
-    val appLook: String = "TACTILE_EDITORIAL",
+    val accentPreset: String = "WATEERA_SAKINA",
+    val appLook: String = "CALM_DOT_GRID",
+    val fontScaleStep: Int = 1,
+    val navBarOrderCsv: String = "today,calendar,notebook,insights",
     val dualHijriCalendar: Boolean = true,
     val biometricLockEnabled: Boolean = false,
     val financeModuleEnabled: Boolean = false,
@@ -83,6 +85,8 @@ class UserPreferencesStore @Inject constructor(
         val CAL_SYNC_HOURS = intPreferencesKey("calendar_sync_interval_hours")
         val PRAYER_AUTHORITY = stringPreferencesKey("prayer_authority_id")
         val HANAFI_ASR = booleanPreferencesKey("prayer_hanafi_asr")
+        val FONT_SCALE_STEP = intPreferencesKey("font_scale_step")
+        val NAV_BAR_ORDER = stringPreferencesKey("nav_bar_order_csv")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.wateeraDataStore.data.map { p ->
@@ -93,8 +97,10 @@ class UserPreferencesStore @Inject constructor(
             lastBroadcastId = p[Keys.LAST_BROADCAST_ID] ?: "",
             languageCode = p[Keys.LANGUAGE] ?: "ar",
             themeMode = p[Keys.THEME] ?: "SYSTEM",
-            accentPreset = p[Keys.ACCENT] ?: "VIOLET_PASTEL",
-            appLook = p[Keys.APP_LOOK] ?: "TACTILE_EDITORIAL",
+            accentPreset = p[Keys.ACCENT] ?: "WATEERA_SAKINA",
+            appLook = p[Keys.APP_LOOK] ?: "CALM_DOT_GRID",
+            fontScaleStep = p[Keys.FONT_SCALE_STEP] ?: 1,
+            navBarOrderCsv = p[Keys.NAV_BAR_ORDER] ?: "today,calendar,notebook,insights",
             dualHijriCalendar = p[Keys.HIJRI] ?: true,
             biometricLockEnabled = p[Keys.BIOMETRIC] ?: false,
             financeModuleEnabled = p[Keys.FINANCE] ?: false,
@@ -188,5 +194,21 @@ class UserPreferencesStore @Inject constructor(
             prefs[Keys.PRAYERS_DATE] = today
             prefs[Keys.PRAYERS_CSV] = set.joinToString(",")
         }
+    }
+
+    suspend fun setThemeMode(mode: String) {
+        context.wateeraDataStore.edit { it[Keys.THEME] = mode }
+    }
+
+    suspend fun setLanguageCode(code: String) {
+        context.wateeraDataStore.edit { it[Keys.LANGUAGE] = code }
+    }
+
+    suspend fun setFontScaleStep(step: Int) {
+        context.wateeraDataStore.edit { it[Keys.FONT_SCALE_STEP] = step.coerceIn(0, 3) }
+    }
+
+    suspend fun setNavBarOrderCsv(csv: String) {
+        context.wateeraDataStore.edit { it[Keys.NAV_BAR_ORDER] = csv }
     }
 }

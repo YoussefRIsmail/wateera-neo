@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wateera.app.core.auth.GoogleAccountSyncManager
 import com.wateera.app.data.local.CalendarEventEntity
+import com.wateera.app.data.local.HabitEntity
 import com.wateera.app.data.local.TaskEntity
 import com.wateera.app.data.local.UserPreferencesStore
 import com.wateera.app.data.local.WateeraDatabase
@@ -28,7 +29,7 @@ data class SettingsStatsUi(
 class SettingsViewModel @Inject constructor(
     private val prefsStore: UserPreferencesStore,
     private val taskRepo: TaskRepository,
-    habitRepo: HabitRepository,
+    private val habitRepo: HabitRepository,
     knowledgeRepo: KnowledgeRepository,
     private val calendarRepo: CalendarRepository,
     private val backupSyncRepo: BackupSyncRepository,
@@ -116,4 +117,28 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun triggerLocalSyncClear() = viewModelScope.launch { backupSyncRepo.markQueueSynced() }
+
+    fun setThemeMode(mode: String) = viewModelScope.launch { prefsStore.setThemeMode(mode) }
+    fun setLanguageCode(code: String) = viewModelScope.launch { prefsStore.setLanguageCode(code) }
+    fun setFontScaleStep(step: Int) = viewModelScope.launch { prefsStore.setFontScaleStep(step) }
+
+    fun addStarterPackItems(items: List<Pair<String, String>>, onDone: (Int) -> Unit) = viewModelScope.launch {
+        val existingTitles = habitRepo.observeHabits().first().map { it.title.trim().lowercase() }.toSet()
+        var added = 0
+        items.forEachIndexed { idx, (title, category) ->
+            if (title.trim().lowercase() !in existingTitles) {
+                habitRepo.saveHabit(
+                    HabitEntity(
+                        title = title,
+                        category = category,
+                        weeklyTargetDays = 7,
+                        targetDays = 30,
+                        toneIndex = idx % 3
+                    )
+                )
+                added++
+            }
+        }
+        onDone(added)
+    }
 }

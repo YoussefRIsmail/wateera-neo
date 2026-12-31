@@ -134,7 +134,7 @@ class WateeraSyncWorker(appContext: Context, params: WorkerParameters) : Worker(
         runBlocking {
             if (signedIn && (mode == MODE_DRIVE || mode == MODE_ALL)) {
                 runCatching {
-                    val json = ep.backupSyncRepo().exportJson()
+                    val json = ep.backupSyncRepo().exportFullBackupJson()
                     GoogleAccountSyncManager.uploadBackupToDrive(applicationContext, json)
                 }
             }

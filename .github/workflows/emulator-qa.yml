@@ -10,7 +10,7 @@ jobs:
   emulator-qa:
     name: Automated UI & Screenshot Audit (API 34)
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -27,7 +27,7 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Run Free Emulator UI Audit
+      - name: Run Free Emulator UI Audit & Collect Artifacts
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -35,17 +35,16 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew connectedDebugAndroidTest --stacktrace
-
-      - name: Collect Screenshots & Logcat Warnings/Errors
-        if: always()
-        run: |
-          mkdir -p qa_output/screenshots
-          adb pull /sdcard/Download/wateera_qa/. qa_output/screenshots/ || true
-          adb logcat -d *:W > qa_output/logcat_warnings_errors.txt || true
-          ls -la qa_output/screenshots/ || true
-          echo "Total screenshots:"
-          ls qa_output/screenshots/*.png 2>/dev/null | wc -l || true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p qa_output/screenshots
+            TEST_STATUS=0
+            ./gradlew connectedDebugAndroidTest --stacktrace || TEST_STATUS=$?
+            timeout 45 adb pull /sdcard/Download/wateera_qa/. qa_output/screenshots/ || true
+            timeout 30 adb logcat -d *:W > qa_output/logcat_warnings_errors.txt || true
+            ls -la qa_output/screenshots/ || true
+            echo "Total screenshots: $(ls qa_output/screenshots/*.png 2>/dev/null | wc -l || echo 0)"
+            exit $TEST_STATUS
 
       - name: Upload Emulator QA Report Artifact
         if: always()

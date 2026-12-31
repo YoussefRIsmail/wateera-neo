@@ -20,6 +20,9 @@ interface TaskDao {
     @Query("SELECT * FROM subtasks WHERE parentTaskId = :taskId")
     fun observeSubtasks(taskId: String): Flow<List<SubtaskEntity>>
 
+    @Query("SELECT * FROM subtasks")
+    suspend fun getAllSubtasks(): List<SubtaskEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(task: TaskEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertAll(tasks: List<TaskEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertSubtask(subtask: SubtaskEntity)
@@ -34,7 +37,7 @@ interface TaskDao {
     @Query("UPDATE tasks SET isArchived = :archived, updatedAtUtc = :now WHERE id = :taskId")
     suspend fun setArchived(taskId: String, archived: Boolean, now: Long)
 
-    @Query("UPDATE tasks SET status = :status, isCompleted = :completed, completedEpochDay = :completedDay, updatedAtUtc = :now WHERE id = :taskId")
+    @Query("UPDATE tasks SET status = :status, isCompleted = :completed, completedEpochDay = :completedDay, updatedAtUtc = :now, revision = revision + 1 WHERE id = :taskId")
     suspend fun updateStatus(taskId: String, status: String, completed: Boolean, completedDay: Long?, now: Long)
 
     @Query("UPDATE tasks SET dueEpochDay = :dueDay, updatedAtUtc = :now WHERE id = :taskId")

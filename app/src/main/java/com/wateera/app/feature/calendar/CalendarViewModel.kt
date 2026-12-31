@@ -86,7 +86,9 @@ class CalendarViewModel @Inject constructor(
                 }
             ),
             eventDays = counts.keys,
-            eventCountsByDay = counts
+            eventCountsByDay = counts,
+            habits = allHabits,
+            habitLogsByHabitId = logsByHabit
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarUiState())
 
@@ -139,4 +141,5 @@ class CalendarViewModel @Inject constructor(
     )
 
     fun toggleHabitToday(habitId: String) = viewModelScope.launch { habitRepo.toggleToday(habitId) }
+    fun toggleHabitOnDate(habitId: String, epochDay: Long) = viewModelScope.launch { habitRepo.toggleOnDate(habitId, epochDay) }
 }

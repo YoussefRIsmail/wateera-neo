@@ -5,6 +5,10 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
@@ -51,6 +55,21 @@ class MainActivity : AppCompatActivity() {
             val prefs by shellVm.prefs.collectAsStateWithLifecycle()
             val prefsLoaded by shellVm.prefsLoaded.collectAsStateWithLifecycle()
             var isUnlocked by rememberSaveable { mutableStateOf(false) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner, prefs.biometricLockEnabled) {
+                if (prefs.biometricLockEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_STOP && prefs.biometricLockEnabled) {
+                        isUnlocked = false
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
             var showSplash by rememberSaveable { mutableStateOf(true) }
 
             LaunchedEffect(prefsLoaded, prefs.languageCode) {

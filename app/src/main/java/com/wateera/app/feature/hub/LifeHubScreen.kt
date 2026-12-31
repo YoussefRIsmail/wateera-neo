@@ -84,7 +84,7 @@ fun LifeHubScreen(
             },
             confirmButton = {
                 TextButton({
-                    val minor = ((txMajor.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+                    val minor = runCatching { txMajor.trim().toBigDecimal().movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrDefault(0L)
                     if (txTitle.isNotBlank() && minor > 0L) {
                         viewModel.addTransaction(txTitle, minor, txIncome, "Personal")
                         txTitle = ""; txMajor = ""; showFinanceDialog = false
@@ -198,7 +198,7 @@ fun LifeHubScreen(
                                 Text(res.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
                                 WateeraPillBadge(WateeraLabelFormatter.formatResourceStatus(res.status, isArabic), colors.tertiaryLime, colors.onTertiaryLime)
                                 if (res.url.startsWith("http")) {
-                                    IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.url))) }) {
+                                    IconButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.url))) } }) {
                                         Icon(Icons.Rounded.OpenInNew, null, tint = colors.primaryEmerald)
                                     }
                                 }

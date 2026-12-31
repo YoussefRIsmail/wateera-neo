@@ -1,5 +1,5 @@
 # Room & Entities
--keep class com.wateera.app.core.database.** { *; }
+-keep class com.wateera.app.data.local.** { *; }
 -keepclassmembers class * extends androidx.room.RoomDatabase {
     <init>(...);
 }

@@ -46,7 +46,7 @@ class WateeraReminderWorker(appContext: Context, params: WorkerParameters) : Wor
             }
             val pi = PendingIntent.getActivity(
                 context,
-                title.hashCode(),
+                (title + body).hashCode(),
                 tapIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -62,7 +62,7 @@ class WateeraReminderWorker(appContext: Context, params: WorkerParameters) : Wor
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build()
-            manager.notify(title.hashCode(), n)
+            manager.notify((title + body).hashCode(), n)
         }
 
         fun schedule(context: Context, title: String, body: String, delayMinutes: Long = 30L) {
@@ -84,7 +84,8 @@ class WateeraBroadcastWorker(appContext: Context, params: WorkerParameters) : Wo
         val latest = runBlocking { AdminBroadcastManager.fetchLatestAnnouncement() } ?: return Result.success()
         val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastSeen = prefs.getString(KEY_LAST_ID, "").orEmpty()
-        val currentEmail = prefs.getString("current_user_email", "").orEmpty()
+        val ep = EntryPointAccessors.fromApplication(applicationContext, WateeraSyncWorker.SyncWorkerEntryPoint::class.java)
+        val currentEmail = runBlocking { runCatching { ep.prefsStore().prefsFlow.first().userEmail }.getOrDefault("") }
         if (latest.id.isNotBlank() && latest.id != lastSeen && AdminBroadcastManager.matchesAudience(latest.targetAudience, currentEmail, latest.targetEmail)) {
             AdminBroadcastManager.showRichNotification(applicationContext, latest)
             prefs.edit().putString(KEY_LAST_ID, latest.id).apply()
@@ -131,18 +132,24 @@ class WateeraSyncWorker(appContext: Context, params: WorkerParameters) : Worker(
         val ep = EntryPointAccessors.fromApplication(applicationContext, SyncWorkerEntryPoint::class.java)
         val signedIn = GoogleAccountSyncManager.getLastSignedInProfile(applicationContext) != null
 
+        var hadTransientError = false
         runBlocking {
             if (signedIn && (mode == MODE_DRIVE || mode == MODE_ALL)) {
                 runCatching {
                     val json = ep.backupSyncRepo().exportFullBackupJson()
-                    GoogleAccountSyncManager.uploadBackupToDrive(applicationContext, json)
-                }
+                    val res = GoogleAccountSyncManager.uploadBackupToDrive(applicationContext, json)
+                    if (res.isSuccess) {
+                        ep.backupSyncRepo().markQueueSynced()
+                    } else {
+                        hadTransientError = true
+                    }
+                }.onFailure { hadTransientError = true }
             }
             if (signedIn && (mode == MODE_CALENDAR || mode == MODE_ALL)) {
                 runCatching {
-                    val pulled = GoogleAccountSyncManager.fetchUpcomingCalendarEvents(applicationContext).getOrNull().orEmpty()
-                    pulled.forEach { ev ->
-                        ep.calendarRepo().saveEvent(
+                    val res = GoogleAccountSyncManager.fetchUpcomingCalendarEvents(applicationContext)
+                    if (res.isSuccess) {
+                        val entities = res.getOrNull().orEmpty().map { ev ->
                             CalendarEventEntity(
                                 id = ev.id,
                                 title = ev.title,
@@ -154,13 +161,16 @@ class WateeraSyncWorker(appContext: Context, params: WorkerParameters) : Worker(
                                 timeDisplay = ev.timeDisplay,
                                 toneIndex = 1
                             )
-                        )
+                        }
+                        ep.calendarRepo().savePulledEvents(entities)
+                    } else {
+                        hadTransientError = true
                     }
-                }
+                }.onFailure { hadTransientError = true }
             }
             WateeraWidgetProvider.requestUpdate(applicationContext)
         }
-        return Result.success()
+        return if (hadTransientError && runAttemptCount < 3) Result.retry() else Result.success()
     }
 
     companion object {

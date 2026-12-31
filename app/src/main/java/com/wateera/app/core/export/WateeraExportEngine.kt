@@ -141,7 +141,7 @@ object WateeraExportEngine {
                     add(
                         ExportItem(
                             category = "Project",
-                            title = o.optString("title", "Project"),
+                            title = o.optString("name", o.optString("title", "Project")),
                             status = o.optString("status", "ACTIVE"),
                             meta = o.optString("lifeArea", ""),
                             details = o.optString("description", "").take(200)
@@ -157,7 +157,7 @@ object WateeraExportEngine {
                         ExportItem(
                             category = "Goal",
                             title = o.optString("title", "Goal"),
-                            status = "${o.optInt("currentValue", 0)}/${o.optInt("targetValue", 100)} ${o.optString("unit", "")}".trim()
+                            status = "${o.optInt("currentValue", 0)}/${o.optInt("targetValue", 100)} ${o.optString("unitLabel", o.optString("unit", ""))}".trim()
                         )
                     )
                 }
@@ -491,7 +491,7 @@ object WateeraExportEngine {
             c.drawRoundRect(RectF(m, y + 2f, m + 4f, y + 18f), 2f, 2f, heroPaint)
             c.drawText(header, m + 12f, y + 15f, secTp)
             y += 24f
-            items.take(40).forEach { item ->
+            items.forEach { item ->
                 val line = buildString {
                     val mark = if (item.done) "✓ " else "• "
                     append("$mark${item.title}")

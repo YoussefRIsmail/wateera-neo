@@ -14,6 +14,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.AcUnit
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.ui.platform.LocalContext
@@ -256,7 +264,7 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.weekly_productivity_balance), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                    MultiSeriesChart(state.weeklyTaskSeries, state.weeklyHabitSeries, listOf(0.2f, 0.25f, 0.3f, 0.28f, 0.35f, 0.4f, 0.38f), colors.primaryEmerald, colors.onSecondaryLilac, colors.onTertiaryLime)
+                    MultiSeriesChart(state.weeklyTaskSeries, state.weeklyHabitSeries, state.weeklyBalanceSeries, colors.primaryEmerald, colors.onSecondaryLilac, colors.onTertiaryLime)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WateeraPillBadge(stringResource(R.string.deep_work), colors.surfaceMintTint, colors.primaryEmerald)
                         WateeraPillBadge(stringResource(R.string.routine), colors.secondaryLilac, colors.onSecondaryLilac)
@@ -291,15 +299,22 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
 
     if (showAchievementCard) {
         var cardTab by remember { mutableStateOf(state.selectedRange) }
-        val pct = ((state.completedHabitsToday.toFloat() / state.totalHabits.coerceAtLeast(1).toFloat()) * 100f).toInt().coerceIn(0, 100)
+        val pct = when (cardTab) {
+            0 -> state.weekCompletionPct
+            1 -> state.monthCompletionPct
+            else -> state.yearCompletionPct
+        }
         val periodTitle = when (cardTab) {
             0 -> stringResource(R.string.insights_card_week_title)
             1 -> stringResource(R.string.insights_card_month_title)
             else -> stringResource(R.string.insights_card_year_title)
         }
+        val appNameStr = stringResource(R.string.app_name)
+        val completionLabel = stringResource(R.string.insights_completion_rate)
+        val streakLabel = stringResource(R.string.habit_streak)
         val shareText = stringResource(
             R.string.insights_share_card_text,
-            prefs.userName.ifBlank { stringResource(R.string.app_name) },
+            prefs.userName.ifBlank { appNameStr },
             periodTitle,
             pct,
             state.bestStreak
@@ -353,11 +368,38 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
             },
             confirmButton = {
                 Button(onClick = {
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, shareText)
+                    runCatching {
+                        val posterUri = renderAchievementPosterPng(
+                            context = context,
+                            appName = appNameStr,
+                            userName = prefs.userName.ifBlank { appNameStr },
+                            periodTitle = periodTitle,
+                            completionPct = pct,
+                            bestStreak = state.bestStreak,
+                            completionLabel = completionLabel,
+                            streakLabel = streakLabel,
+                            bgArgb = colors.canvasBg.toArgb(),
+                            cardArgb = colors.surfaceCard.toArgb(),
+                            primaryArgb = colors.primaryEmerald.toArgb(),
+                            goldArgb = colors.brandGold.toArgb(),
+                            textArgb = colors.textPrimary.toArgb(),
+                            subTextArgb = colors.textSecondary.toArgb(),
+                            dividerArgb = colors.dividerSubtle.toArgb()
+                        )
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, posterUri)
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(intent, null))
+                    }.onFailure {
+                        val fallback = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(fallback, null)) }
                     }
-                    runCatching { context.startActivity(Intent.createChooser(intent, null)) }
                     showAchievementCard = false
                 }) {
                     Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
@@ -409,4 +451,116 @@ private fun MultiSeriesChart(emerald: List<Float>, lilac: List<Float>, lime: Lis
             drawCircle(emeraldColor, 9f, Offset((size.width / (emerald.size - 1)) * peakIdx, size.height * (1f - emerald[peakIdx])))
         }
     }
+}
+
+
+private fun renderAchievementPosterPng(
+    context: android.content.Context,
+    appName: String,
+    userName: String,
+    periodTitle: String,
+    completionPct: Int,
+    bestStreak: Int,
+    completionLabel: String,
+    streakLabel: String,
+    bgArgb: Int,
+    cardArgb: Int,
+    primaryArgb: Int,
+    goldArgb: Int,
+    textArgb: Int,
+    subTextArgb: Int,
+    dividerArgb: Int
+): android.net.Uri {
+    val w = 1080
+    val h = 1350
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    c.drawColor(bgArgb)
+
+    // Subtle dot-grid paper backdrop
+    val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = dividerArgb
+        alpha = 90
+        style = Paint.Style.FILL
+    }
+    var y = 42f
+    while (y < h) {
+        var x = 42f
+        while (x < w) {
+            c.drawCircle(x, y, 2.2f, dotPaint)
+            x += 48f
+        }
+        y += 48f
+    }
+
+    // Center editorial card
+    val cardRect = RectF(96f, 160f, w - 96f, h - 160f)
+    val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = cardArgb
+        style = Paint.Style.FILL
+    }
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = dividerArgb
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+    }
+    c.drawRoundRect(cardRect, 56f, 56f, cardPaint)
+    c.drawRoundRect(cardRect, 56f, 56f, borderPaint)
+
+    // Brand header pill
+    val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = primaryArgb
+        textSize = 42f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = subTextArgb
+        textSize = 36f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+    }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = textArgb
+        textSize = 68f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val metricGoldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = goldArgb
+        textSize = 136f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val metricPrimaryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = primaryArgb
+        textSize = 136f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    c.drawCircle(178f, 262f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = goldArgb })
+    c.drawText(appName, 206f, 276f, brandPaint)
+    c.drawText(userName, 166f, 344f, subPaint)
+    c.drawText(periodTitle, 166f, 470f, titlePaint)
+
+    val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = dividerArgb
+        strokeWidth = 3f
+    }
+    c.drawLine(166f, 530f, w - 166f, 530f, divPaint)
+
+    // Metric 1: Completion %
+    c.drawText("$completionPct%", 166f, 710f, metricGoldPaint)
+    c.drawText(completionLabel, 166f, 774f, subPaint)
+
+    // Metric 2: Best Streak
+    c.drawText("$bestStreak", 166f, 970f, metricPrimaryPaint)
+    c.drawText(streakLabel, 166f, 1034f, subPaint)
+
+    // Footer watermark
+    c.drawText("Wateera Neo · Calm Productivity", 166f, h - 220f, subPaint)
+
+    val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+    val outFile = File(exportDir, "wateera_achievement_${System.currentTimeMillis()}.png")
+    FileOutputStream(outFile).use { fos ->
+        bmp.compress(Bitmap.CompressFormat.PNG, 95, fos)
+    }
+    bmp.recycle()
+    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
 }

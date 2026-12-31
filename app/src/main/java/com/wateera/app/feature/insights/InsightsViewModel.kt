@@ -23,6 +23,10 @@ data class InsightsUiState(
     val taskCompletionPercent: Int = 0,
     val weeklyTaskSeries: List<Float> = emptyList(),
     val weeklyHabitSeries: List<Float> = emptyList(),
+    val weeklyBalanceSeries: List<Float> = emptyList(),
+    val weekCompletionPct: Int = 0,
+    val monthCompletionPct: Int = 0,
+    val yearCompletionPct: Int = 0,
     val heatmap28: List<Int> = List(28) { 0 },
     val heatmap112: List<Int> = List(112) { 0 },
     val habits: List<HabitItemUi> = emptyList()
@@ -62,6 +66,25 @@ class InsightsViewModel @Inject constructor(
         val habitCounts = logs.groupingBy { it.epochDay }.eachCount()
         val combinedCounts = (taskCounts.keys + habitCounts.keys).associateWith { (taskCounts[it] ?: 0) + (habitCounts[it] ?: 0) }
         val completedT = tasks.count { it.isCompleted }
+        val taskSeries = StreakAndAnalyticsEngine.lastSevenDaysSeries(taskCounts, today, tasks.size)
+        val habitSeries = StreakAndAnalyticsEngine.lastSevenDaysSeries(habitCounts, today, habits.size)
+        val balanceSeries = taskSeries.indices.map { i ->
+            val t = taskSeries.getOrElse(i) { 0f }
+            val h = habitSeries.getOrElse(i) { 0f }
+            ((t + h) / 2f).coerceIn(0f, 1f)
+        }
+
+        fun windowCompletionPct(windowDays: Int): Int {
+            val startDay = today - (windowDays - 1)
+            val habitTotalSlots = habits.size * windowDays
+            val habitDone = logs.count { it.epochDay in startDay..today }
+            val windowTasks = tasks.filter { (it.dueEpochDay ?: today) in startDay..today || (it.completedEpochDay ?: -1L) in startDay..today }
+            val taskDone = windowTasks.count { it.isCompleted }
+            val total = habitTotalSlots + windowTasks.size
+            val done = habitDone + taskDone
+            return if (total > 0) ((done.toFloat() / total.toFloat()) * 100f).toInt().coerceIn(0, 100)
+            else DomainCalculators.completionPercent(completedT, tasks.size)
+        }
 
         InsightsUiState(
             selectedRange = range,
@@ -71,8 +94,12 @@ class InsightsViewModel @Inject constructor(
             completedTasks = completedT,
             totalTasks = tasks.size,
             taskCompletionPercent = DomainCalculators.completionPercent(completedT, tasks.size),
-            weeklyTaskSeries = StreakAndAnalyticsEngine.lastSevenDaysSeries(taskCounts, today, tasks.size),
-            weeklyHabitSeries = StreakAndAnalyticsEngine.lastSevenDaysSeries(habitCounts, today, habits.size),
+            weeklyTaskSeries = taskSeries,
+            weeklyHabitSeries = habitSeries,
+            weeklyBalanceSeries = balanceSeries,
+            weekCompletionPct = windowCompletionPct(7),
+            monthCompletionPct = windowCompletionPct(30),
+            yearCompletionPct = windowCompletionPct(365),
             heatmap28 = StreakAndAnalyticsEngine.heatmap28Days(combinedCounts, today),
             heatmap112 = StreakAndAnalyticsEngine.heatmapDays(combinedCounts, today, 112),
             habits = hItems

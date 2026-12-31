@@ -20,6 +20,7 @@ data class WateeraBackupV3(
     val schemaVersion: Int = 4,
     val exportedAtUtc: Long = System.currentTimeMillis(),
     val tasks: List<TaskEntity> = emptyList(),
+    val subtasks: List<SubtaskEntity> = emptyList(),
     val habits: List<HabitEntity> = emptyList(),
     val habitLogs: List<HabitLogEntity> = emptyList(),
     val events: List<CalendarEventEntity> = emptyList(),
@@ -286,8 +287,10 @@ class HabitRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun toggleToday(habitId: String) {
-        val today = LocalDate.now().toEpochDay()
+    override suspend fun toggleToday(habitId: String) = toggleOnDate(habitId, LocalDate.now().toEpochDay())
+
+    override suspend fun toggleOnDate(habitId: String, epochDay: Long) {
+        val today = epochDay
         db.withTransaction {
             if (habitDao.hasLog(habitId, today) > 0) habitDao.deleteLog(habitId, today)
             else habitDao.upsertLog(HabitLogEntity(habitId = habitId, epochDay = today))
@@ -316,6 +319,10 @@ class CalendarRepositoryImpl @Inject constructor(
             calendarDao.upsert(event)
             syncDao.enqueue(SyncOperationEntity(entityType = "EVENT", entityId = event.id, operation = "UPSERT"))
         }
+    }
+
+    override suspend fun savePulledEvents(events: List<CalendarEventEntity>) {
+        if (events.isNotEmpty()) calendarDao.upsertAll(events)
     }
 
     override suspend fun deleteEvent(eventId: String) {
@@ -493,6 +500,7 @@ class BackupSyncRepositoryImpl @Inject constructor(
     override suspend fun exportFullBackupJson(): String {
         val snapshot = WateeraBackupV3(
             tasks = taskDao.observeActive().first() + taskDao.observeArchived().first(),
+            subtasks = taskDao.getAllSubtasks(),
             habits = habitDao.observeHabits().first(),
             habitLogs = habitDao.observeAllLogs().first(),
             events = calendarDao.observeEvents().first(),

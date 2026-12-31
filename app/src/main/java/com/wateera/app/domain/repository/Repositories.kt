@@ -31,12 +31,14 @@ interface HabitRepository {
     fun observeLogs(): Flow<List<HabitLogEntity>>
     suspend fun saveHabit(habit: HabitEntity)
     suspend fun toggleToday(habitId: String)
+    suspend fun toggleOnDate(habitId: String, epochDay: Long)
     suspend fun deleteHabit(habitId: String)
 }
 
 interface CalendarRepository {
     fun observeEvents(): Flow<List<CalendarEventEntity>>
     suspend fun saveEvent(event: CalendarEventEntity)
+    suspend fun savePulledEvents(events: List<CalendarEventEntity>)
     suspend fun deleteEvent(eventId: String)
 }
 

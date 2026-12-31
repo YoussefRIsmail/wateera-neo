@@ -30,6 +30,10 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -105,6 +109,17 @@ fun SettingsScreen(
     val resetDoneMsg = stringResource(R.string.reset_data_done)
     var notifGranted by remember { mutableStateOf(WateeraPermissionManager.isNotificationPermissionGranted(context)) }
     var batteryUnrestricted by remember { mutableStateOf(WateeraPermissionManager.isIgnoringBatteryOptimizations(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notifGranted = WateeraPermissionManager.isNotificationPermissionGranted(context)
+                batteryUnrestricted = WateeraPermissionManager.isIgnoringBatteryOptimizations(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var oauthHelpSha1 by remember { mutableStateOf<String?>(null) }
     var manualGmail by remember(prefs.userEmail) { mutableStateOf(prefs.userEmail) }
     var manualName by remember(prefs.userName) { mutableStateOf(prefs.userName) }
@@ -465,7 +480,8 @@ fun SettingsScreen(
     ) {
         item { WateeraScreenHeader(stringResource(R.string.nav_settings), onSearchClick = onOpenSearch, onNotificationClick = onOpenNotifications) }
 
-        // EXECUTIVE PROFILE & 1-TAP QUICK CONTROLS HERO CARD
+        // EXECUTIVE PROFILE & 1-TAP QUICK CONTROLS HERO CARD (Root screen only)
+        if (selectedCategory == SettingsCategory.ALL) {
         item {
             WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 22.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -560,6 +576,8 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
         }
 
         // TRUE DRILL-DOWN EXECUTIVE SETTINGS MENU (Root vs Focused Sub-Page)
@@ -820,7 +838,7 @@ fun SettingsScreen(
             WateeraOutlinedCard(containerColor = colors.surfaceCard, cornerRadius = 18.dp) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        WateeraColoredIconTile(Icons.Rounded.EventRepeat, androidx.compose.ui.graphics.Color(0xFFEAF6FF), androidx.compose.ui.graphics.Color(0xFF0369A1), 38.dp)
+                        WateeraColoredIconTile(Icons.Rounded.EventRepeat, colors.surfaceMintTint, colors.primaryEmerald, 38.dp)
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.gcal_sync_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                             Text(stringResource(R.string.gcal_sync_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
@@ -990,8 +1008,6 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    SetRow(Icons.Rounded.AutoAwesome, colors.brandGold, Color(0xFF18222D), stringResource(R.string.pref_ready_packs_title), stringResource(R.string.pref_ready_packs_desc), stringResource(R.string.action_open)) { showReadyPacksDialog = true }
-                    HorizontalDivider(color = colors.dividerSubtle)
                     SetSwitch(Icons.Rounded.CalendarMonth, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_calendar_display), stringResource(R.string.pref_calendar_desc), prefs.dualHijriCalendar, viewModel::setDualHijri)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetSwitch(Icons.Rounded.AccountBalanceWallet, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.pref_finance_module), stringResource(R.string.pref_finance_desc), prefs.financeModuleEnabled, viewModel::setFinanceEnabled)
@@ -1012,7 +1028,6 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.CloudSync, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.pref_sync_queue), stringResource(R.string.pref_sync_queue_desc, stats.pendingSyncOps), stringResource(R.string.sync_now_badge)) {
                         WateeraSyncWorker.enqueueNow(context)
-                        viewModel.triggerLocalSyncClear()
                         Toast.makeText(context, syncMsg, Toast.LENGTH_SHORT).show()
                     }
                     HorizontalDivider(color = colors.dividerSubtle)
@@ -1036,7 +1051,7 @@ fun SettingsScreen(
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     SetSwitch(Icons.Rounded.Fingerprint, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.pref_app_lock), stringResource(R.string.pref_app_lock_desc), prefs.biometricLockEnabled, viewModel::setBiometricLock)
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.Storage, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_storage), stringResource(R.string.pref_storage_desc, stats.tasksCount, stats.habitsCount, stats.notesCount), "v${BuildConfig.VERSION_NAME}") {}
+                    SetRow(Icons.Rounded.Storage, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_storage), stringResource(R.string.pref_storage_desc, stats.tasksCount, stats.habitsCount, stats.notesCount), "v${BuildConfig.VERSION_NAME}", showChevron = false) {}
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetSwitch(Icons.Rounded.SystemUpdate, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_auto_update), stringResource(R.string.pref_auto_update_desc), prefs.autoCheckUpdates, onToggleAutoUpdate)
                     HorizontalDivider(color = colors.dividerSubtle)
@@ -1053,7 +1068,7 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Policy, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.policy_row_title), stringResource(R.string.policy_row_desc), stringResource(R.string.action_open)) { showPolicyDialog = true }
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.RestartAlt, androidx.compose.ui.graphics.Color(0xFFFFF0F6), colors.dangerMuted, stringResource(R.string.reset_data_title), stringResource(R.string.reset_data_desc), stringResource(R.string.reset_data_btn)) { showResetDialog = true }
+                    SetRow(Icons.Rounded.RestartAlt, colors.dangerMuted.copy(alpha = 0.14f), colors.dangerMuted, stringResource(R.string.reset_data_title), stringResource(R.string.reset_data_desc), stringResource(R.string.reset_data_btn)) { showResetDialog = true }
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Email, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_account_email), stringResource(R.string.pref_account_email_desc), effectiveEmail.ifBlank { "—" }) { showEmailDialog = true }
                     if (isMasterAdmin) {
@@ -1269,19 +1284,23 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SetRow(icon: ImageVector, tileBg: Color, tileTint: Color, title: String, subtitle: String, trailingText: String, onClick: () -> Unit) {
+private fun SetRow(icon: ImageVector, tileBg: Color, tileTint: Color, title: String, subtitle: String, trailingText: String, showChevron: Boolean = true, onClick: () -> Unit) {
     val colors = WateeraTheme.colors
-    Row(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier = Modifier.fillMaxWidth().then(if (showChevron) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         WateeraColoredIconTile(icon, tileBg, tileTint, 38.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(trailingText, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-            Surface(shape = CircleShape, color = colors.surfaceMintTint, modifier = Modifier.size(22.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("›", style = MaterialTheme.typography.labelMedium, color = colors.primaryEmerald)
+            if (trailingText.isNotBlank()) {
+                Text(trailingText, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
+            }
+            if (showChevron) {
+                Surface(shape = CircleShape, color = colors.surfaceMintTint, modifier = Modifier.size(22.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }
@@ -1474,7 +1493,7 @@ private fun WateeraReadyPacksDialog(
                                     Text(if (isArabic) p.titleAr else p.titleEn, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                                     Text(if (isArabic) "$count مهام جاهزة" else "$count ready items", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                 }
-                                Icon(Icons.Rounded.ChevronRight, null, tint = colors.textSecondary)
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textSecondary)
                             }
                         }
                     }

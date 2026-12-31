@@ -135,7 +135,7 @@ object PrayerTimeCalculator {
         hanafiAsr: Boolean = false
     ): DailyPrayerSchedule {
         val zone = runCatching { ZoneId.of(city.tzId) }.getOrDefault(ZoneId.systemDefault())
-        val tzOffsetHours = zone.rules.getOffset(date.atStartOfDay()).totalSeconds / 3600.0
+        val tzOffsetHours = date.atTime(12, 0).atZone(zone).offset.totalSeconds / 3600.0
         val jd = toJulianDay(date.year, date.monthValue, date.dayOfMonth)
         val d = jd - 2451545.0
         val g = Math.toRadians((357.529 + 0.98560028 * d) % 360.0)

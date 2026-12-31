@@ -23,7 +23,9 @@ import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
 import com.wateera.app.core.prayer.PrayerTimeCalculator
 import com.wateera.app.data.local.UserPrefs
+import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -54,9 +56,15 @@ fun PrayerScreen(
             PrayerTimeCalculator.cities.filter { it.tzId != "Africa/Cairo" }
         }
     }
+    val liveNow by produceState(initialValue = LocalTime.now()) {
+        while (true) {
+            delay(30_000L)
+            value = LocalTime.now()
+        }
+    }
     val timeFmt = remember { DateTimeFormatter.ofPattern("hh:mm a") }
-    val (nextKey, nextTime) = remember(schedule) { schedule.nextPrayer() }
-    val remaining = remember(schedule) { schedule.formatMinutesUntil() }
+    val (nextKey, nextTime) = remember(schedule, liveNow) { schedule.nextPrayer(liveNow) }
+    val remaining = remember(schedule, liveNow) { schedule.formatMinutesUntil(liveNow) }
     val doneSet = remember(prefs.completedPrayersDate, prefs.completedPrayersCsv) {
         if (prefs.completedPrayersDate == today.toString()) {
             prefs.completedPrayersCsv.split(",").filter { it.isNotBlank() }.toSet()
@@ -273,7 +281,7 @@ fun PrayerScreen(
                                     .clickable { onTogglePrayer(key) },
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (checked) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                if (checked) Icon(Icons.Rounded.Check, null, tint = colors.tertiaryLime, modifier = Modifier.size(16.dp))
                             }
                         } else {
                             Icon(Icons.Rounded.WbTwilight, null, tint = colors.onSecondaryLilac, modifier = Modifier.size(22.dp))
@@ -292,23 +300,49 @@ fun PrayerScreen(
         }
         val adhkar = if (isArabic) {
             listOf(
-                "أذكار الصباح" to "أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له.",
-                "أذكار المساء" to "أمسينا وأمسى الملك لله، والحمد لله، رب أسألك خير ما في هذه الليلة.",
-                "بعد الصلاة" to "أستغفر الله (٣ مرات) — اللهم أنت السلام ومنك السلام تباركت يا ذا الجلال والإكرام.",
-                "أذكار النوم" to "باسمك ربي وضعت جنبي وبك أرفعه، فإن أمسكت نفسي فارحمها."
+                Triple("أذكار الصباح", "أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له.", 3),
+                Triple("أذكار المساء", "أمسينا وأمسى الملك لله، والحمد لله، رب أسألك خير ما في هذه الليلة.", 3),
+                Triple("التسبيح بعد الصلاة", "سبحان الله · الحمد لله · الله أكبر", 33),
+                Triple("الاستغفار", "أستغفر الله العظيم وأتوب إليه", 33),
+                Triple("أذكار النوم", "باسمك ربي وضعت جنبي وبك أرفعه، فإن أمسكت نفسي فارحمها.", 3)
             )
         } else {
             listOf(
-                "Morning Adhkar" to "We have reached the morning and at this very time all sovereignty belongs to Allah.",
-                "Evening Adhkar" to "We have reached the evening and at this very time all sovereignty belongs to Allah.",
-                "After Prayer" to "Astaghfirullah (3x) — O Allah, You are Peace and from You comes peace.",
-                "Before Sleep" to "In Your name my Lord, I lie down and in Your name I rise."
+                Triple("Morning Adhkar", "We have reached the morning and at this very time all sovereignty belongs to Allah.", 3),
+                Triple("Evening Adhkar", "We have reached the evening and at this very time all sovereignty belongs to Allah.", 3),
+                Triple("Post-Prayer Tasbih", "SubhanAllah · Alhamdulillah · Allahu Akbar", 33),
+                Triple("Istighfar", "Astaghfirullah al-Azim wa atubu ilayh", 33),
+                Triple("Before Sleep", "In Your name my Lord, I lie down and in Your name I rise.", 3)
             )
         }
-        items(adhkar, key = { it.first }) { (title, body) ->
-            WateeraOutlinedCard(containerColor = colors.surfaceCard, cornerRadius = 16.dp) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.primaryEmerald)
+        items(adhkar, key = { it.first }) { (title, body, target) ->
+            var count by remember(title) { mutableIntStateOf(0) }
+            val completed = count >= target
+            WateeraOutlinedCard(
+                containerColor = if (completed) colors.surfaceMintTint else colors.surfaceCard,
+                cornerRadius = 16.dp,
+                onClick = { count = if (count >= target) 0 else count + 1 }
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.primaryEmerald)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            WateeraPillBadge(
+                                text = "$count / $target",
+                                containerColor = if (completed) colors.primaryEmerald else colors.secondaryLilac,
+                                contentColor = if (completed) colors.onPrimaryEmerald else colors.onSecondaryLilac,
+                                bordered = false
+                            )
+                            if (count > 0) {
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(18.dp).clickable { count = 0 }
+                                )
+                            }
+                        }
+                    }
                     Text(body, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
             }

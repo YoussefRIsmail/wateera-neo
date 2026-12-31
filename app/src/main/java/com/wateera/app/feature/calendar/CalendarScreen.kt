@@ -167,6 +167,7 @@ fun CalendarScreen(
                 CalendarViewMode.THREE_DAY to R.string.cal_view_3day,
                 CalendarViewMode.WEEK to R.string.cal_view_week,
                 CalendarViewMode.MONTH to R.string.cal_view_month,
+                CalendarViewMode.HABITS to R.string.cal_view_habits,
                 CalendarViewMode.AGENDA to R.string.cal_view_agenda
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -455,10 +456,33 @@ fun CalendarScreen(
             }
         }
 
+        // ===================== HABITS 14-DAY MATRIX VIEW (Retroactive Toggle) =====================
+        if (state.viewMode == CalendarViewMode.HABITS) {
+            item {
+                WateeraHabitsMatrixCard(
+                    habits = state.habits,
+                    logsByHabitId = state.habitLogsByHabitId,
+                    isArabic = isArabic,
+                    onToggleOnDate = { habitId, epochDay -> viewModel.toggleHabitOnDate(habitId, epochDay) }
+                )
+            }
+        }
+
         // ===================== 3-DAY SIDE-BY-SIDE VIEW (Pinch-to-Zoom) =====================
         if (state.viewMode == CalendarViewMode.THREE_DAY) {
             item {
-                val days3 = listOf(selectedDate, selectedDate.plusDays(1), selectedDate.plusDays(2))
+                val days3 = remember(selectedDate) { listOf(selectedDate, selectedDate.plusDays(1), selectedDate.plusDays(2)) }
+                val dayEpochs = remember(days3) { days3.map { it.toEpochDay() }.toSet() }
+                val allDayMap = remember(state.events, dayEpochs) {
+                    state.events
+                        .filter { it.epochDay in dayEpochs && (it.timeDisplay.equals("All day", ignoreCase = true) || it.startHour == 0) }
+                        .groupBy { it.epochDay }
+                }
+                val timedMap = remember(state.events, dayEpochs) {
+                    state.events
+                        .filter { it.epochDay in dayEpochs && !it.timeDisplay.equals("All day", ignoreCase = true) && it.startHour > 0 }
+                        .groupBy { it.epochDay to it.startHour }
+                }
                 val hourHeight = (54f * state.zoomScale).dp
                 WateeraOutlinedCard(
                     cornerRadius = 18.dp,
@@ -491,10 +515,8 @@ fun CalendarScreen(
                             }
                         }
 
-                        // All-Day Strip for the 3 days
-                        val allDayByDay = days3.map { d ->
-                            state.events.filter { it.epochDay == d.toEpochDay() && (it.timeDisplay.equals("All day", ignoreCase = true) || it.startHour == 0) }
-                        }
+                        // All-Day Strip for the 3 days (Pre-indexed O(1))
+                        val allDayByDay = days3.map { d -> allDayMap[d.toEpochDay()].orEmpty() }
                         if (allDayByDay.any { it.isNotEmpty() }) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                                 Text(stringResource(R.string.cal_all_day_short), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, modifier = Modifier.width(42.dp))
@@ -518,7 +540,7 @@ fun CalendarScreen(
                             Row(modifier = Modifier.fillMaxWidth().heightIn(min = hourHeight), verticalAlignment = Alignment.Top) {
                                 Text(DomainCalculators.formatHourLabel(hour, isArabic), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, modifier = Modifier.width(42.dp).padding(top = 2.dp))
                                 days3.forEach { d ->
-                                    val cellEvents = state.events.filter { it.epochDay == d.toEpochDay() && it.startHour == hour && !it.timeDisplay.equals("All day", ignoreCase = true) }
+                                    val cellEvents = timedMap[d.toEpochDay() to hour].orEmpty()
                                     Column(
                                         modifier = Modifier
                                             .weight(1f)
@@ -831,7 +853,7 @@ private fun WateeraHabitsMatrixCard(
     habits: List<com.wateera.app.data.local.HabitEntity>,
     logsByHabitId: Map<String, Set<Long>>,
     isArabic: Boolean,
-    onToggleToday: (String) -> Unit
+    onToggleOnDate: (String, Long) -> Unit
 ) {
     val colors = WateeraTheme.colors
     val today = remember { LocalDate.now() }
@@ -913,7 +935,7 @@ private fun WateeraHabitsMatrixCard(
                                         border = BorderStroke(1.dp, if (isToday) colors.primaryEmerald else colors.dividerSubtle),
                                         modifier = Modifier
                                             .size(34.dp)
-                                            .then(if (isToday) Modifier.clickable { onToggleToday(habit.id) } else Modifier)
+                                            .clickable { onToggleOnDate(habit.id, ep) }
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             if (done) {

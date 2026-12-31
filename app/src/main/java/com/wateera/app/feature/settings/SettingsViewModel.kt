@@ -73,7 +73,7 @@ class SettingsViewModel @Inject constructor(
     fun purgeTask(id: String) = viewModelScope.launch { taskRepo.purge(id) }
 
     fun getLocalEventsForSync(onReady: (List<CalendarEventEntity>) -> Unit) = viewModelScope.launch {
-        onReady(calendarRepo.observeEvents().first().filter { it.moduleLabel != "Google" })
+        onReady(calendarRepo.observeEvents().first().filter { !it.id.startsWith("gcal_") && !it.moduleLabel.startsWith("Google", ignoreCase = true) })
     }
 
     fun exportBackupJson(onReady: (String) -> Unit) = viewModelScope.launch {
@@ -85,22 +85,21 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun importGoogleCalendarEvents(events: List<GoogleAccountSyncManager.ImportedGoogleEvent>, onDone: (Int) -> Unit) = viewModelScope.launch {
-        events.forEach { ev ->
-            calendarRepo.saveEvent(
-                CalendarEventEntity(
-                    id = ev.id,
-                    title = ev.title,
-                    moduleLabel = "Google",
-                    location = ev.location,
-                    epochDay = ev.epochDay,
-                    startHour = ev.startHour,
-                    durationMinutes = ev.durationMinutes,
-                    timeDisplay = ev.timeDisplay,
-                    toneIndex = 1
-                )
+        val entities = events.map { ev ->
+            CalendarEventEntity(
+                id = ev.id,
+                title = ev.title,
+                moduleLabel = "Google Calendar",
+                location = ev.location,
+                epochDay = ev.epochDay,
+                startHour = ev.startHour,
+                durationMinutes = ev.durationMinutes,
+                timeDisplay = ev.timeDisplay,
+                toneIndex = 1
             )
         }
-        onDone(events.size)
+        calendarRepo.savePulledEvents(entities)
+        onDone(entities.size)
     }
 
     /**

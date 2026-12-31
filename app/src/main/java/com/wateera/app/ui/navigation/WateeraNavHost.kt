@@ -9,6 +9,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -123,8 +127,12 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
         }
     }
 
+    BackHandler(enabled = showMorePopover) {
+        showMorePopover = false
+    }
+
     // Smart Exit Question when pressing Back on the root Home screen
-    BackHandler(enabled = currentRoute == "today") {
+    BackHandler(enabled = currentRoute == "today" && !showMorePopover) {
         showSmartExitDialog = true
     }
 
@@ -148,7 +156,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
     val trashMsg = stringResource(R.string.item_moved_to_trash)
     val undoLabel = stringResource(R.string.action_undo)
 
-    LaunchedEffect(sharedIncomingText) { if (sharedIncomingText.isNotBlank()) navController.navigate("quick_capture") }
+    LaunchedEffect(sharedIncomingText) { if (sharedIncomingText.isNotBlank()) navController.navigate("quick_capture") { launchSingleTop = true } }
     LaunchedEffect(lastDeleted) {
         if (lastDeleted != null) {
             val res = snackbarHostState.showSnackbar(trashMsg, actionLabel = undoLabel, duration = SnackbarDuration.Short)
@@ -156,12 +164,15 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
         }
     }
 
-    // EXACT 4-Tab Floating Pill Bottom Navigation matching provided UI screenshots
-    val tabs = remember {
+    val allNavItems = remember {
         listOf(
-            PrimaryTab("today", R.string.nav_today, Icons.Rounded.WbSunny),
-            PrimaryTab("calendar", R.string.nav_calendar, Icons.Rounded.CalendarToday),
+            PrimaryTab("today", R.string.nav_today, Icons.Rounded.CheckCircleOutline),
+            PrimaryTab("calendar", R.string.nav_calendar, Icons.Rounded.CalendarMonth),
+            PrimaryTab("notebook", R.string.notebook_title, Icons.Rounded.MenuBook),
             PrimaryTab("insights", R.string.nav_insights, Icons.Rounded.BarChart),
+            PrimaryTab("life_hub", R.string.life_hub, Icons.Rounded.Flag),
+            PrimaryTab("focus", R.string.focus_title, Icons.Rounded.Timer),
+            PrimaryTab("prayer", R.string.prayer_screen_title, Icons.Rounded.NightsStay),
             PrimaryTab("settings", R.string.nav_settings, Icons.Rounded.Settings)
         )
     }
@@ -177,21 +188,35 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
     }
 
     val colors = WateeraTheme.colors
+    val rtlSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(colors.canvasBg).statusBarsPadding().imePadding()) {
         WateeraDotGridBackground(modifier = Modifier.fillMaxSize())
         val useRail = maxWidth >= 600.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (useRail) {
-                NavigationRail(containerColor = colors.surfaceCard) {
-                    tabs.forEach { tab ->
-                        val selected = currentRoute == tab.route
-                        NavigationRailItem(
-                            selected = selected,
-                            onClick = { navigateTab(tab.route) },
-                            icon = { Icon(tab.icon, stringResource(tab.labelRes)) },
-                            label = { Text(stringResource(tab.labelRes)) }
-                        )
+                NavigationRail(
+                    containerColor = colors.surfaceCard,
+                    header = {
+                        FloatingActionButton(
+                            onClick = { navController.navigate("quick_capture") { launchSingleTop = true } },
+                            containerColor = colors.primaryEmerald,
+                            contentColor = colors.onPrimaryEmerald
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.quick_capture))
+                        }
+                    }
+                ) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        allNavItems.forEach { tab ->
+                            val selected = currentRoute == tab.route
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateTab(tab.route) },
+                                icon = { Icon(tab.icon, stringResource(tab.labelRes)) },
+                                label = { Text(stringResource(tab.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            )
+                        }
                     }
                 }
             }
@@ -201,10 +226,10 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     navController = navController,
                     startDestination = "today",
                     modifier = Modifier.fillMaxHeight().widthIn(max = WateeraTheme.metrics.maxContentWidth).fillMaxWidth(),
-                    enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 10 } },
+                    enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { rtlSign * (it / 10) } },
                     exitTransition = { fadeOut(tween(180)) },
-                    popEnterTransition = { fadeIn(tween(200)) + slideInHorizontally(tween(220)) { -it / 10 } },
-                    popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { it / 10 } }
+                    popEnterTransition = { fadeIn(tween(200)) + slideInHorizontally(tween(220)) { -rtlSign * (it / 10) } },
+                    popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { rtlSign * (it / 10) } }
                 ) {
                     composable("today") {
                         TodayScreen(
@@ -344,18 +369,6 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                 SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
 
                 if (!useRail) {
-                    val allNavItems = remember {
-                        listOf(
-                            PrimaryTab("today", R.string.nav_today, Icons.Rounded.CheckCircleOutline),
-                            PrimaryTab("calendar", R.string.nav_calendar, Icons.Rounded.CalendarMonth),
-                            PrimaryTab("notebook", R.string.notebook_title, Icons.Rounded.MenuBook),
-                            PrimaryTab("insights", R.string.nav_insights, Icons.Rounded.BarChart),
-                            PrimaryTab("life_hub", R.string.life_hub, Icons.Rounded.Flag),
-                            PrimaryTab("focus", R.string.focus_title, Icons.Rounded.Timer),
-                            PrimaryTab("prayer", R.string.prayer_screen_title, Icons.Rounded.NightsStay),
-                            PrimaryTab("settings", R.string.nav_settings, Icons.Rounded.Settings)
-                        )
-                    }
                     val pinnedRoutes = remember(prefs.navBarOrderCsv) {
                         val parsed = prefs.navBarOrderCsv.split(",").map { it.trim() }.filter { r -> allNavItems.any { it.route == r } }.distinct()
                         if (parsed.size >= 3) parsed.take(4) else listOf("today", "calendar", "notebook", "insights")
@@ -366,7 +379,8 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     val moreTabs = remember(pinnedRoutes) {
                         allNavItems.filter { it.route !in pinnedRoutes }
                     }
-                    val showFab = currentRoute !in listOf("quick_capture", "search", "trash", "admin_broadcast", "settings") &&
+                    val showFab = !showMorePopover &&
+                        currentRoute !in listOf("quick_capture", "search", "trash", "admin_broadcast", "settings") &&
                         !currentRoute.startsWith("detail/") &&
                         !currentRoute.startsWith("edit/")
 
@@ -571,7 +585,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onDismissRequest = { showCustomizeBarDialog = false },
                             title = { Text(stringResource(R.string.nav_customize_bar), fontWeight = FontWeight.Bold) },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(stringResource(R.string.nav_customize_bar_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                     Text(stringResource(R.string.nav_in_bar_label), style = MaterialTheme.typography.labelMedium, color = colors.primaryEmerald, fontWeight = FontWeight.Bold)
                                     draftOrder.forEachIndexed { idx, route ->

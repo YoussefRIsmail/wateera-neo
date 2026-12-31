@@ -41,6 +41,7 @@ sealed interface GoogleSignInOutcome {
 object GoogleAccountSyncManager {
     private const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
     private const val CALENDAR_READONLY_SCOPE = "https://www.googleapis.com/auth/calendar.events"
+    private const val CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
     private const val BACKUP_FILENAME = "wateera_cloud_backup_v4.json"
     private const val DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files"
     private const val DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
@@ -50,7 +51,7 @@ object GoogleAccountSyncManager {
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
             .requestProfile()
-            .requestScopes(Scope(DRIVE_APPDATA_SCOPE), Scope(CALENDAR_READONLY_SCOPE))
+            .requestScopes(Scope(DRIVE_APPDATA_SCOPE), Scope(CALENDAR_READONLY_SCOPE), Scope(CALENDAR_LIST_SCOPE))
             .build()
         return GoogleSignIn.getClient(context, gso)
     }

@@ -86,6 +86,7 @@ object AdminBroadcastManager {
     fun encodePayload(announcement: BroadcastAnnouncement): String = json.encodeToString(announcement)
 
     fun showRichNotification(context: Context, announcement: BroadcastAnnouncement) {
+        if (!com.wateera.app.core.permissions.WateeraPermissionManager.isNotificationPermissionGranted(context)) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -98,7 +99,7 @@ object AdminBroadcastManager {
             manager.createNotificationChannel(channel)
         }
 
-        val tapIntent = if (announcement.actionUrl.startsWith("http")) {
+        val tapIntent = if (announcement.actionUrl.startsWith("https://")) {
             Intent(Intent.ACTION_VIEW, Uri.parse(announcement.actionUrl))
         } else {
             Intent(context, MainActivity::class.java).apply {

@@ -12,11 +12,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,24 +124,31 @@ fun WateeraDotGridBackground(modifier: Modifier = Modifier) {
     val colors = WateeraTheme.colors
     val look = WateeraTheme.look
     val isDark = colors.canvasBg.luminance() < 0.3f
-    Box(modifier = modifier.background(colors.canvasBg)) {
-        if (look == WateeraAppLook.CALM_DOT_GRID || look == WateeraAppLook.PAPER_JOURNAL) {
-            val dotColor = if (isDark) Color(0xFFFFFFFF).copy(alpha = 0.05f) else Color(0xFF8C8273).copy(alpha = 0.16f)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val step = 18.dp.toPx()
-                val radius = 1.dp.toPx()
-                var y = step / 2f
-                while (y < size.height) {
-                    var x = step / 2f
-                    while (x < size.width) {
-                        drawCircle(color = dotColor, radius = radius, center = Offset(x, y))
-                        x += step
+    val showDots = look == WateeraAppLook.CALM_DOT_GRID || look == WateeraAppLook.PAPER_JOURNAL
+    val dotColor = if (isDark) Color(0xFFFFFFFF).copy(alpha = 0.05f) else Color(0xFF8C8273).copy(alpha = 0.16f)
+    Box(
+        modifier = modifier
+            .background(colors.canvasBg)
+            .then(
+                if (showDots) {
+                    Modifier.drawWithCache {
+                        val stepPx = 18.dp.toPx().toInt().coerceAtLeast(8)
+                        val radiusPx = 1.dp.toPx().coerceAtLeast(1f)
+                        val tileBmp = android.graphics.Bitmap.createBitmap(stepPx, stepPx, android.graphics.Bitmap.Config.ARGB_8888)
+                        val canvas = android.graphics.Canvas(tileBmp)
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = dotColor.toArgb()
+                            style = android.graphics.Paint.Style.FILL
+                        }
+                        canvas.drawCircle(stepPx / 2f, stepPx / 2f, radiusPx, paint)
+                        val shaderBrush = ShaderBrush(ImageShader(tileBmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+                        onDrawBehind {
+                            drawRect(brush = shaderBrush)
+                        }
                     }
-                    y += step
-                }
-            }
-        }
-    }
+                } else Modifier
+            )
+    )
 }
 
 @Composable
@@ -168,7 +186,7 @@ fun WateeraScreenHeader(
             Surface(
                 onClick = onSearchClick,
                 modifier = Modifier.weight(1f).height(40.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = CircleShape,
                 color = colors.surfaceCard,
                 border = BorderStroke(1.dp, colors.dividerSubtle)
             ) {
@@ -298,7 +316,14 @@ fun WateeraSectionHeader(title: String, countBadge: Int? = null, actionText: Str
         }
         if (actionText != null && onActionClick != null) {
             Surface(onClick = onActionClick, shape = CircleShape, color = colors.surfaceCard, border = BorderStroke(1.2.dp, colors.inkOutline)) {
-                Text("$actionText ›", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(actionText, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(15.dp))
+                }
             }
         }
     }
@@ -327,12 +352,21 @@ fun WateeraUserAvatar(
 ) {
     val colors = WateeraTheme.colors
     val cleanPath = remember(photoPath) { photoPath.substringBefore("?t=").trim() }
-    val bitmap = remember(photoPath) {
-        if (cleanPath.isBlank()) null
-        else runCatching {
-            val f = java.io.File(cleanPath)
-            if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() else null
-        }.getOrNull()
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = photoPath) {
+        value = if (cleanPath.isBlank()) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val f = java.io.File(cleanPath)
+                if (!f.exists()) return@runCatching null
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(f.absolutePath, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 256 || bounds.outHeight / sample > 256) {
+                    sample *= 2
+                }
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                android.graphics.BitmapFactory.decodeFile(f.absolutePath, opts)?.asImageBitmap()
+            }.getOrNull()
+        }
     }
     Box(
         modifier = modifier

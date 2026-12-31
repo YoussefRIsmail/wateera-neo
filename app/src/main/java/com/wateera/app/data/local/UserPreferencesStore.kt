@@ -35,7 +35,9 @@ data class UserPrefs(
     val excuseStartEpochDay: Long = 0L,
     val completedPrayersDate: String = "",
     val completedPrayersCsv: String = "",
-    val calendarSyncIntervalHours: Int = 24 // 1, 7, 24, 168 (weekly), or 0 (manual)
+    val calendarSyncIntervalHours: Int = 24, // 1, 7, 24, 168 (weekly), or 0 (manual)
+    val prayerAuthorityId: String = "EGYPT",
+    val hanafiAsr: Boolean = false
 )
 
 @Singleton
@@ -65,6 +67,8 @@ class UserPreferencesStore @Inject constructor(
         val PRAYERS_DATE = stringPreferencesKey("prayers_completed_date")
         val PRAYERS_CSV = stringPreferencesKey("prayers_completed_csv")
         val CAL_SYNC_HOURS = intPreferencesKey("calendar_sync_interval_hours")
+        val PRAYER_AUTHORITY = stringPreferencesKey("prayer_authority_id")
+        val HANAFI_ASR = booleanPreferencesKey("prayer_hanafi_asr")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.wateeraDataStore.data.map { p ->
@@ -90,7 +94,9 @@ class UserPreferencesStore @Inject constructor(
             excuseStartEpochDay = p[Keys.EXCUSE_START] ?: 0L,
             completedPrayersDate = p[Keys.PRAYERS_DATE] ?: "",
             completedPrayersCsv = p[Keys.PRAYERS_CSV] ?: "",
-            calendarSyncIntervalHours = p[Keys.CAL_SYNC_HOURS] ?: 24
+            calendarSyncIntervalHours = p[Keys.CAL_SYNC_HOURS] ?: 24,
+            prayerAuthorityId = p[Keys.PRAYER_AUTHORITY] ?: "EGYPT",
+            hanafiAsr = p[Keys.HANAFI_ASR] ?: false
         )
     }
 
@@ -109,6 +115,8 @@ class UserPreferencesStore @Inject constructor(
     suspend fun setAutoCheckUpdates(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.AUTO_UPDATE] = enabled } }
     suspend fun setAutoDriveBackup(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.AUTO_DRIVE_BACKUP] = enabled } }
     suspend fun setCalendarSyncIntervalHours(hours: Int) { context.wateeraDataStore.edit { it[Keys.CAL_SYNC_HOURS] = hours } }
+    suspend fun setPrayerAuthority(authorityId: String) { context.wateeraDataStore.edit { it[Keys.PRAYER_AUTHORITY] = authorityId } }
+    suspend fun setHanafiAsr(hanafi: Boolean) { context.wateeraDataStore.edit { it[Keys.HANAFI_ASR] = hanafi } }
 
     suspend fun setComplementaryProfile(religion: String, gender: String) {
         context.wateeraDataStore.edit {

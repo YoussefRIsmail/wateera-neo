@@ -32,6 +32,8 @@ fun PrayerScreen(
     onBack: () -> Unit,
     onTogglePrayer: (String) -> Unit,
     onSelectCity: (String) -> Unit,
+    onSelectAuthority: (String) -> Unit,
+    onToggleHanafiAsr: (Boolean) -> Unit,
     onToggleExcuseMode: (Boolean) -> Unit,
     onOpenSearch: () -> Unit = {},
     onOpenNotifications: () -> Unit = {}
@@ -40,7 +42,18 @@ fun PrayerScreen(
     val isArabic = prefs.languageCode == "ar"
     val today = remember { LocalDate.now() }
     val city = remember(prefs.prayerCityId) { PrayerTimeCalculator.cityById(prefs.prayerCityId) }
-    val schedule = remember(today, city) { PrayerTimeCalculator.calculate(today, city) }
+    val authority = remember(prefs.prayerAuthorityId) { PrayerTimeCalculator.authorityById(prefs.prayerAuthorityId) }
+    val schedule = remember(today, city, authority, prefs.hanafiAsr) {
+        PrayerTimeCalculator.calculate(today, city, authority, prefs.hanafiAsr)
+    }
+    var cityFilter by remember { mutableStateOf("EGYPT") } // "EGYPT" or "WORLD"
+    val displayedCities = remember(cityFilter) {
+        if (cityFilter == "EGYPT") {
+            PrayerTimeCalculator.cities.filter { it.tzId == "Africa/Cairo" }
+        } else {
+            PrayerTimeCalculator.cities.filter { it.tzId != "Africa/Cairo" }
+        }
+    }
     val timeFmt = remember { DateTimeFormatter.ofPattern("hh:mm a") }
     val (nextKey, nextTime) = remember(schedule) { schedule.nextPrayer() }
     val remaining = remember(schedule) { schedule.formatMinutesUntil() }
@@ -108,10 +121,10 @@ fun PrayerScreen(
                             val days = (today.toEpochDay() - prefs.excuseStartEpochDay).coerceAtLeast(0L) + 1L
                             stringResource(R.string.prayer_excuse_banner_desc, days)
                         } else {
-                            "${nextTime.format(timeFmt)} · $remaining"
+                            "${nextTime.format(timeFmt)} · $remaining · ${if (isArabic) authority.nameAr else authority.nameEn}"
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onPrimaryEmerald.copy(alpha = 0.88f)
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onPrimaryEmerald.copy(alpha = 0.9f)
                     )
                 }
             }
@@ -143,16 +156,75 @@ fun PrayerScreen(
             }
         }
 
-        // City Selector Chips
+        // Official Calculation Authority & Asr Madhab Selector
+        item {
+            WateeraOutlinedCard(containerColor = colors.surfaceCard, cornerRadius = 18.dp) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.prayer_authority_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(PrayerTimeCalculator.authorities, key = { it.id }) { a ->
+                            FilterChip(
+                                selected = a.id == authority.id,
+                                onClick = { onSelectAuthority(a.id) },
+                                label = { Text(if (isArabic) a.nameAr else a.nameEn) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = colors.primaryEmerald,
+                                    selectedLabelColor = colors.onPrimaryEmerald
+                                )
+                            )
+                        }
+                    }
+                    Text(stringResource(R.string.prayer_asr_label), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !prefs.hanafiAsr,
+                            onClick = { onToggleHanafiAsr(false) },
+                            label = { Text(stringResource(R.string.prayer_asr_standard)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.primaryEmerald,
+                                selectedLabelColor = colors.onPrimaryEmerald
+                            )
+                        )
+                        FilterChip(
+                            selected = prefs.hanafiAsr,
+                            onClick = { onToggleHanafiAsr(true) },
+                            label = { Text(stringResource(R.string.prayer_asr_hanafi)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.primaryEmerald,
+                                selectedLabelColor = colors.onPrimaryEmerald
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Governorate / World City Selector (All 27 Egyptian Governorates + Arab & World Cities)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.prayer_city_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(PrayerTimeCalculator.cities, key = { it.id }) { c ->
-                        val selected = c.id == city.id
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.prayer_city_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
-                            selected = selected,
-                            onClick = { onSelectCity(c.id) },
+                            selected = cityFilter == "EGYPT",
+                            onClick = { cityFilter = "EGYPT" },
+                            label = { Text(if (isArabic) "مصر (27)" else "Egypt (27)") }
+                        )
+                        FilterChip(
+                            selected = cityFilter == "WORLD",
+                            onClick = { cityFilter = "WORLD" },
+                            label = { Text(if (isArabic) "خارج مصر" else "World") }
+                        )
+                    }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(displayedCities, key = { it.id }) { c ->
+                        FilterChip(
+                            selected = c.id == city.id,
+                            onClick = {
+                                onSelectCity(c.id)
+                                onSelectAuthority(c.defaultAuthorityId)
+                            },
                             label = { Text(if (isArabic) c.nameAr else c.nameEn) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.primaryEmerald,

@@ -94,6 +94,8 @@ class AppShellViewModel @Inject constructor(
     fun setComplementaryProfile(religion: String, gender: String) = viewModelScope.launch { prefsStore.setComplementaryProfile(religion, gender) }
     fun dismissComplementaryPrompt() = viewModelScope.launch { prefsStore.dismissComplementaryPrompt() }
     fun setPrayerCity(cityId: String) = viewModelScope.launch { prefsStore.setPrayerCity(cityId) }
+    fun setPrayerAuthority(authorityId: String) = viewModelScope.launch { prefsStore.setPrayerAuthority(authorityId) }
+    fun setHanafiAsr(hanafi: Boolean) = viewModelScope.launch { prefsStore.setHanafiAsr(hanafi) }
     fun setExcuseMode(active: Boolean) = viewModelScope.launch { prefsStore.setExcuseMode(active) }
     fun togglePrayerDone(prayerKey: String) = viewModelScope.launch { prefsStore.togglePrayerDone(prayerKey) }
 }

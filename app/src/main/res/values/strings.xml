@@ -415,4 +415,8 @@
     <string name="policy_row_desc">Full app overview, privacy &amp; usage policy, and complete developer info</string>
     <string name="policy_dialog_title">About Wateera &amp; Usage Policy</string>
     <string name="policy_dialog_body">Wateera (وَتيرة) is a native Android Personal Life OS designed to organize daily tasks, habits, calendar time-blocking, notes, focus sessions, and optional Muslim prayer tools in one calm, bilingual workspace.\n\n• Privacy &amp; Local Storage: 100% offline-first. Your data lives locally on your device in Room &amp; DataStore.\n• Google Sign-In, Drive &amp; Calendar: Strictly optional. Backups save only to your own hidden Google Drive appDataFolder, and Calendar sync accesses only your primary Google Calendar when you tap sync.\n• Zero Ads &amp; Zero Tracking: No third-party ad SDKs, analytics, or external data servers.\n• Proprietary License &amp; Usage Policy: All Rights Reserved © 2026 Eng. Youssef Reda. Unauthorized copying, modification, redistribution, or commercial use without written permission is strictly prohibited.\n\nDeveloper Contact:\n• Eng. Youssef Reda\n• Phone / WhatsApp / Support: +20 101 958 4594 (01019584594)\n• Email: yousefzaky25@outlook.com</string>
+    <string name="prayer_authority_label">Calculation Authority</string>
+    <string name="prayer_asr_label">Asr Jurisprudence</string>
+    <string name="prayer_asr_standard">Standard (Shafi\'i)</string>
+    <string name="prayer_asr_hanafi">Hanafi</string>
 </resources>

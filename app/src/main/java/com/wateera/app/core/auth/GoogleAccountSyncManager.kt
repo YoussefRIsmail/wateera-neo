@@ -266,38 +266,38 @@ object GoogleAccountSyncManager {
                 }
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
                 val items = JSONObject(body).optJSONArray("items") ?: org.json.JSONArray()
-                buildList {
-                    for (i in 0 until items.length()) {
-                        val obj = items.optJSONObject(i) ?: continue
-                        val rawId = obj.optString("id", "").ifBlank { continue }
-                        val title = obj.optString("summary", "").ifBlank { "Google Event" }
-                        val location = obj.optString("location", "")
-                        val startObj = obj.optJSONObject("start") ?: continue
-                        val dtStr = startObj.optString("dateTime", "")
-                        val dStr = startObj.optString("date", "")
-                        val (epochDay, hour, display) = if (dtStr.isNotBlank()) {
-                            val zdt = runCatching { java.time.OffsetDateTime.parse(dtStr).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull()
-                            if (zdt != null) {
-                                val fmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
-                                Triple(zdt.toLocalDate().toEpochDay(), zdt.hour, zdt.format(fmt))
-                            } else Triple(java.time.LocalDate.now().toEpochDay(), 9, dtStr.take(16))
-                        } else if (dStr.isNotBlank()) {
-                            val ld = runCatching { java.time.LocalDate.parse(dStr) }.getOrDefault(java.time.LocalDate.now())
-                            Triple(ld.toEpochDay(), 8, "All day")
-                        } else continue
-                        add(
-                            ImportedGoogleEvent(
-                                id = "gcal_$rawId",
-                                title = title,
-                                location = location,
-                                epochDay = epochDay,
-                                startHour = hour,
-                                durationMinutes = 60,
-                                timeDisplay = display
-                            )
+                val out = mutableListOf<ImportedGoogleEvent>()
+                for (i in 0 until items.length()) {
+                    val obj = items.optJSONObject(i) ?: continue
+                    val rawId = obj.optString("id", "").ifBlank { continue }
+                    val title = obj.optString("summary", "").ifBlank { "Google Event" }
+                    val location = obj.optString("location", "")
+                    val startObj = obj.optJSONObject("start") ?: continue
+                    val dtStr = startObj.optString("dateTime", "")
+                    val dStr = startObj.optString("date", "")
+                    val (epochDay, hour, display) = if (dtStr.isNotBlank()) {
+                        val zdt = runCatching { java.time.OffsetDateTime.parse(dtStr).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull()
+                        if (zdt != null) {
+                            val fmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
+                            Triple(zdt.toLocalDate().toEpochDay(), zdt.hour, zdt.format(fmt))
+                        } else Triple(java.time.LocalDate.now().toEpochDay(), 9, dtStr.take(16))
+                    } else if (dStr.isNotBlank()) {
+                        val ld = runCatching { java.time.LocalDate.parse(dStr) }.getOrDefault(java.time.LocalDate.now())
+                        Triple(ld.toEpochDay(), 8, "All day")
+                    } else continue
+                    out.add(
+                        ImportedGoogleEvent(
+                            id = "gcal_$rawId",
+                            title = title,
+                            location = location,
+                            epochDay = epochDay,
+                            startHour = hour,
+                            durationMinutes = 60,
+                            timeDisplay = display
                         )
-                    }
+                    )
                 }
+                out.toList()
             } finally {
                 conn.disconnect()
             }

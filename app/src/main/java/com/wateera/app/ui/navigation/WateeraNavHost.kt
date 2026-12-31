@@ -241,6 +241,8 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onBack = { navController.popBackStack() },
                             onTogglePrayer = shellViewModel::togglePrayerDone,
                             onSelectCity = shellViewModel::setPrayerCity,
+                            onSelectAuthority = shellViewModel::setPrayerAuthority,
+                            onToggleHanafiAsr = shellViewModel::setHanafiAsr,
                             onToggleExcuseMode = shellViewModel::setExcuseMode,
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }

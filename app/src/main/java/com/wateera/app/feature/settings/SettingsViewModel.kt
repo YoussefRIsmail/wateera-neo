@@ -2,12 +2,17 @@ package com.wateera.app.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wateera.app.core.auth.GoogleAccountSyncManager
+import com.wateera.app.data.local.CalendarEventEntity
 import com.wateera.app.data.local.TaskEntity
 import com.wateera.app.data.local.UserPreferencesStore
+import com.wateera.app.data.local.WateeraDatabase
 import com.wateera.app.domain.repository.*
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class SettingsStatsUi(
@@ -25,7 +30,9 @@ class SettingsViewModel @Inject constructor(
     private val taskRepo: TaskRepository,
     habitRepo: HabitRepository,
     knowledgeRepo: KnowledgeRepository,
-    private val backupSyncRepo: BackupSyncRepository
+    private val calendarRepo: CalendarRepository,
+    private val backupSyncRepo: BackupSyncRepository,
+    private val db: WateeraDatabase
 ) : ViewModel() {
 
     val stats: StateFlow<SettingsStatsUi> = combine(
@@ -54,12 +61,18 @@ class SettingsViewModel @Inject constructor(
     fun setAccentPreset(presetId: String) = viewModelScope.launch { prefsStore.setAccentPreset(presetId) }
     fun setAppLook(lookId: String) = viewModelScope.launch { prefsStore.setAppLook(lookId) }
     fun setAutoDriveBackup(enabled: Boolean) = viewModelScope.launch { prefsStore.setAutoDriveBackup(enabled) }
+    fun setCalendarSyncIntervalHours(hours: Int) = viewModelScope.launch { prefsStore.setCalendarSyncIntervalHours(hours) }
     fun cycleAccent() = viewModelScope.launch { prefsStore.cycleAccent() }
     fun setDualHijri(enabled: Boolean) = viewModelScope.launch { prefsStore.setDualHijri(enabled) }
     fun setBiometricLock(enabled: Boolean) = viewModelScope.launch { prefsStore.setBiometricLock(enabled) }
     fun setFinanceEnabled(enabled: Boolean) = viewModelScope.launch { prefsStore.setFinanceEnabled(enabled) }
+    fun setComplementaryProfile(religion: String, gender: String) = viewModelScope.launch { prefsStore.setComplementaryProfile(religion, gender) }
     fun restoreTask(id: String) = viewModelScope.launch { taskRepo.restore(id) }
     fun purgeTask(id: String) = viewModelScope.launch { taskRepo.purge(id) }
+
+    fun getLocalEventsForSync(onReady: (List<CalendarEventEntity>) -> Unit) = viewModelScope.launch {
+        onReady(calendarRepo.observeEvents().first().filter { it.moduleLabel != "Google" })
+    }
 
     fun exportBackupJson(onReady: (String) -> Unit) = viewModelScope.launch {
         onReady(backupSyncRepo.exportFullBackupJson())
@@ -67,6 +80,35 @@ class SettingsViewModel @Inject constructor(
 
     fun restoreBackupJson(jsonText: String, onDone: (Boolean) -> Unit) = viewModelScope.launch {
         onDone(backupSyncRepo.restoreFromBackupJson(jsonText))
+    }
+
+    fun importGoogleCalendarEvents(events: List<GoogleAccountSyncManager.ImportedGoogleEvent>, onDone: (Int) -> Unit) = viewModelScope.launch {
+        events.forEach { ev ->
+            calendarRepo.saveEvent(
+                CalendarEventEntity(
+                    id = ev.id,
+                    title = ev.title,
+                    moduleLabel = "Google",
+                    location = ev.location,
+                    epochDay = ev.epochDay,
+                    startHour = ev.startHour,
+                    durationMinutes = ev.durationMinutes,
+                    timeDisplay = ev.timeDisplay,
+                    toneIndex = 1
+                )
+            )
+        }
+        onDone(events.size)
+    }
+
+    /**
+     * Resets ALL user data to zero while preserving built-in quick-add templates and app UI preferences.
+     */
+    fun resetUserDataPreservingTemplates(onDone: () -> Unit) = viewModelScope.launch {
+        withContext(Dispatchers.IO) {
+            db.clearAllTables()
+        }
+        onDone()
     }
 
     fun triggerLocalSyncClear() = viewModelScope.launch { backupSyncRepo.markQueueSynced() }

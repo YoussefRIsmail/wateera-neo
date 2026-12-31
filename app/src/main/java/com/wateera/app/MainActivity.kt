@@ -84,50 +84,95 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val updateState by shellVm.updateState.collectAsStateWithLifecycle()
+                val manualActive by shellVm.manualCheckActive.collectAsStateWithLifecycle()
                 val downloadProgress by shellVm.downloadProgress.collectAsStateWithLifecycle()
-                val availableUpdate = updateState as? com.wateera.app.core.update.UpdateCheckState.UpdateAvailable
-                if (availableUpdate != null) {
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { if (downloadProgress == null) shellVm.dismissUpdateDialog() },
-                        title = {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(stringResource(R.string.update_dialog_title))
-                                Text(
-                                    text = stringResource(R.string.update_dialog_version, availableUpdate.currentVersion, availableUpdate.latestVersion),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = WateeraTheme.colors.primaryEmerald
-                                )
-                            }
-                        },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (availableUpdate.releaseNotes.isNotBlank()) {
-                                    Text(availableUpdate.releaseNotes.take(600), style = MaterialTheme.typography.bodySmall, color = WateeraTheme.colors.textSecondary)
+                when (val u = updateState) {
+                    is com.wateera.app.core.update.UpdateCheckState.Checking -> if (manualActive) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = {},
+                            title = { Text(stringResource(R.string.update_status_checking)) },
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                                    Text(stringResource(R.string.update_checking_desc), style = MaterialTheme.typography.bodySmall)
                                 }
-                                downloadProgress?.let { p ->
-                                    androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                                    Text(stringResource(R.string.update_downloading_pct, (p * 100).toInt()), style = MaterialTheme.typography.labelSmall, color = WateeraTheme.colors.primaryEmerald)
+                            },
+                            confirmButton = {}
+                        )
+                    }
+                    is com.wateera.app.core.update.UpdateCheckState.UpToDate -> if (manualActive) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { shellVm.dismissUpdateDialog() },
+                            title = { Text(stringResource(R.string.update_uptodate_title)) },
+                            text = { Text(stringResource(R.string.update_uptodate_body, com.wateera.app.BuildConfig.VERSION_NAME)) },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = { shellVm.dismissUpdateDialog() }) {
+                                    Text(stringResource(R.string.action_ok))
                                 }
                             }
-                        },
-                        confirmButton = {
-                            androidx.compose.material3.TextButton(
-                                enabled = downloadProgress == null,
-                                onClick = { shellVm.downloadAndInstallUpdate(this@MainActivity, availableUpdate.apkDownloadUrl, availableUpdate.releasePageUrl) }
-                            ) { Text(stringResource(R.string.update_btn_install)) }
-                        },
-                        dismissButton = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                androidx.compose.material3.TextButton(onClick = {
-                                    runCatching { startActivity(com.wateera.app.core.update.AppUpdateChecker.openBrowserIntent(availableUpdate.releasePageUrl)) }
-                                    shellVm.dismissUpdateDialog()
-                                }) { Text(stringResource(R.string.update_btn_browser)) }
-                                androidx.compose.material3.TextButton(enabled = downloadProgress == null, onClick = { shellVm.dismissUpdateDialog() }) {
+                        )
+                    }
+                    is com.wateera.app.core.update.UpdateCheckState.Error -> if (manualActive) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { shellVm.dismissUpdateDialog() },
+                            title = { Text(stringResource(R.string.update_error_title)) },
+                            text = { Text(stringResource(R.string.update_error_body)) },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = { shellVm.checkForUpdates(manual = true) }) {
+                                    Text(stringResource(R.string.action_retry))
+                                }
+                            },
+                            dismissButton = {
+                                androidx.compose.material3.TextButton(onClick = { shellVm.dismissUpdateDialog() }) {
                                     Text(stringResource(R.string.update_btn_later))
                                 }
                             }
-                        }
-                    )
+                        )
+                    }
+                    is com.wateera.app.core.update.UpdateCheckState.UpdateAvailable -> {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { if (downloadProgress == null) shellVm.dismissUpdateDialog() },
+                            title = {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(stringResource(R.string.update_dialog_title))
+                                    Text(
+                                        text = stringResource(R.string.update_dialog_version, u.currentVersion, u.latestVersion),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = WateeraTheme.colors.primaryEmerald
+                                    )
+                                }
+                            },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (u.releaseNotes.isNotBlank()) {
+                                        Text(u.releaseNotes.take(600), style = MaterialTheme.typography.bodySmall, color = WateeraTheme.colors.textSecondary)
+                                    }
+                                    downloadProgress?.let { p ->
+                                        androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                                        Text(stringResource(R.string.update_downloading_pct, (p * 100).toInt()), style = MaterialTheme.typography.labelSmall, color = WateeraTheme.colors.primaryEmerald)
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(
+                                    enabled = downloadProgress == null,
+                                    onClick = { shellVm.downloadAndInstallUpdate(this@MainActivity, u.apkDownloadUrl, u.releasePageUrl) }
+                                ) { Text(stringResource(R.string.update_btn_install)) }
+                            },
+                            dismissButton = {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    androidx.compose.material3.TextButton(onClick = {
+                                        runCatching { startActivity(com.wateera.app.core.update.AppUpdateChecker.openBrowserIntent(u.releasePageUrl)) }
+                                        shellVm.dismissUpdateDialog()
+                                    }) { Text(stringResource(R.string.update_btn_browser)) }
+                                    androidx.compose.material3.TextButton(enabled = downloadProgress == null, onClick = { shellVm.dismissUpdateDialog() }) {
+                                        Text(stringResource(R.string.update_btn_later))
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    else -> Unit
                 }
             }
         }

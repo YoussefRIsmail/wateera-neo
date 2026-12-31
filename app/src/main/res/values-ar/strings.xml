@@ -361,4 +361,59 @@
     <string name="support_btn_whatsapp">واتساب</string>
     <string name="support_btn_email">بريد إلكتروني</string>
     <string name="support_copied_toast">تم نسخ رقم الدعم: 01019584594</string>
+
+    <string name="update_checking_desc">جارٍ فحص GitHub Releases للبحث عن أحدث إصدار موقّع…</string>
+    <string name="update_uptodate_title">أنت على أحدث إصدار ✅</string>
+    <string name="update_uptodate_body">لديك بالفعل أحدث إصدار من وتيرة (v%1$s). لا توجد تحديثات جديدة حالياً.</string>
+    <string name="update_error_title">تعذّر التحقق من التحديثات</string>
+    <string name="update_error_body">تأكد من اتصالك بالإنترنت وحاول مجدداً.</string>
+    <string name="action_ok">حسناً</string>
+    <string name="action_retry">إعادة المحاولة</string>
+
+    <string name="comp_profile_title">بيانات تكميلية (اختيارية)</string>
+    <string name="comp_profile_desc">هذه البيانات اختيارية 100%؛ يمكنك تخطيها الآن وتعديلها أو إزالتها في أي وقت من الإعدادات.</string>
+    <string name="comp_religion_label">الديانة (اختياري)</string>
+    <string name="comp_religion_muslim">مسلم</string>
+    <string name="comp_religion_other">أخرى / أفضل عدم التحديد</string>
+    <string name="comp_gender_label">النوع (اختياري)</string>
+    <string name="comp_gender_male">ذكر</string>
+    <string name="comp_gender_female">أنثى</string>
+    <string name="comp_btn_skip">تخطّي</string>
+    <string name="pref_comp_profile_row">البيانات التكميلية (اختياري)</string>
+    <string name="pref_comp_profile_desc">الديانة والنوع (لتخصيص أدوات الصلاة والعذر الشرعي عند الحاجة)</string>
+
+    <string name="prayer_screen_title">تنظيم الصلاة والأذكار</string>
+    <string name="prayer_row_title">شاشة الصلاة للمسلم</string>
+    <string name="prayer_row_desc">مواقيت الصلاة أوفلاين، عدّاد الصلاة القادمة، متابعة الصلوات والأذكار</string>
+    <string name="prayer_next_label">الصلاة القادمة</string>
+    <string name="prayer_city_label">اختر المدينة</string>
+    <string name="prayer_adhkar_title">الأذكار اليومية</string>
+    <string name="prayer_excuse_title">وضع العذر الشرعي</string>
+    <string name="prayer_excuse_desc">يوقف تنبيهات فوات الصلاة بلطف ويبقي الأذكار والدعاء اختيارية</string>
+    <string name="prayer_excuse_banner_title">وضع العذر الشرعي مفعّل</string>
+    <string name="prayer_excuse_banner_desc">اليوم %1$d — تم إيقاف متابعة الصلوات مؤقتاً بلطف مع بقاء الأذكار متاحة.</string>
+
+    <string name="gcal_sync_title">مزامنة تقويم Google</string>
+    <string name="gcal_sync_desc">مزامنة ثنائية الاتجاه بين تقويم وتيرة وتقويم Google الخاص بحسابك</string>
+    <string name="gcal_btn_pull">سحب المواعيد</string>
+    <string name="gcal_btn_push">رفع المواعيد</string>
+    <string name="gcal_interval_label">تكرار المزامنة</string>
+    <string name="gcal_interval_1h">كل ساعة</string>
+    <string name="gcal_interval_7h">كل 7 س</string>
+    <string name="gcal_interval_24h">يومياً</string>
+    <string name="gcal_interval_weekly">أسبوعياً</string>
+    <string name="gcal_pull_ok">تم سحب %1$d موعد من تقويم Google</string>
+    <string name="gcal_push_ok">تم رفع %1$d موعد إلى تقويم Google</string>
+
+    <string name="reset_data_title">إعادة ضبط البيانات (مع حفظ القوالب)</string>
+    <string name="reset_data_desc">البدء من الصفر وحذف كل بياناتك الشخصية مع الحفاظ الكامل على القوالب الجاهزة وإعدادات التطبيق</string>
+    <string name="reset_data_confirm_title">مسح جميع البيانات الشخصية؟</string>
+    <string name="reset_data_confirm_body">سيتم حذف المهام والعادات والملاحظات والمواعيد والمشاريع والأهداف نهائياً، مع الحفاظ التام على القوالب الجاهزة وإعدادات المظهر واللغة.</string>
+    <string name="reset_data_btn">إعادة ضبط للصفر</string>
+    <string name="reset_data_done">تمت إعادة الضبط بنجاح مع الحفاظ على القوالب الجاهزة!</string>
+
+    <string name="policy_row_title">عن التطبيق، سياسة الاستخدام والمطور</string>
+    <string name="policy_row_desc">وصف شامل للتطبيق، سياسة الخصوصية والاستخدام، وبيانات المطور الكاملة</string>
+    <string name="policy_dialog_title">عن وتيرة وسياسة الاستخدام</string>
+    <string name="policy_dialog_body">تطبيق وَتيرة (Wateera) هو نظام حياة شخصي أصيل لنظام أندرويد يجمع المهام اليومية، العادات، التقويم، الملاحظات، جلسات التركيز، وأدوات الصلاة الاختيارية في مساحة واحدة هادئة بالعربية والإنجليزية.\n\n• الخصوصية والتخزين المحلي: يعمل أوفلاين 100%؛ جميع بياناتك تُحفظ محلياً على جهازك فقط داخل Room وDataStore.\n• حساب Google وDrive وCalendar: اختيارية بالكامل؛ النسخ الاحتياطي يُرفع فقط داخل مجلد التطبيق المخفي في حسابك الخاص، ومزامنة التقويم تتم بإذنك الصريح فقط.\n• بدون إعلانات أو تتبع: لا يحتوي التطبيق على أي إعلانات أو تتبع أو سيرفرات خارجية تبيع بياناتك.\n• الحقوق وسياسة الاستخدام: برمجية مملوكة وحصرية — جميع الحقوق محفوظة © 2026 م. يوسف رضا. يُمنع النسخ أو التعديل أو إعادة التوزيع أو الاستخدام التجاري بدون إذن كتابي مسبق من المطور.\n\nبيانات المطور والدعم الرسمي:\n• المطور: م. يوسف رضا (Eng. Youssef Reda)\n• الهاتف / واتساب / الدعم المادي: +20 101 958 4594 (01019584594)\n• البريد الإلكتروني: yousefzaky25@outlook.com</string>
 </resources>

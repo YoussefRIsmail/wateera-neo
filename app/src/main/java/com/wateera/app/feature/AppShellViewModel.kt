@@ -27,6 +27,9 @@ class AppShellViewModel @Inject constructor(
     private val _updateState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
     val updateState: StateFlow<UpdateCheckState> = _updateState.asStateFlow()
 
+    private val _manualCheckActive = MutableStateFlow(false)
+    val manualCheckActive: StateFlow<Boolean> = _manualCheckActive.asStateFlow()
+
     private val _downloadProgress = MutableStateFlow<Float?>(null)
     val downloadProgress: StateFlow<Float?> = _downloadProgress.asStateFlow()
 
@@ -48,6 +51,7 @@ class AppShellViewModel @Inject constructor(
     fun checkForUpdates(manual: Boolean = true) {
         if (_updateState.value is UpdateCheckState.Checking) return
         viewModelScope.launch {
+            _manualCheckActive.value = manual
             _updateState.value = UpdateCheckState.Checking
             val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
             _updateState.value = if (!manual && result is UpdateCheckState.Error) UpdateCheckState.Idle else result
@@ -70,11 +74,11 @@ class AppShellViewModel @Inject constructor(
 
     fun dismissUpdateDialog() {
         _updateState.value = UpdateCheckState.Idle
+        _manualCheckActive.value = false
         _downloadProgress.value = null
     }
 
     fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch { prefsStore.setAutoCheckUpdates(enabled) }
-
     fun notifyTaskDeleted(id: String) { _lastDeletedTaskId.value = id }
     fun undoLastDelete() = viewModelScope.launch { _lastDeletedTaskId.value?.let { taskRepository.restore(it); _lastDeletedTaskId.value = null } }
     fun clearDeleteBanner() { _lastDeletedTaskId.value = null }
@@ -87,4 +91,9 @@ class AppShellViewModel @Inject constructor(
     }
     fun setFinanceEnabled(enabled: Boolean) = viewModelScope.launch { prefsStore.setFinanceEnabled(enabled) }
     fun completeOnboarding() = viewModelScope.launch { prefsStore.completeOnboarding() }
+    fun setComplementaryProfile(religion: String, gender: String) = viewModelScope.launch { prefsStore.setComplementaryProfile(religion, gender) }
+    fun dismissComplementaryPrompt() = viewModelScope.launch { prefsStore.dismissComplementaryPrompt() }
+    fun setPrayerCity(cityId: String) = viewModelScope.launch { prefsStore.setPrayerCity(cityId) }
+    fun setExcuseMode(active: Boolean) = viewModelScope.launch { prefsStore.setExcuseMode(active) }
+    fun togglePrayerDone(prayerKey: String) = viewModelScope.launch { prefsStore.togglePrayerDone(prayerKey) }
 }

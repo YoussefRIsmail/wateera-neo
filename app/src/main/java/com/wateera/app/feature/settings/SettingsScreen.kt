@@ -56,6 +56,7 @@ fun SettingsScreen(
     onCheckForUpdates: () -> Unit = {},
     onOpenTrash: () -> Unit,
     onOpenLifeHub: () -> Unit = {},
+    onOpenPrayer: () -> Unit = {},
     onOpenAdminBroadcast: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -74,11 +75,19 @@ fun SettingsScreen(
     var showThemeGallery by remember { mutableStateOf(false) }
     var showLookPicker by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showPolicyDialog by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
+    var showProfileDialog by remember { mutableStateOf(false) }
+    var draftReligion by remember(prefs.religion) { mutableStateOf(prefs.religion) }
+    var draftGender by remember(prefs.gender) { mutableStateOf(prefs.gender) }
     var showSmartSignOutDialog by remember { mutableStateOf(false) }
     var driveBusy by remember { mutableStateOf(false) }
     var processingLabel by remember { mutableStateOf("") }
     var showExportStudio by remember { mutableStateOf(false) }
     var googleProfile by remember { mutableStateOf(GoogleAccountSyncManager.getLastSignedInProfile(context)) }
+    val gcalPullFmt = stringResource(R.string.gcal_pull_ok)
+    val gcalPushFmt = stringResource(R.string.gcal_push_ok)
+    val resetDoneMsg = stringResource(R.string.reset_data_done)
     var notifGranted by remember { mutableStateOf(WateeraPermissionManager.isNotificationPermissionGranted(context)) }
     var batteryUnrestricted by remember { mutableStateOf(WateeraPermissionManager.isIgnoringBatteryOptimizations(context)) }
     var oauthHelpSha1 by remember { mutableStateOf<String?>(null) }
@@ -530,6 +539,90 @@ fun SettingsScreen(
             }
         }
 
+        // GOOGLE CALENDAR TWO-WAY SYNC & FLEXIBLE INTERVALS
+        item {
+            WateeraOutlinedCard(containerColor = colors.surfaceCard, cornerRadius = 18.dp) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        WateeraColoredIconTile(Icons.Rounded.EventRepeat, androidx.compose.ui.graphics.Color(0xFFEAF6FF), androidx.compose.ui.graphics.Color(0xFF0369A1), 38.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.gcal_sync_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                            Text(stringResource(R.string.gcal_sync_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WateeraPillButton(
+                            text = stringResource(R.string.gcal_btn_pull),
+                            onClick = {
+                                if (driveBusy) return@WateeraPillButton
+                                driveBusy = true
+                                processingLabel = processingDriveMsg
+                                scope.launch {
+                                    val res = GoogleAccountSyncManager.fetchUpcomingCalendarEvents(context)
+                                    res.onSuccess { list ->
+                                        viewModel.importGoogleCalendarEvents(list) { count ->
+                                            driveBusy = false
+                                            Toast.makeText(context, String.format(gcalPullFmt, count), Toast.LENGTH_LONG).show()
+                                        }
+                                    }.onFailure { err ->
+                                        driveBusy = false
+                                        Toast.makeText(context, err.localizedMessage ?: "Sign in with Google first", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            filled = true
+                        )
+                        WateeraPillButton(
+                            text = stringResource(R.string.gcal_btn_push),
+                            onClick = {
+                                if (driveBusy) return@WateeraPillButton
+                                driveBusy = true
+                                processingLabel = processingDriveMsg
+                                viewModel.getLocalEventsForSync { localEvents ->
+                                    scope.launch {
+                                        var pushed = 0
+                                        localEvents.take(20).forEach { ev ->
+                                            val r = GoogleAccountSyncManager.pushEventToGoogleCalendar(
+                                                context, ev.title, ev.location, ev.epochDay, ev.startHour, ev.durationMinutes
+                                            )
+                                            if (r.isSuccess) pushed++
+                                        }
+                                        driveBusy = false
+                                        Toast.makeText(context, String.format(gcalPushFmt, pushed), Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            filled = false
+                        )
+                    }
+                    Text(stringResource(R.string.gcal_interval_label), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            1 to stringResource(R.string.gcal_interval_1h),
+                            7 to stringResource(R.string.gcal_interval_7h),
+                            24 to stringResource(R.string.gcal_interval_24h),
+                            168 to stringResource(R.string.gcal_interval_weekly)
+                        ).forEach { (hours, label) ->
+                            FilterChip(
+                                selected = prefs.calendarSyncIntervalHours == hours,
+                                onClick = {
+                                    viewModel.setCalendarSyncIntervalHours(hours)
+                                    WateeraSyncWorker.setCalendarSyncInterval(context, hours)
+                                },
+                                label = { Text(label, maxLines = 1) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = colors.primaryEmerald,
+                                    selectedLabelColor = colors.onPrimaryEmerald
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // PERMISSIONS & NOTIFICATIONS HEALTH CENTER (Android 13–15 Runtime + Battery + Live Test)
         item {
             WateeraPillBadge(stringResource(R.string.section_permissions), colors.darkPillBg, colors.darkPillText, bordered = false)
@@ -637,6 +730,10 @@ fun SettingsScreen(
                         Toast.makeText(context, syncMsg, Toast.LENGTH_SHORT).show()
                     }
                     HorizontalDivider(color = colors.dividerSubtle)
+                    SetRow(Icons.Rounded.Mosque, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.prayer_row_title), stringResource(R.string.prayer_row_desc), stringResource(R.string.action_open), onOpenPrayer)
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    SetRow(Icons.Rounded.PersonOutline, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_comp_profile_row), stringResource(R.string.pref_comp_profile_desc), prefs.religion.ifBlank { "—" }) { showProfileDialog = true }
+                    HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.DeleteOutline, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_trash), stringResource(R.string.pref_trash_desc, stats.archivedTasks.size, stats.deletedTasks.size), "${stats.archivedTasks.size + stats.deletedTasks.size}", onOpenTrash)
                 }
             }
@@ -664,6 +761,10 @@ fun SettingsScreen(
                     SetRow(Icons.Rounded.Refresh, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_check_updates), stringResource(R.string.pref_check_updates_desc), updateTrailing, onCheckForUpdates)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Shield, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_privacy), stringResource(R.string.pref_privacy_desc), "100%") { showPrivacyDialog = true }
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    SetRow(Icons.Rounded.Policy, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.policy_row_title), stringResource(R.string.policy_row_desc), stringResource(R.string.action_open)) { showPolicyDialog = true }
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    SetRow(Icons.Rounded.RestartAlt, androidx.compose.ui.graphics.Color(0xFFFFF0F6), colors.dangerMuted, stringResource(R.string.reset_data_title), stringResource(R.string.reset_data_desc), stringResource(R.string.reset_data_btn)) { showResetDialog = true }
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Email, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_account_email), stringResource(R.string.pref_account_email_desc), effectiveEmail.ifBlank { "—" }) { showEmailDialog = true }
                     if (isMasterAdmin) {
@@ -724,6 +825,95 @@ fun SettingsScreen(
         }
     }
         WateeraProcessingOverlay(visible = driveBusy, message = processingLabel.ifBlank { processingDriveMsg })
+    }
+
+    if (showPolicyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPolicyDialog = false },
+            title = { Text(stringResource(R.string.policy_dialog_title)) },
+            text = {
+                androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.heightIn(max = 380.dp)) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.policy_dialog_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPolicyDialog = false }) { Text(stringResource(R.string.action_ok)) }
+            }
+        )
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text(stringResource(R.string.reset_data_confirm_title)) },
+            text = { Text(stringResource(R.string.reset_data_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetDialog = false
+                        viewModel.resetUserDataPreservingTemplates {
+                            Toast.makeText(context, resetDoneMsg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                ) { Text(stringResource(R.string.reset_data_btn), color = colors.dangerMuted) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
+
+    if (showProfileDialog) {
+        AlertDialog(
+            onDismissRequest = { showProfileDialog = false },
+            title = { Text(stringResource(R.string.comp_profile_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.comp_profile_desc), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.comp_religion_label), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = draftReligion == "MUSLIM",
+                            onClick = { draftReligion = "MUSLIM" },
+                            label = { Text(stringResource(R.string.comp_religion_muslim)) }
+                        )
+                        FilterChip(
+                            selected = draftReligion == "OTHER",
+                            onClick = { draftReligion = "OTHER" },
+                            label = { Text(stringResource(R.string.comp_religion_other)) }
+                        )
+                    }
+                    Text(stringResource(R.string.comp_gender_label), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = draftGender == "MALE",
+                            onClick = { draftGender = "MALE" },
+                            label = { Text(stringResource(R.string.comp_gender_male)) }
+                        )
+                        FilterChip(
+                            selected = draftGender == "FEMALE",
+                            onClick = { draftGender = "FEMALE" },
+                            label = { Text(stringResource(R.string.comp_gender_female)) }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.setComplementaryProfile(draftReligion, draftGender)
+                    showProfileDialog = false
+                }) { Text(stringResource(R.string.action_save_changes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProfileDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
     }
 }
 

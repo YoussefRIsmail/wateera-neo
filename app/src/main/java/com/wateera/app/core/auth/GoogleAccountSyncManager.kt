@@ -40,15 +40,17 @@ sealed interface GoogleSignInOutcome {
  */
 object GoogleAccountSyncManager {
     private const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+    private const val CALENDAR_READONLY_SCOPE = "https://www.googleapis.com/auth/calendar.events"
     private const val BACKUP_FILENAME = "wateera_cloud_backup_v4.json"
     private const val DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files"
     private const val DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
+    private const val CALENDAR_EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 
     fun getSignInClient(context: Context): GoogleSignInClient {
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
             .requestProfile()
-            .requestScopes(Scope(DRIVE_APPDATA_SCOPE))
+            .requestScopes(Scope(DRIVE_APPDATA_SCOPE), Scope(CALENDAR_READONLY_SCOPE))
             .build()
         return GoogleSignIn.getClient(context, gso)
     }
@@ -226,6 +228,122 @@ object GoogleAccountSyncManager {
                     throw IllegalStateException("Drive download failed (${conn.responseCode})")
                 }
                 conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    data class ImportedGoogleEvent(
+        val id: String,
+        val title: String,
+        val location: String,
+        val epochDay: Long,
+        val startHour: Int,
+        val durationMinutes: Int,
+        val timeDisplay: String
+    )
+
+    suspend fun fetchUpcomingCalendarEvents(context: Context): Result<List<ImportedGoogleEvent>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val account = GoogleSignIn.getLastSignedInAccount(context)
+                ?: throw IllegalStateException("Please sign in with Google first")
+            val androidAccount = account.account
+                ?: throw IllegalStateException("Google account handle unavailable")
+            val token = GoogleAuthUtil.getToken(context, androidAccount, "oauth2:$CALENDAR_READONLY_SCOPE")
+            val nowIso = java.time.Instant.now().minus(java.time.Duration.ofDays(1)).toString()
+            val encoded = java.net.URLEncoder.encode(nowIso, "UTF-8")
+            val url = "$CALENDAR_EVENTS_URL?singleEvents=true&orderBy=startTime&maxResults=40&timeMin=$encoded"
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            try {
+                if (conn.responseCode !in 200..299) {
+                    throw IllegalStateException("Google Calendar sync failed (${conn.responseCode})")
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val items = JSONObject(body).optJSONArray("items") ?: org.json.JSONArray()
+                buildList {
+                    for (i in 0 until items.length()) {
+                        val obj = items.optJSONObject(i) ?: continue
+                        val rawId = obj.optString("id", "").ifBlank { continue }
+                        val title = obj.optString("summary", "").ifBlank { "Google Event" }
+                        val location = obj.optString("location", "")
+                        val startObj = obj.optJSONObject("start") ?: continue
+                        val dtStr = startObj.optString("dateTime", "")
+                        val dStr = startObj.optString("date", "")
+                        val (epochDay, hour, display) = if (dtStr.isNotBlank()) {
+                            val zdt = runCatching { java.time.OffsetDateTime.parse(dtStr).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull()
+                            if (zdt != null) {
+                                val fmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
+                                Triple(zdt.toLocalDate().toEpochDay(), zdt.hour, zdt.format(fmt))
+                            } else Triple(java.time.LocalDate.now().toEpochDay(), 9, dtStr.take(16))
+                        } else if (dStr.isNotBlank()) {
+                            val ld = runCatching { java.time.LocalDate.parse(dStr) }.getOrDefault(java.time.LocalDate.now())
+                            Triple(ld.toEpochDay(), 8, "All day")
+                        } else continue
+                        add(
+                            ImportedGoogleEvent(
+                                id = "gcal_$rawId",
+                                title = title,
+                                location = location,
+                                epochDay = epochDay,
+                                startHour = hour,
+                                durationMinutes = 60,
+                                timeDisplay = display
+                            )
+                        )
+                    }
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    suspend fun pushEventToGoogleCalendar(
+        context: Context,
+        title: String,
+        location: String,
+        epochDay: Long,
+        startHour: Int,
+        durationMinutes: Int = 60
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val account = GoogleSignIn.getLastSignedInAccount(context)
+                ?: throw IllegalStateException("Please sign in with Google first")
+            val androidAccount = account.account
+                ?: throw IllegalStateException("Google account handle unavailable")
+            val token = GoogleAuthUtil.getToken(context, androidAccount, "oauth2:$CALENDAR_READONLY_SCOPE")
+            val zone = java.time.ZoneId.systemDefault()
+            val startZdt = java.time.LocalDate.ofEpochDay(epochDay)
+                .atTime(startHour.coerceIn(0, 23), 0)
+                .atZone(zone)
+            val endZdt = startZdt.plusMinutes(durationMinutes.coerceAtLeast(15).toLong())
+            val payload = JSONObject()
+                .put("summary", title)
+                .put("location", location)
+                .put("start", JSONObject().put("dateTime", startZdt.toOffsetDateTime().toString()).put("timeZone", zone.id))
+                .put("end", JSONObject().put("dateTime", endZdt.toOffsetDateTime().toString()).put("timeZone", zone.id))
+                .toString()
+            val conn = (URL(CALENDAR_EVENTS_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            }
+            try {
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode !in 200..299) {
+                    throw IllegalStateException("Google Calendar push failed (${conn.responseCode})")
+                }
+                val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                JSONObject(resp).optString("id", "created")
             } finally {
                 conn.disconnect()
             }

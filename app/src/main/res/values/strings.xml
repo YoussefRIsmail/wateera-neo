@@ -361,4 +361,59 @@
     <string name="support_btn_whatsapp">WhatsApp</string>
     <string name="support_btn_email">Email</string>
     <string name="support_copied_toast">Support number copied: 01019584594</string>
+
+    <string name="update_checking_desc">Checking GitHub Releases for the latest signed Wateera update…</string>
+    <string name="update_uptodate_title">You\'re Up to Date</string>
+    <string name="update_uptodate_body">You already have the latest version of Wateera (v%1$s). No new updates available right now.</string>
+    <string name="update_error_title">Could Not Check for Updates</string>
+    <string name="update_error_body">Please check your internet connection and try again.</string>
+    <string name="action_ok">OK</string>
+    <string name="action_retry">Retry</string>
+
+    <string name="comp_profile_title">Optional Preferences</string>
+    <string name="comp_profile_desc">These details are 100% optional. You can skip now and change them anytime in Settings.</string>
+    <string name="comp_religion_label">Faith (Optional)</string>
+    <string name="comp_religion_muslim">Muslim</string>
+    <string name="comp_religion_other">Other / Prefer not to say</string>
+    <string name="comp_gender_label">Gender (Optional)</string>
+    <string name="comp_gender_male">Male</string>
+    <string name="comp_gender_female">Female</string>
+    <string name="comp_btn_skip">Skip</string>
+    <string name="pref_comp_profile_row">Personal Profile (Optional)</string>
+    <string name="pref_comp_profile_desc">Faith &amp; gender preferences (used only to personalize prayer tools)</string>
+
+    <string name="prayer_screen_title">Prayer &amp; Adhkar</string>
+    <string name="prayer_row_title">Muslim Prayer Organizer</string>
+    <string name="prayer_row_desc">Offline prayer times, next-prayer countdown, daily checklist &amp; Adhkar</string>
+    <string name="prayer_next_label">Next Prayer</string>
+    <string name="prayer_city_label">Select City</string>
+    <string name="prayer_adhkar_title">Daily Adhkar &amp; Reminders</string>
+    <string name="prayer_excuse_title">Excuse Mode (Exempted)</string>
+    <string name="prayer_excuse_desc">Pauses missed-prayer prompts calmly and keeps optional Dhikr active</string>
+    <string name="prayer_excuse_banner_title">Excuse Mode Active</string>
+    <string name="prayer_excuse_banner_desc">Day %1$d — Rest well; prayer reminders are calmly paused while Dhikr remains available.</string>
+
+    <string name="gcal_sync_title">Google Calendar Sync</string>
+    <string name="gcal_sync_desc">Two-way sync between Wateera Calendar and your Gmail Google Calendar</string>
+    <string name="gcal_btn_pull">Pull Events</string>
+    <string name="gcal_btn_push">Push Events</string>
+    <string name="gcal_interval_label">Sync Frequency</string>
+    <string name="gcal_interval_1h">1h</string>
+    <string name="gcal_interval_7h">7h</string>
+    <string name="gcal_interval_24h">24h</string>
+    <string name="gcal_interval_weekly">Weekly</string>
+    <string name="gcal_pull_ok">Synced %1$d events from Google Calendar</string>
+    <string name="gcal_push_ok">Pushed %1$d events to Google Calendar</string>
+
+    <string name="reset_data_title">Reset App Data (Keep Templates)</string>
+    <string name="reset_data_desc">Start fresh with zero personal data while preserving ready-made templates and app settings</string>
+    <string name="reset_data_confirm_title">Reset All Personal Data?</string>
+    <string name="reset_data_confirm_body">This permanently removes all your tasks, habits, notes, calendar events, projects, and goals. Built-in quick-add templates and your theme/language settings will be kept safely.</string>
+    <string name="reset_data_btn">Reset to Zero</string>
+    <string name="reset_data_done">App reset cleanly — ready-made templates preserved!</string>
+
+    <string name="policy_row_title">About, Usage Policy &amp; Developer</string>
+    <string name="policy_row_desc">Full app overview, privacy &amp; usage policy, and complete developer info</string>
+    <string name="policy_dialog_title">About Wateera &amp; Usage Policy</string>
+    <string name="policy_dialog_body">Wateera (وَتيرة) is a native Android Personal Life OS designed to organize daily tasks, habits, calendar time-blocking, notes, focus sessions, and optional Muslim prayer tools in one calm, bilingual workspace.\n\n• Privacy &amp; Local Storage: 100% offline-first. Your data lives locally on your device in Room &amp; DataStore.\n• Google Sign-In, Drive &amp; Calendar: Strictly optional. Backups save only to your own hidden Google Drive appDataFolder, and Calendar sync accesses only your primary Google Calendar when you tap sync.\n• Zero Ads &amp; Zero Tracking: No third-party ad SDKs, analytics, or external data servers.\n• Proprietary License &amp; Usage Policy: All Rights Reserved © 2026 Eng. Youssef Reda. Unauthorized copying, modification, redistribution, or commercial use without written permission is strictly prohibited.\n\nDeveloper Contact:\n• Eng. Youssef Reda\n• Phone / WhatsApp / Support: +20 101 958 4594 (01019584594)\n• Email: yousefzaky25@outlook.com</string>
 </resources>

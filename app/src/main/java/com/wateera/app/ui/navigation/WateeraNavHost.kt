@@ -58,6 +58,57 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
     val snackbarHostState = remember { SnackbarHostState() }
     val activity = LocalContext.current as? Activity
     var showSmartExitDialog by remember { mutableStateOf(false) }
+    var draftReligion by remember(prefs.religion) { mutableStateOf(prefs.religion) }
+    var draftGender by remember(prefs.gender) { mutableStateOf(prefs.gender) }
+
+    // One-time, non-blocking, skippable optional complementary profile prompt
+    if (prefs.onboardingCompleted && !prefs.complementaryPromptShown) {
+        AlertDialog(
+            onDismissRequest = { shellViewModel.dismissComplementaryPrompt() },
+            title = { Text(stringResource(R.string.comp_profile_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.comp_profile_desc), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.comp_religion_label), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = draftReligion == "MUSLIM",
+                            onClick = { draftReligion = "MUSLIM" },
+                            label = { Text(stringResource(R.string.comp_religion_muslim)) }
+                        )
+                        FilterChip(
+                            selected = draftReligion == "OTHER",
+                            onClick = { draftReligion = "OTHER" },
+                            label = { Text(stringResource(R.string.comp_religion_other)) }
+                        )
+                    }
+                    Text(stringResource(R.string.comp_gender_label), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = draftGender == "MALE",
+                            onClick = { draftGender = "MALE" },
+                            label = { Text(stringResource(R.string.comp_gender_male)) }
+                        )
+                        FilterChip(
+                            selected = draftGender == "FEMALE",
+                            onClick = { draftGender = "FEMALE" },
+                            label = { Text(stringResource(R.string.comp_gender_female)) }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { shellViewModel.setComplementaryProfile(draftReligion, draftGender) }) {
+                    Text(stringResource(R.string.action_save_changes))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { shellViewModel.dismissComplementaryPrompt() }) {
+                    Text(stringResource(R.string.comp_btn_skip))
+                }
+            }
+        )
+    }
 
     // Smart Exit Question when pressing Back on the root Home screen
     BackHandler(enabled = currentRoute == "today") {
@@ -178,7 +229,19 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onCheckForUpdates = { shellViewModel.checkForUpdates(manual = true) },
                             onOpenTrash = { navController.navigate("trash") },
                             onOpenLifeHub = { navController.navigate("life_hub") },
+                            onOpenPrayer = { navController.navigate("prayer") },
                             onOpenAdminBroadcast = { navController.navigate("admin_broadcast") },
+                            onOpenSearch = { navController.navigate("search") },
+                            onOpenNotifications = { navController.navigate("notifications") }
+                        )
+                    }
+                    composable("prayer") {
+                        com.wateera.app.feature.prayer.PrayerScreen(
+                            prefs = prefs,
+                            onBack = { navController.popBackStack() },
+                            onTogglePrayer = shellViewModel::togglePrayerDone,
+                            onSelectCity = shellViewModel::setPrayerCity,
+                            onToggleExcuseMode = shellViewModel::setExcuseMode,
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )

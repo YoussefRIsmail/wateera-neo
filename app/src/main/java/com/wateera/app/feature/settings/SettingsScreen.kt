@@ -688,9 +688,9 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.AccountCircle, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_profile_photo), stringResource(R.string.pref_profile_photo_desc), stringResource(R.string.pref_profile_photo_change)) { profilePhotoLauncher.launch("image/*") }
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.Language, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_language), stringResource(R.string.pref_language_desc), if (isArabic) "العربية" else "English", viewModel::toggleLanguage)
+                    SetRow(Icons.Rounded.Language, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_language), stringResource(R.string.pref_language_desc), if (isArabic) "العربية" else "English", onClick = { viewModel.toggleLanguage() })
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.Contrast, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_theme), stringResource(R.string.pref_theme_desc), WateeraLabelFormatter.formatThemeMode(prefs.themeMode, isArabic), viewModel::cycleTheme)
+                    SetRow(Icons.Rounded.Contrast, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_theme), stringResource(R.string.pref_theme_desc), WateeraLabelFormatter.formatThemeMode(prefs.themeMode, isArabic), onClick = { viewModel.cycleTheme() })
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Palette, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.theme_gallery_title), stringResource(R.string.theme_gallery_desc), if (isArabic) currentThemeInfo.nameAr else currentThemeInfo.nameEn) { showThemeGallery = true }
                     HorizontalDivider(color = colors.dividerSubtle)
@@ -1012,7 +1012,7 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetSwitch(Icons.Rounded.AccountBalanceWallet, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.pref_finance_module), stringResource(R.string.pref_finance_desc), prefs.financeModuleEnabled, viewModel::setFinanceEnabled)
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.Widgets, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.life_hub), stringResource(R.string.life_hub_shortcut_desc), stringResource(R.string.action_open), onOpenLifeHub)
+                    SetRow(Icons.Rounded.Widgets, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.life_hub), stringResource(R.string.life_hub_shortcut_desc), stringResource(R.string.action_open), onClick = onOpenLifeHub)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.IosShare, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.export_studio_title), stringResource(R.string.export_studio_desc), "PDF / MD / CSV") {
                         showExportStudio = true
@@ -1031,11 +1031,11 @@ fun SettingsScreen(
                         Toast.makeText(context, syncMsg, Toast.LENGTH_SHORT).show()
                     }
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.Mosque, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.prayer_row_title), stringResource(R.string.prayer_row_desc), stringResource(R.string.action_open), onOpenPrayer)
+                    SetRow(Icons.Rounded.Mosque, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.prayer_row_title), stringResource(R.string.prayer_row_desc), stringResource(R.string.action_open), onClick = onOpenPrayer)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.PersonOutline, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_comp_profile_row), stringResource(R.string.pref_comp_profile_desc), prefs.religion.ifBlank { "—" }) { showProfileDialog = true }
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.DeleteOutline, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_trash), stringResource(R.string.pref_trash_desc, stats.archivedTasks.size, stats.deletedTasks.size), "${stats.archivedTasks.size + stats.deletedTasks.size}", onOpenTrash)
+                    SetRow(Icons.Rounded.DeleteOutline, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_trash), stringResource(R.string.pref_trash_desc, stats.archivedTasks.size, stats.deletedTasks.size), "${stats.archivedTasks.size + stats.deletedTasks.size}", onClick = onOpenTrash)
                 }
             }
         }
@@ -1062,7 +1062,7 @@ fun SettingsScreen(
                         is UpdateCheckState.Error -> stringResource(R.string.update_status_error)
                         else -> "v${BuildConfig.VERSION_NAME}"
                     }
-                    SetRow(Icons.Rounded.Refresh, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_check_updates), stringResource(R.string.pref_check_updates_desc), updateTrailing, onCheckForUpdates)
+                    SetRow(Icons.Rounded.Refresh, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_check_updates), stringResource(R.string.pref_check_updates_desc), updateTrailing, onClick = onCheckForUpdates)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Shield, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_privacy), stringResource(R.string.pref_privacy_desc), "100%") { showPrivacyDialog = true }
                     HorizontalDivider(color = colors.dividerSubtle)
@@ -1073,7 +1073,7 @@ fun SettingsScreen(
                     SetRow(Icons.Rounded.Email, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_account_email), stringResource(R.string.pref_account_email_desc), effectiveEmail.ifBlank { "—" }) { showEmailDialog = true }
                     if (isMasterAdmin) {
                         HorizontalDivider(color = colors.dividerSubtle)
-                        SetRow(Icons.Rounded.Campaign, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.admin_broadcast_title), stringResource(R.string.admin_broadcast_row_desc), "ADMIN", onOpenAdminBroadcast)
+                        SetRow(Icons.Rounded.Campaign, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.admin_broadcast_title), stringResource(R.string.admin_broadcast_row_desc), "ADMIN", onClick = onOpenAdminBroadcast)
                     }
                 }
             }

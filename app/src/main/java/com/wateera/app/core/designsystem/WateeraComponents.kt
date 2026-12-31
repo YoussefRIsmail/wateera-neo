@@ -376,9 +376,10 @@ fun WateeraUserAvatar(
             .border(1.4.dp, colors.inkOutline, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        if (bitmap != null) {
+        val currentBitmap = bitmap
+        if (currentBitmap != null) {
             androidx.compose.foundation.Image(
-                bitmap = bitmap,
+                bitmap = currentBitmap,
                 contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

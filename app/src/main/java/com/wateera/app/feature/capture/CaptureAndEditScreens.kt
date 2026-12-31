@@ -1,5 +1,13 @@
 package com.wateera.app.feature.capture
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,8 +60,36 @@ fun QuickCaptureScreen(
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        val context = LocalContext.current
+        val voiceUnavailableMsg = stringResource(R.string.voice_capture_unavailable)
+        val voicePromptMsg = stringResource(R.string.voice_capture_prompt)
+        val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+            if (res.resultCode == Activity.RESULT_OK) {
+                val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+                if (spoken.isNotBlank()) {
+                    if (title.isBlank()) title = spoken.take(80)
+                    else notes = if (notes.isBlank()) spoken else "$notes\n$spoken"
+                }
+            }
+        }
         WateeraDetailTopBar(stringResource(R.string.quick_capture), onBack, onOpenSearch, onOpenNotifications)
-        Text(stringResource(R.string.new_quick_capture_item), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.new_quick_capture_item), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            WateeraIconCircleButton(
+                icon = Icons.Rounded.Mic,
+                contentDescription = stringResource(R.string.voice_capture_btn),
+                onClick = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isArabic) "ar-EG" else "en-US")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, voicePromptMsg)
+                    }
+                    runCatching { voiceLauncher.launch(intent) }
+                        .onFailure { Toast.makeText(context, voiceUnavailableMsg, Toast.LENGTH_SHORT).show() }
+                },
+                size = 42.dp
+            )
+        }
 
         TactileFieldBlock(stringResource(R.string.field_item_title), stringResource(R.string.field_title_helper), title) { title = it }
         TactileDropdownField(stringResource(R.string.field_module_type), stringResource(R.string.field_module_helper), ItemModuleType.entries.map { it.name }, moduleType, { WateeraLabelFormatter.formatModuleType(it, isArabic) }) { moduleType = it }

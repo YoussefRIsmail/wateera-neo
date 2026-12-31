@@ -36,6 +36,8 @@ object WateeraLabelFormatter {
         "home" -> if (isArabic) "المنزل" else "Home"
         "finance" -> if (isArabic) "المالية" else "Finance"
         "relationships" -> if (isArabic) "العلاقات" else "Relationships"
+        "focus" -> if (isArabic) "تركيز" else "Focus"
+        "google calendar" -> if (isArabic) "تقويم Google" else "Google Calendar"
         else -> code
     }
 
@@ -45,6 +47,15 @@ object WateeraLabelFormatter {
         "IN_PROGRESS" -> if (isArabic) "قيد المتابعة" else "In Progress"
         "COMPLETED" -> if (isArabic) "مكتمل" else "Completed"
         "REFERENCE" -> if (isArabic) "مرجع" else "Reference"
+        else -> code
+    }
+
+    fun formatResourceType(code: String, isArabic: Boolean): String = when (code.uppercase()) {
+        "ARTICLE" -> if (isArabic) "مقال" else "Article"
+        "VIDEO" -> if (isArabic) "فيديو" else "Video"
+        "BOOK" -> if (isArabic) "كتاب" else "Book"
+        "COURSE" -> if (isArabic) "دورة" else "Course"
+        "LINK" -> if (isArabic) "رابط" else "Link"
         else -> code
     }
 

@@ -104,10 +104,13 @@ class SettingsViewModel @Inject constructor(
     /**
      * Resets ALL user data to zero while preserving built-in quick-add templates and app UI preferences.
      */
+    fun setStreakFreeze(active: Boolean) = viewModelScope.launch { prefsStore.setStreakFreeze(active) }
+
     fun resetUserDataPreservingTemplates(onDone: () -> Unit) = viewModelScope.launch {
         withContext(Dispatchers.IO) {
             db.clearAllTables()
         }
+        prefsStore.markStarterSeeded()
         onDone()
     }
 

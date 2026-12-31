@@ -2,6 +2,7 @@ package com.wateera.app.feature.insights
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wateera.app.data.local.UserPreferencesStore
 import com.wateera.app.domain.engine.DomainCalculators
 import com.wateera.app.domain.engine.StreakAndAnalyticsEngine
 import com.wateera.app.domain.repository.HabitRepository
@@ -23,13 +24,15 @@ data class InsightsUiState(
     val weeklyTaskSeries: List<Float> = emptyList(),
     val weeklyHabitSeries: List<Float> = emptyList(),
     val heatmap28: List<Int> = List(28) { 0 },
+    val heatmap112: List<Int> = List(112) { 0 },
     val habits: List<HabitItemUi> = emptyList()
 )
 
 @HiltViewModel
 class InsightsViewModel @Inject constructor(
     taskRepo: TaskRepository,
-    habitRepo: HabitRepository
+    habitRepo: HabitRepository,
+    prefsStore: UserPreferencesStore
 ) : ViewModel() {
     private val rangeFlow = MutableStateFlow(0)
 
@@ -37,13 +40,23 @@ class InsightsViewModel @Inject constructor(
         taskRepo.observeActive(),
         habitRepo.observeHabits(),
         habitRepo.observeLogs(),
+        prefsStore.prefsFlow,
         rangeFlow
-    ) { tasks, habits, logs, range ->
+    ) { tasks, habits, logs, prefs, range ->
         val today = LocalDate.now().toEpochDay()
         val byHabit = logs.groupBy { it.habitId }
         val hItems = habits.map { h ->
             val days = byHabit[h.id].orEmpty().map { it.epochDay }.toSet()
-            HabitItemUi(h, days.contains(today), StreakAndAnalyticsEngine.computeCurrentStreak(days, today))
+            HabitItemUi(
+                h,
+                days.contains(today),
+                StreakAndAnalyticsEngine.computeCurrentStreak(
+                    days,
+                    today,
+                    prefs.streakFreezeActive,
+                    prefs.streakFreezeStartEpochDay
+                )
+            )
         }
         val taskCounts = tasks.mapNotNull { it.completedEpochDay }.groupingBy { it }.eachCount()
         val habitCounts = logs.groupingBy { it.epochDay }.eachCount()
@@ -61,6 +74,7 @@ class InsightsViewModel @Inject constructor(
             weeklyTaskSeries = StreakAndAnalyticsEngine.lastSevenDaysSeries(taskCounts, today, tasks.size),
             weeklyHabitSeries = StreakAndAnalyticsEngine.lastSevenDaysSeries(habitCounts, today, habits.size),
             heatmap28 = StreakAndAnalyticsEngine.heatmap28Days(combinedCounts, today),
+            heatmap112 = StreakAndAnalyticsEngine.heatmapDays(combinedCounts, today, 112),
             habits = hItems
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightsUiState())

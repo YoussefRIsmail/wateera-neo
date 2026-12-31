@@ -166,14 +166,38 @@ class TaskRepositoryImpl @Inject constructor(
 
     override suspend fun deleteSubtask(subtaskId: String) = taskDao.deleteSubtask(subtaskId)
 
-    override suspend fun seedStarterIfEmpty() {
+    override suspend fun carryOverUnfinishedTodayToTomorrow(): Int {
+        val today = LocalDate.now().toEpochDay()
+        val tomorrow = today + 1L
+        val active = taskDao.observeActive().first()
+        val overdueOrToday = active.filter { !it.isCompleted && it.dueEpochDay != null && it.dueEpochDay <= today }
+        if (overdueOrToday.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            overdueOrToday.forEach { t ->
+                val updated = t.copy(dueEpochDay = tomorrow, updatedAtUtc = now)
+                taskDao.upsert(updated)
+                syncDao.enqueue(SyncOperationEntity(entityType = "TASK", entityId = updated.id, operation = "UPSERT"))
+            }
+        }
+        return overdueOrToday.size
+    }
+
+    override suspend fun seedStarterIfEmpty(isArabic: Boolean) {
         if (taskDao.countAll() > 0) return
         val today = LocalDate.now().toEpochDay()
-        val p1 = ProjectEntity(id = "proj-wateera-v3", name = "Wateera LifeOS", description = "Personal daily planning & knowledge workspace", lifeArea = "Work", manualProgressPercent = 65, toneIndex = 0)
+        val p1 = ProjectEntity(
+            id = "proj-wateera-v3",
+            name = if (isArabic) "مساحة وتيرة الشخصية" else "Wateera LifeOS",
+            description = if (isArabic) "مساحتك اليومية لتنظيم المهام والعادات والأفكار بهدوء" else "Personal daily planning & knowledge workspace",
+            lifeArea = "Work",
+            manualProgressPercent = 65,
+            toneIndex = 0
+        )
         val t1 = TaskEntity(
             id = "task-hero-1",
-            title = "Review Q1 personal & engineering roadmap",
-            notes = "Align weekly goals, milestones, and time blocks for Q1.",
+            title = if (isArabic) "تحديد أهم 3 أولويات لهذا الأسبوع" else "Review weekly personal & work priorities",
+            notes = if (isArabic) "رتّب أهداف الأسبوع وخصص وقتاً هادئاً للعمل العميق." else "Align weekly goals, milestones, and time blocks.",
             lifeArea = "Work",
             projectId = p1.id,
             priority = PriorityLevel.HIGH.name,
@@ -181,43 +205,43 @@ class TaskRepositoryImpl @Inject constructor(
             dueEpochDay = today,
             dueTimeLabel = "11:00",
             recurrenceRule = "WEEKDAYS",
-            reminderLabel = "30m before",
-            locationLabel = "Home Office"
+            reminderLabel = if (isArabic) "قبل 30 دقيقة" else "30m before",
+            locationLabel = if (isArabic) "المكتب المنزلي" else "Home Office"
         )
         val t2 = TaskEntity(
             id = "task-2",
-            title = "Monthly budget & tax reserve check",
-            notes = "Verify minor-unit totals and upcoming bills.",
+            title = if (isArabic) "مراجعة الميزانية والمصروفات الشهرية" else "Monthly budget & reserve check",
+            notes = if (isArabic) "التأكد من الفواتير القادمة وهدف الادخار." else "Verify totals and upcoming bills.",
             lifeArea = "Finance",
             priority = PriorityLevel.MEDIUM.name,
             status = ItemStatus.SCHEDULED.name,
             dueEpochDay = today,
             dueTimeLabel = "14:00",
             recurrenceRule = "MONTHLY",
-            reminderLabel = "15m before"
+            reminderLabel = if (isArabic) "قبل 15 دقيقة" else "15m before"
         )
         val t3 = TaskEntity(
             id = "task-3",
-            title = "Family grocery & home restocking",
-            notes = "Weekly essentials checklist.",
+            title = if (isArabic) "قائمة مشتريات المنزل الأسبوعية" else "Family grocery & home restocking",
+            notes = if (isArabic) "مراجعة الاحتياجات الأساسية قبل نهاية الأسبوع." else "Weekly essentials checklist.",
             lifeArea = "Home",
             priority = PriorityLevel.LOW.name,
             status = ItemStatus.INBOX.name,
             dueEpochDay = today + 1,
             recurrenceRule = "WEEKLY"
         )
-        val h1 = HabitEntity(id = "hab-1", title = "Deep work focus block", category = "Work", weeklyTargetDays = 5, targetDays = 30, toneIndex = 0)
-        val h2 = HabitEntity(id = "hab-2", title = "Daily reading & reflection", category = "Learning", weeklyTargetDays = 7, targetDays = 30, toneIndex = 1)
-        val h3 = HabitEntity(id = "hab-3", title = "Evening walk & stretching", category = "Health", weeklyTargetDays = 5, targetDays = 21, toneIndex = 2)
+        val h1 = HabitEntity(id = "hab-1", title = if (isArabic) "جلسة تركيز عميق (25 دقيقة)" else "Deep work focus block", category = "Work", weeklyTargetDays = 5, targetDays = 30, toneIndex = 0)
+        val h2 = HabitEntity(id = "hab-2", title = if (isArabic) "قراءة وتأمل يومي" else "Daily reading & reflection", category = "Learning", weeklyTargetDays = 7, targetDays = 30, toneIndex = 1)
+        val h3 = HabitEntity(id = "hab-3", title = if (isArabic) "مشي مسائي وتمدد" else "Evening walk & stretching", category = "Health", weeklyTargetDays = 5, targetDays = 21, toneIndex = 2)
 
         db.withTransaction {
             planningDao.upsertProject(p1)
             taskDao.upsertAll(listOf(t1, t2, t3))
             taskDao.upsertSubtasks(
                 listOf(
-                    SubtaskEntity(parentTaskId = t1.id, title = "Audit weekly priorities & deadlines", subtitle = "Verify high-impact milestones", toneIndex = 0, isCompleted = true),
-                    SubtaskEntity(parentTaskId = t1.id, title = "Schedule deep work time blocks", subtitle = "Protect morning focus hours", toneIndex = 1, isCompleted = false),
-                    SubtaskEntity(parentTaskId = t1.id, title = "Review Arabic RTL & backup status", subtitle = "Confirm local offline backup", toneIndex = 2, isCompleted = false)
+                    SubtaskEntity(parentTaskId = t1.id, title = if (isArabic) "فرز المهام العاجلة والمهمة" else "Audit weekly priorities & deadlines", subtitle = if (isArabic) "تحديد الأهداف عالية الأثر" else "Verify high-impact milestones", toneIndex = 0, isCompleted = true),
+                    SubtaskEntity(parentTaskId = t1.id, title = if (isArabic) "حجز وقت للتركيز الصباحي" else "Schedule deep work time blocks", subtitle = if (isArabic) "حماية ساعات التركيز الأولى" else "Protect morning focus hours", toneIndex = 1, isCompleted = false),
+                    SubtaskEntity(parentTaskId = t1.id, title = if (isArabic) "تأكيد النسخ الاحتياطي المحلي" else "Confirm local offline backup", subtitle = if (isArabic) "الاطمئنان على حفظ البيانات" else "Verify local backup status", toneIndex = 2, isCompleted = false)
                 )
             )
             habitDao.upsertHabits(listOf(h1, h2, h3))
@@ -232,16 +256,16 @@ class TaskRepositoryImpl @Inject constructor(
             )
             calendarDao.upsertAll(
                 listOf(
-                    CalendarEventEntity(title = "Wateera Weekly Planning Sync", moduleLabel = "Work", location = "Home Desk · Local", epochDay = today, startHour = 9, durationMinutes = 90, timeDisplay = "09:00 AM · 90m", toneIndex = 0),
-                    CalendarEventEntity(title = "Deep Work Architecture Block", moduleLabel = "Focus", location = "Quiet Zone", epochDay = today, startHour = 11, durationMinutes = 60, timeDisplay = "11:00 AM · 60m", toneIndex = 1),
-                    CalendarEventEntity(title = "Evening Walk & Reset", moduleLabel = "Health", location = "Park Track", epochDay = today, startHour = 17, durationMinutes = 45, timeDisplay = "05:00 PM · 45m", toneIndex = 2)
+                    CalendarEventEntity(title = if (isArabic) "تخطيط الأسبوع الهادئ" else "Weekly Planning Sync", moduleLabel = "Work", location = if (isArabic) "المكتب · محلي" else "Home Desk · Local", epochDay = today, startHour = 9, durationMinutes = 90, timeDisplay = "09:00 · 90m", toneIndex = 0),
+                    CalendarEventEntity(title = if (isArabic) "جلسة عمل عميق بدون مقاطعة" else "Deep Work Block", moduleLabel = "Focus", location = if (isArabic) "منطقة هادئة" else "Quiet Zone", epochDay = today, startHour = 11, durationMinutes = 60, timeDisplay = "11:00 · 60m", toneIndex = 1),
+                    CalendarEventEntity(title = if (isArabic) "مشي مسائي وتجديد نشاط" else "Evening Walk & Reset", moduleLabel = "Health", location = if (isArabic) "ممشى الحديقة" else "Park Track", epochDay = today, startHour = 17, durationMinutes = 45, timeDisplay = "17:00 · 45m", toneIndex = 2)
                 )
             )
-            planningDao.upsertGoal(GoalEntity(title = "Complete 12 Deep Learning Milestones", lifeArea = "Learning", currentValue = 5, targetValue = 12, unitLabel = "milestones"))
-            planningDao.upsertRoutine(RoutineEntity(title = "Morning Clarity Routine", scheduleHint = "Daily · 07:00", stepsJson = "Hydrate & stretch|Review Today priorities|15m quiet reading|Start first deep block", completedMask = 1))
-            knowledgeDao.upsertNote(NoteEntity(title = "Weekly Review Playbook", content = "Link active milestones to [[Wateera LifeOS]] and review [[Morning Clarity Routine]] every Friday.", backlinksCsv = "Wateera LifeOS,Morning Clarity Routine", lifeArea = "Learning", isPinned = true))
-            knowledgeDao.upsertResource(ResourceEntity(title = "Android Material 3 & Compose Guidelines", url = "https://developer.android.com/develop/ui/compose", type = "ARTICLE", status = "IN_PROGRESS"))
-            financeDao.upsertTransaction(FinanceTransactionEntity(title = "Monthly Savings Allocation", amountMinorUnits = 250000L, isIncome = true, category = "Savings", epochDay = today))
+            planningDao.upsertGoal(GoalEntity(title = if (isArabic) "إتمام 12 كتاباً أو دورة هذا العام" else "Complete 12 Deep Learning Milestones", lifeArea = "Learning", currentValue = 5, targetValue = 12, unitLabel = if (isArabic) "إنجازات" else "milestones"))
+            planningDao.upsertRoutine(RoutineEntity(title = if (isArabic) "روتين الوضوح الصباحي" else "Morning Clarity Routine", scheduleHint = if (isArabic) "يومي · 07:00" else "Daily · 07:00", stepsJson = if (isArabic) "شرب الماء والتمدد|مراجعة أولويات اليوم|قراءة هادئة 15 دقيقة|بدء أول جلسة تركيز" else "Hydrate & stretch|Review Today priorities|15m quiet reading|Start first deep block", completedMask = 1))
+            knowledgeDao.upsertNote(NoteEntity(title = if (isArabic) "دليل المراجعة الأسبوعية" else "Weekly Review Playbook", content = if (isArabic) "اربط الإنجازات النشطة مع [[مساحة وتيرة الشخصية]] وراجع [[روتين الوضوح الصباحي]] كل جمعة." else "Link active milestones to [[Wateera LifeOS]] and review [[Morning Clarity Routine]] every Friday.", backlinksCsv = if (isArabic) "مساحة وتيرة الشخصية,روتين الوضوح الصباحي" else "Wateera LifeOS,Morning Clarity Routine", lifeArea = "Learning", isPinned = true))
+            knowledgeDao.upsertResource(ResourceEntity(title = if (isArabic) "دليل الإنتاجية الهادئة وتنظيم الوقت" else "Calm Productivity & Time-Blocking Guide", url = "https://developer.android.com/develop/ui/compose", type = "ARTICLE", status = "IN_PROGRESS"))
+            financeDao.upsertTransaction(FinanceTransactionEntity(title = if (isArabic) "مخصص الادخار الشهري" else "Monthly Savings Allocation", amountMinorUnits = 250000L, isIncome = true, category = "Savings", epochDay = today))
         }
     }
 }

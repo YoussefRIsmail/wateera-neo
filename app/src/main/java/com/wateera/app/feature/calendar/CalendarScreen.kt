@@ -28,8 +28,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.core.prayer.PrayerTimeCalculator
+import com.wateera.app.data.local.UserPrefs
 import com.wateera.app.domain.engine.DomainCalculators
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
@@ -38,6 +41,7 @@ import java.util.Locale
 @Composable
 fun CalendarScreen(
     isArabic: Boolean,
+    prefs: UserPrefs = UserPrefs(),
     onOpenSearch: () -> Unit,
     onOpenNotifications: () -> Unit,
     onTaskClick: (String) -> Unit,
@@ -122,8 +126,34 @@ fun CalendarScreen(
                 WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 20.dp) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            val nowTime = LocalTime.now()
+                            val countdownLabel = remember(nextEvent.id, nextEvent.startHour, nextEvent.epochDay, isArabic) {
+                                val todayEpoch = LocalDate.now().toEpochDay()
+                                if (nextEvent.epochDay > todayEpoch) {
+                                    val days = (nextEvent.epochDay - todayEpoch).toInt()
+                                    if (isArabic) "بعد $days يوم" else "In ${days}d"
+                                } else {
+                                    val diffMin = (nextEvent.startHour * 60) - (nowTime.hour * 60 + nowTime.minute)
+                                    when {
+                                        diffMin <= 0 && diffMin >= -nextEvent.durationMinutes -> if (isArabic) "جارٍ الآن" else "Now"
+                                        diffMin > 0 -> {
+                                            val h = diffMin / 60
+                                            val m = diffMin % 60
+                                            if (isArabic) {
+                                                if (h > 0) "بعد $h س $m د" else "بعد $m د"
+                                            } else {
+                                                if (h > 0) "In ${h}h ${m}m" else "In ${m}m"
+                                            }
+                                        }
+                                        else -> ""
+                                    }
+                                }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 WateeraPillBadge(stringResource(R.string.next_event))
+                                if (countdownLabel.isNotBlank()) {
+                                    WateeraPillBadge(countdownLabel, colors.tertiaryLime, colors.onTertiaryLime)
+                                }
                                 if (hasConflict) WateeraPillBadge(stringResource(R.string.conflict_warning), colors.dangerMuted, colors.onPrimaryEmerald, bordered = false)
                             }
                             Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(colors.primaryEmerald).border(1.2.dp, colors.inkOutline, CircleShape), contentAlignment = Alignment.Center) {
@@ -131,7 +161,7 @@ fun CalendarScreen(
                             }
                         }
                         Text(nextEvent.title, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-                        Text("${nextEvent.moduleLabel} · ${nextEvent.location}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text("${WateeraLabelFormatter.formatLifeArea(nextEvent.moduleLabel, isArabic)} · ${nextEvent.location}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         WateeraPillBadge(nextEvent.timeDisplay, colors.secondaryLilac, colors.onSecondaryLilac)
                         WateeraPillButton(stringResource(R.string.open_event_action), {
                             val share = Intent(Intent.ACTION_SEND).apply {
@@ -215,20 +245,54 @@ fun CalendarScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         HorizontalDivider(color = colors.dividerSubtle)
                         Spacer(modifier = Modifier.height(6.dp))
-                        val hours = if (state.viewMode == CalendarViewMode.DAY) (8..20).toList() else listOf(8, 9, 10, 11, 13, 15, 17, 19)
+                        val selectedDayDate = today.plusDays(state.selectedDayOffset.toLong())
+                        val prayerByHour = remember(selectedDayDate, prefs.religion, prefs.prayerCityId, prefs.prayerAuthorityId, prefs.hanafiAsr, isArabic) {
+                            if (prefs.religion == "MUSLIM") {
+                                val city = PrayerTimeCalculator.cityById(prefs.prayerCityId)
+                                val auth = PrayerTimeCalculator.authorityById(prefs.prayerAuthorityId)
+                                val sch = PrayerTimeCalculator.calculate(selectedDayDate, city, auth, prefs.hanafiAsr)
+                                val fmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
+                                listOf(
+                                    (if (isArabic) "الفجر" else "Fajr") to sch.fajr,
+                                    (if (isArabic) "الظهر" else "Dhuhr") to sch.dhuhr,
+                                    (if (isArabic) "العصر" else "Asr") to sch.asr,
+                                    (if (isArabic) "المغرب" else "Maghrib") to sch.maghrib,
+                                    (if (isArabic) "العشاء" else "Isha") to sch.isha
+                                ).associate { (name, t) -> t.hour to "$name · ${t.format(fmt)}" }
+                            } else emptyMap()
+                        }
+                        val hours = if (state.viewMode == CalendarViewMode.DAY) (5..22).toList() else listOf(8, 9, 10, 11, 13, 15, 17, 19)
                         hours.forEach { hour ->
                             val slot = dayEvents.firstOrNull { it.startHour == hour }
+                            val prayerAnchor = prayerByHour[hour]
                             Row(
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     if (slot == null) { evHour = hour.toString(); showAddEvent = true }
-                                }.padding(vertical = 6.dp),
+                                }.padding(vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(DomainCalculators.formatHourLabel(hour, isArabic), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, modifier = Modifier.width(52.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .size(if (slot != null || prayerAnchor != null) 9.dp else 5.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                slot != null -> colors.primaryEmerald
+                                                prayerAnchor != null -> colors.onSecondaryLilac
+                                                else -> colors.dividerSubtle
+                                            }
+                                        )
+                                )
                                 if (slot != null) {
                                     val (bg, fg) = when (slot.toneIndex % 3) { 0 -> colors.primaryEmerald to colors.onPrimaryEmerald; 1 -> colors.secondaryLilac to colors.onSecondaryLilac; else -> colors.tertiaryLime to colors.onTertiaryLime }
                                     Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(bg).border(1.2.dp, colors.inkOutline, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
                                         Text("${slot.title} · ${slot.location}", style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                } else if (prayerAnchor != null) {
+                                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(colors.secondaryLilac.copy(alpha = 0.35f)).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                                        Text(prayerAnchor, style = MaterialTheme.typography.labelSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 } else {
                                     HorizontalDivider(modifier = Modifier.weight(1f), color = colors.dividerSubtle)
@@ -259,7 +323,7 @@ fun CalendarScreen(
                                 Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(dotColor).border(1.dp, colors.inkOutline, CircleShape))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(event.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                                    Text("${event.moduleLabel} · ${event.timeDisplay} · ${event.location}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                    Text("${WateeraLabelFormatter.formatLifeArea(event.moduleLabel, isArabic)} · ${event.timeDisplay} · ${event.location}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                 }
                                 IconButton(onClick = { viewModel.deleteEvent(event.id) }) {
                                     Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = colors.dangerMuted)

@@ -48,7 +48,7 @@ import com.wateera.app.feature.trash.TrashArchiveScreen
 private data class PrimaryTab(val route: String, val labelRes: Int, val icon: ImageVector)
 
 @Composable
-fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: String = "", onSharedConsumed: () -> Unit = {}) {
+fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: String = "", onSharedConsumed: () -> Unit = {}, openQuickCapture: Boolean = false, onQuickCaptureConsumed: () -> Unit = {}) {
     val navController = rememberNavController()
     val prefs by shellViewModel.prefs.collectAsStateWithLifecycle()
     val lastDeleted by shellViewModel.lastDeletedTaskId.collectAsStateWithLifecycle()
@@ -108,6 +108,13 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                 }
             }
         )
+    }
+
+    LaunchedEffect(openQuickCapture) {
+        if (openQuickCapture) {
+            navController.navigate("quick_capture") { launchSingleTop = true }
+            onQuickCaptureConsumed()
+        }
     }
 
     // Smart Exit Question when pressing Back on the root Home screen
@@ -209,6 +216,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     composable("calendar") {
                         CalendarScreen(
                             isArabic = prefs.languageCode == "ar",
+                            prefs = prefs,
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") },
                             onTaskClick = { navController.navigate("detail/$it") }
@@ -216,6 +224,8 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     }
                     composable("insights") {
                         InsightsScreen(
+                            prefs = prefs,
+                            onToggleStreakFreeze = shellViewModel::setStreakFreeze,
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )

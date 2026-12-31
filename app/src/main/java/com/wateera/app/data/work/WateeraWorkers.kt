@@ -8,8 +8,19 @@ import androidx.core.app.NotificationCompat
 import androidx.work.*
 import com.wateera.app.MainActivity
 import com.wateera.app.R
+import com.wateera.app.core.auth.GoogleAccountSyncManager
 import com.wateera.app.core.notifications.AdminBroadcastManager
 import com.wateera.app.core.permissions.WateeraPermissionManager
+import com.wateera.app.core.widget.WateeraWidgetProvider
+import com.wateera.app.data.local.CalendarEventEntity
+import com.wateera.app.data.local.UserPreferencesStore
+import com.wateera.app.domain.repository.BackupSyncRepository
+import com.wateera.app.domain.repository.CalendarRepository
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 
@@ -17,33 +28,7 @@ class WateeraReminderWorker(appContext: Context, params: WorkerParameters) : Wor
     override fun doWork(): Result {
         val title = inputData.getString(KEY_TITLE) ?: inputData.getString("title") ?: return Result.success()
         val body = inputData.getString(KEY_BODY) ?: inputData.getString("body").orEmpty()
-        WateeraPermissionManager.ensureAllNotificationChannels(applicationContext)
-        if (!WateeraPermissionManager.isNotificationPermissionGranted(applicationContext)) {
-            return Result.success()
-        }
-        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val tapIntent = Intent(applicationContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pi = PendingIntent.getActivity(
-            applicationContext,
-            title.hashCode(),
-            tapIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val n = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_wateera)
-            .setColor(0xFF0D7A6E.toInt())
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setContentIntent(pi)
-            .setAutoCancel(true)
-            .build()
-        manager.notify(title.hashCode(), n)
+        showImmediateNotification(applicationContext, title, body)
         return Result.success()
     }
 
@@ -51,6 +36,34 @@ class WateeraReminderWorker(appContext: Context, params: WorkerParameters) : Wor
         const val CHANNEL_ID = "wateera_reminders"
         const val KEY_TITLE = "reminder_title"
         const val KEY_BODY = "reminder_body"
+
+        fun showImmediateNotification(context: Context, title: String, body: String) {
+            WateeraPermissionManager.ensureAllNotificationChannels(context)
+            if (!WateeraPermissionManager.isNotificationPermissionGranted(context)) return
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val tapIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pi = PendingIntent.getActivity(
+                context,
+                title.hashCode(),
+                tapIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val n = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_wateera)
+                .setColor(0xFF0D7A6E.toInt())
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build()
+            manager.notify(title.hashCode(), n)
+        }
 
         fun schedule(context: Context, title: String, body: String, delayMinutes: Long = 30L) {
             val req = OneTimeWorkRequestBuilder<WateeraReminderWorker>()
@@ -65,7 +78,6 @@ class WateeraReminderWorker(appContext: Context, params: WorkerParameters) : Wor
 class WateeraBroadcastWorker(appContext: Context, params: WorkerParameters) : Worker(appContext, params) {
     override fun doWork(): Result {
         WateeraPermissionManager.ensureAllNotificationChannels(applicationContext)
-        // Do not consume/mark announcements as seen while notifications are blocked by OS
         if (!WateeraPermissionManager.isNotificationPermissionGranted(applicationContext)) {
             return Result.success()
         }
@@ -105,15 +117,66 @@ class WateeraBroadcastWorker(appContext: Context, params: WorkerParameters) : Wo
 }
 
 class WateeraSyncWorker(appContext: Context, params: WorkerParameters) : Worker(appContext, params) {
-    override fun doWork(): Result = Result.success()
+
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface SyncWorkerEntryPoint {
+        fun backupSyncRepo(): BackupSyncRepository
+        fun calendarRepo(): CalendarRepository
+        fun prefsStore(): UserPreferencesStore
+    }
+
+    override fun doWork(): Result {
+        val mode = inputData.getString(KEY_MODE) ?: MODE_ALL
+        val ep = EntryPointAccessors.fromApplication(applicationContext, SyncWorkerEntryPoint::class.java)
+        val signedIn = GoogleAccountSyncManager.getLastSignedInProfile(applicationContext) != null
+
+        runBlocking {
+            if (signedIn && (mode == MODE_DRIVE || mode == MODE_ALL)) {
+                runCatching {
+                    val json = ep.backupSyncRepo().exportJson()
+                    GoogleAccountSyncManager.uploadBackupToDrive(applicationContext, json)
+                }
+            }
+            if (signedIn && (mode == MODE_CALENDAR || mode == MODE_ALL)) {
+                runCatching {
+                    val pulled = GoogleAccountSyncManager.fetchUpcomingCalendarEvents(applicationContext).getOrNull().orEmpty()
+                    pulled.forEach { ev ->
+                        ep.calendarRepo().saveEvent(
+                            CalendarEventEntity(
+                                id = ev.id,
+                                title = ev.title,
+                                moduleLabel = "Google Calendar",
+                                location = ev.location,
+                                epochDay = ev.epochDay,
+                                startHour = ev.startHour,
+                                durationMinutes = ev.durationMinutes,
+                                timeDisplay = ev.timeDisplay,
+                                toneIndex = 1
+                            )
+                        )
+                    }
+                }
+            }
+            WateeraWidgetProvider.requestUpdate(applicationContext)
+        }
+        return Result.success()
+    }
 
     companion object {
         private const val PERIODIC_DRIVE_WORK = "wateera_auto_drive_sync"
         private const val PERIODIC_CAL_WORK = "wateera_calendar_sync"
+        private const val KEY_MODE = "sync_mode"
+        private const val MODE_ALL = "ALL"
+        private const val MODE_DRIVE = "DRIVE"
+        private const val MODE_CALENDAR = "CALENDAR"
 
         fun enqueueNow(context: Context) {
             val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-            val req = OneTimeWorkRequestBuilder<WateeraSyncWorker>().setConstraints(constraints).build()
+            val req = OneTimeWorkRequestBuilder<WateeraSyncWorker>()
+                .setConstraints(constraints)
+                .setInputData(workDataOf(KEY_MODE to MODE_ALL))
+                .build()
             WorkManager.getInstance(context).enqueueUniqueWork("wateera_sync", ExistingWorkPolicy.KEEP, req)
         }
 
@@ -123,6 +186,7 @@ class WateeraSyncWorker(appContext: Context, params: WorkerParameters) : Worker(
                 val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
                 val req = PeriodicWorkRequestBuilder<WateeraSyncWorker>(24, TimeUnit.HOURS)
                     .setConstraints(constraints)
+                    .setInputData(workDataOf(KEY_MODE to MODE_DRIVE))
                     .build()
                 wm.enqueueUniquePeriodicWork(PERIODIC_DRIVE_WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
             } else {
@@ -138,6 +202,7 @@ class WateeraSyncWorker(appContext: Context, params: WorkerParameters) : Worker(
                 val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
                 val req = PeriodicWorkRequestBuilder<WateeraSyncWorker>(hours.toLong(), TimeUnit.HOURS)
                     .setConstraints(constraints)
+                    .setInputData(workDataOf(KEY_MODE to MODE_CALENDAR))
                     .build()
                 wm.enqueueUniquePeriodicWork(PERIODIC_CAL_WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
             }

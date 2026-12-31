@@ -5,15 +5,21 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,9 +35,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.data.local.UserPrefs
 
 @Composable
-fun InsightsScreen(onOpenSearch: () -> Unit = {}, onOpenNotifications: () -> Unit = {}, viewModel: InsightsViewModel = hiltViewModel()) {
+fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolean) -> Unit = {}, onOpenSearch: () -> Unit = {}, onOpenNotifications: () -> Unit = {}, viewModel: InsightsViewModel = hiltViewModel()) {
+    var showAnnualGrid by remember { mutableStateOf(false) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
     val ranges = listOf(stringResource(R.string.this_week), stringResource(R.string.this_month), stringResource(R.string.this_year))
@@ -83,28 +91,97 @@ fun InsightsScreen(onOpenSearch: () -> Unit = {}, onOpenNotifications: () -> Uni
             }
         }
 
-        // 28-Day Consistency Heatmap
+        // Streak Freeze / Vacation Pause Mode Card
+        item {
+            WateeraOutlinedCard(
+                containerColor = if (prefs.streakFreezeActive) colors.secondaryLilac.copy(alpha = 0.35f) else colors.surfaceCard,
+                cornerRadius = 18.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(40.dp).clip(CircleShape).background(colors.secondaryLilac).border(1.2.dp, colors.inkOutline, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.AcUnit, null, tint = colors.onSecondaryLilac, modifier = Modifier.size(20.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(R.string.streak_freeze_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                        Text(stringResource(R.string.streak_freeze_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                    Switch(checked = prefs.streakFreezeActive, onCheckedChange = onToggleStreakFreeze)
+                }
+            }
+        }
+
+        // 28-Day & 16-Week Annual Consistency Heatmap (GitHub-style)
         item {
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.habit_heatmap_title), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                    state.heatmap28.chunked(7).forEach { weekRow ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            weekRow.forEach { level ->
-                                val cellColor = when (level) {
-                                    0 -> colors.surfaceMintTint
-                                    1 -> colors.tertiaryLime
-                                    2 -> colors.secondaryLilac
-                                    else -> colors.primaryEmerald
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.habit_heatmap_title), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = !showAnnualGrid,
+                                onClick = { showAnnualGrid = false },
+                                label = { Text(stringResource(R.string.heatmap_28d_label), style = MaterialTheme.typography.labelSmall) }
+                            )
+                            FilterChip(
+                                selected = showAnnualGrid,
+                                onClick = { showAnnualGrid = true },
+                                label = { Text(stringResource(R.string.heatmap_annual_label), style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                    if (!showAnnualGrid) {
+                        state.heatmap28.chunked(7).forEach { weekRow ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                weekRow.forEach { level ->
+                                    val cellColor = when (level) {
+                                        0 -> colors.surfaceMintTint
+                                        1 -> colors.tertiaryLime
+                                        2 -> colors.secondaryLilac
+                                        else -> colors.primaryEmerald
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1.4f)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(cellColor)
+                                            .border(1.dp, colors.inkOutline.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                                    )
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .aspectRatio(1.4f)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(cellColor)
-                                        .border(1.dp, colors.inkOutline.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                                )
+                            }
+                        }
+                    } else {
+                        // 16 weeks x 7 days horizontally scrollable matrix
+                        val weeks = state.heatmap112.chunked(7)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            weeks.forEach { weekCol ->
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    weekCol.forEach { level ->
+                                        val cellColor = when (level) {
+                                            0 -> colors.surfaceMintTint
+                                            1 -> colors.tertiaryLime
+                                            2 -> colors.secondaryLilac
+                                            else -> colors.primaryEmerald
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(cellColor)
+                                                .border(0.8.dp, colors.inkOutline.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

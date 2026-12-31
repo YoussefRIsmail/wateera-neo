@@ -33,6 +33,7 @@ import com.wateera.app.core.designsystem.*
 import com.wateera.app.data.local.UserPrefs
 import com.wateera.app.domain.engine.DomainCalculators
 import java.time.LocalDate
+import java.time.LocalTime
 
 @Composable
 fun TodayScreen(
@@ -72,7 +73,7 @@ fun TodayScreen(
                     ) { Icon(Icons.Rounded.Person, null, tint = colors.onSecondaryLilac) }
                     Column {
                         Text(stringResource(R.string.good_morning), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        Text(prefs.userName, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(prefs.userName.ifBlank { stringResource(R.string.guest_display_name) }, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,6 +94,69 @@ fun TodayScreen(
                     modifier = Modifier.clickable { viewModel.resetToToday() }
                 )
                 WateeraIconCircleButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next_day), { viewModel.shiftDay(1) }, size = 34.dp)
+            }
+        }
+
+
+        // 2-Minute Calm Daily Ritual Card (Morning Priorities / Evening Carry-Over)
+        if (state.selectedDayOffset == 0) {
+            val todayIso = LocalDate.now().toString()
+            val hourNow = LocalTime.now().hour
+            val showMorning = hourNow in 5..11 && prefs.lastMorningRitualDate != todayIso
+            val showEvening = hourNow >= 18 && prefs.lastEveningRitualDate != todayIso
+            if (showMorning || showEvening) {
+                item {
+                    val unfinished = state.tasks.filter { !it.isCompleted }
+                    WateeraOutlinedCard(
+                        containerColor = if (showMorning) colors.surfaceMintTint else colors.secondaryLilac.copy(alpha = 0.25f),
+                        cornerRadius = 18.dp
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(
+                                        if (showMorning) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay,
+                                        contentDescription = null,
+                                        tint = colors.primaryEmerald,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        stringResource(if (showMorning) R.string.ritual_morning_title else R.string.ritual_evening_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.textPrimary
+                                    )
+                                }
+                                WateeraPillBadge(stringResource(R.string.ritual_badge_2min), colors.tertiaryLime, colors.onTertiaryLime)
+                            }
+                            if (showMorning) {
+                                val top3 = unfinished.take(3)
+                                Text(
+                                    if (top3.isEmpty()) stringResource(R.string.ritual_morning_empty)
+                                    else top3.mapIndexed { i, t -> "${i + 1}. ${t.title}" }.joinToString("\n"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    WateeraPillButton(stringResource(R.string.ritual_morning_start), { viewModel.dismissMorningRitual() }, filled = true)
+                                    WateeraPillButton(stringResource(R.string.ritual_dismiss), { viewModel.dismissMorningRitual() }, filled = false)
+                                }
+                            } else {
+                                Text(
+                                    stringResource(R.string.ritual_evening_summary, state.completedDaily, unfinished.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (unfinished.isNotEmpty()) {
+                                        WateeraPillButton(stringResource(R.string.ritual_evening_carryover), { viewModel.carryOverUnfinishedToTomorrow() }, filled = true)
+                                    }
+                                    WateeraPillButton(stringResource(R.string.ritual_dismiss), { viewModel.dismissEveningRitual() }, filled = false)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -338,6 +402,15 @@ fun TodayScreen(
         }
 
         // Active Habits Section (matching Screenshot 1)
+        if (prefs.streakFreezeActive) {
+            item {
+                WateeraPillBadge(
+                    text = stringResource(R.string.streak_freeze_active_badge),
+                    containerColor = colors.secondaryLilac,
+                    contentColor = colors.onSecondaryLilac
+                )
+            }
+        }
         item { WateeraSectionHeader(stringResource(R.string.active_habits), state.habits.size, stringResource(R.string.manage), onOpenInsights) }
 
         items(state.habits, key = { it.habit.id }) { item ->
@@ -380,7 +453,7 @@ fun TodayScreen(
                             FilterChip(
                                 selected = state.focusPresetMinutes == mins,
                                 onClick = { viewModel.setFocusPreset(mins) },
-                                label = { Text("${mins}m") },
+                                label = { Text(if (isArabic) "${mins} د" else "${mins}m") },
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
                             )
                         }

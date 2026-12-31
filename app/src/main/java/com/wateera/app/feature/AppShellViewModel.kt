@@ -18,7 +18,11 @@ class AppShellViewModel @Inject constructor(
     private val prefsStore: UserPreferencesStore,
     private val taskRepository: TaskRepository
 ) : ViewModel() {
+    private val _prefsLoaded = MutableStateFlow(false)
+    val prefsLoaded: StateFlow<Boolean> = _prefsLoaded.asStateFlow()
+
     val prefs: StateFlow<UserPrefs> = prefsStore.prefsFlow
+        .onEach { _prefsLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPrefs())
 
     private val _lastDeletedTaskId = MutableStateFlow<String?>(null)
@@ -41,9 +45,13 @@ class AppShellViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     init {
-        viewModelScope.launch { taskRepository.seedStarterIfEmpty() }
         viewModelScope.launch {
             val currentPrefs = prefsStore.prefsFlow.first()
+            _prefsLoaded.value = true
+            if (!currentPrefs.starterSeeded) {
+                taskRepository.seedStarterIfEmpty(isArabic = currentPrefs.languageCode == "ar")
+                prefsStore.markStarterSeeded()
+            }
             if (currentPrefs.autoCheckUpdates) checkForUpdates(manual = false)
         }
     }
@@ -98,4 +106,7 @@ class AppShellViewModel @Inject constructor(
     fun setHanafiAsr(hanafi: Boolean) = viewModelScope.launch { prefsStore.setHanafiAsr(hanafi) }
     fun setExcuseMode(active: Boolean) = viewModelScope.launch { prefsStore.setExcuseMode(active) }
     fun togglePrayerDone(prayerKey: String) = viewModelScope.launch { prefsStore.togglePrayerDone(prayerKey) }
+    fun setStreakFreeze(active: Boolean) = viewModelScope.launch { prefsStore.setStreakFreeze(active) }
+    fun markMorningRitualDone() = viewModelScope.launch { prefsStore.markMorningRitualDone() }
+    fun markEveningRitualDone() = viewModelScope.launch { prefsStore.markEveningRitualDone() }
 }

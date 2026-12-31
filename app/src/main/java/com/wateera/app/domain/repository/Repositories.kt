@@ -22,7 +22,8 @@ interface TaskRepository {
     suspend fun addSubtask(taskId: String, title: String, subtitle: String, toneIndex: Int)
     suspend fun toggleSubtask(subtaskId: String, current: Boolean)
     suspend fun deleteSubtask(subtaskId: String)
-    suspend fun seedStarterIfEmpty()
+    suspend fun seedStarterIfEmpty(isArabic: Boolean = true)
+    suspend fun carryOverUnfinishedTodayToTomorrow(): Int
 }
 
 interface HabitRepository {

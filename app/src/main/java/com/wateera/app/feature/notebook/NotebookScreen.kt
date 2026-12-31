@@ -272,7 +272,7 @@ fun NotebookScreen(
                         Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(res.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text("${res.type} · ${WateeraLabelFormatter.formatResourceStatus(res.status, isArabic)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                Text("${WateeraLabelFormatter.formatResourceType(res.type, isArabic)} · ${WateeraLabelFormatter.formatResourceStatus(res.status, isArabic)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             }
                             Row {
                                 if (res.url.startsWith("http")) {

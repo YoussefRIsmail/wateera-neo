@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -38,6 +39,7 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
     private val incomingShareState = mutableStateOf("")
+    private val openQuickCaptureState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,10 +49,12 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val shellVm: AppShellViewModel = hiltViewModel()
             val prefs by shellVm.prefs.collectAsStateWithLifecycle()
-            var isUnlocked by remember { mutableStateOf(false) }
-            var showSplash by remember { mutableStateOf(true) }
+            val prefsLoaded by shellVm.prefsLoaded.collectAsStateWithLifecycle()
+            var isUnlocked by rememberSaveable { mutableStateOf(false) }
+            var showSplash by rememberSaveable { mutableStateOf(true) }
 
-            LaunchedEffect(prefs.languageCode) {
+            LaunchedEffect(prefsLoaded, prefs.languageCode) {
+                if (!prefsLoaded) return@LaunchedEffect
                 val targetLocales = LocaleListCompat.forLanguageTags(prefs.languageCode)
                 if (AppCompatDelegate.getApplicationLocales() != targetLocales) {
                     AppCompatDelegate.setApplicationLocales(targetLocales)
@@ -59,7 +63,7 @@ class MainActivity : AppCompatActivity() {
 
             WateeraAppTheme(themeMode = prefs.themeMode, accentPreset = prefs.accentPreset, appLook = prefs.appLook, isRtl = prefs.languageCode == "ar") {
                 val lockRequired = prefs.biometricLockEnabled && !isUnlocked && BiometricLockGate.canAuthenticate(this)
-                if (showSplash) {
+                if (showSplash || !prefsLoaded) {
                     WateeraSplashScreen(onFinished = { showSplash = false })
                 } else if (lockRequired) {
                     val bioTitle = stringResource(R.string.biometric_title)
@@ -80,7 +84,13 @@ class MainActivity : AppCompatActivity() {
                 } else if (!prefs.onboardingCompleted) {
                     OnboardingScreen(prefs, shellVm::toggleLanguage, shellVm::cycleTheme, shellVm::setAccentPreset, shellVm::setFinanceEnabled, shellVm::saveGoogleProfile, shellVm::completeOnboarding)
                 } else {
-                    WateeraRootScaffold(shellVm, incomingShareState.value) { incomingShareState.value = "" }
+                    WateeraRootScaffold(
+                        shellViewModel = shellVm,
+                        sharedIncomingText = incomingShareState.value,
+                        onSharedConsumed = { incomingShareState.value = "" },
+                        openQuickCapture = openQuickCaptureState.value,
+                        onQuickCaptureConsumed = { openQuickCaptureState.value = false }
+                    )
                 }
 
                 val updateState by shellVm.updateState.collectAsStateWithLifecycle()
@@ -182,8 +192,16 @@ class MainActivity : AppCompatActivity() {
         com.wateera.app.core.permissions.WateeraPermissionManager.ensureAllNotificationChannels(this) }
 
     private fun captureSharedText(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_QUICK_CAPTURE, false) == true) {
+            openQuickCaptureState.value = true
+            intent.removeExtra(EXTRA_OPEN_QUICK_CAPTURE)
+        }
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { incomingShareState.value = it }
         }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_QUICK_CAPTURE = "com.wateera.app.OPEN_QUICK_CAPTURE"
     }
 }

@@ -13,7 +13,7 @@ import javax.inject.Singleton
 private val Context.wateeraDataStore by preferencesDataStore(name = "wateera_prefs")
 
 data class UserPrefs(
-    val userName: String = "Youssef",
+    val userName: String = "",
     val userEmail: String = "",
     val lastBroadcastId: String = "",
     val languageCode: String = "ar",
@@ -26,6 +26,13 @@ data class UserPrefs(
     val onboardingCompleted: Boolean = false,
     val autoCheckUpdates: Boolean = true,
     val autoDriveBackup: Boolean = false,
+    val starterSeeded: Boolean = false,
+    // Streak Freeze / Vacation Pause Mode
+    val streakFreezeActive: Boolean = false,
+    val streakFreezeStartEpochDay: Long = 0L,
+    // 2-Minute Daily Ritual tracking
+    val lastMorningRitualDate: String = "",
+    val lastEveningRitualDate: String = "",
     // Optional complementary fields (asked at most ONCE, never forced)
     val religion: String = "", // "", "MUSLIM", "OTHER", "SKIPPED"
     val gender: String = "",   // "", "MALE", "FEMALE", "SKIPPED"
@@ -58,6 +65,11 @@ class UserPreferencesStore @Inject constructor(
         val ONBOARDING = booleanPreferencesKey("onboarding_completed")
         val AUTO_UPDATE = booleanPreferencesKey("auto_check_updates")
         val AUTO_DRIVE_BACKUP = booleanPreferencesKey("auto_drive_backup")
+        val STARTER_SEEDED = booleanPreferencesKey("starter_seeded")
+        val STREAK_FREEZE_ACTIVE = booleanPreferencesKey("streak_freeze_active")
+        val STREAK_FREEZE_START = longPreferencesKey("streak_freeze_start")
+        val MORNING_RITUAL_DATE = stringPreferencesKey("morning_ritual_date")
+        val EVENING_RITUAL_DATE = stringPreferencesKey("evening_ritual_date")
         val RELIGION = stringPreferencesKey("optional_religion")
         val GENDER = stringPreferencesKey("optional_gender")
         val COMP_PROMPT_SHOWN = booleanPreferencesKey("complementary_prompt_shown")
@@ -73,7 +85,7 @@ class UserPreferencesStore @Inject constructor(
 
     val prefsFlow: Flow<UserPrefs> = context.wateeraDataStore.data.map { p ->
         UserPrefs(
-            userName = p[Keys.USER_NAME] ?: "Youssef",
+            userName = p[Keys.USER_NAME] ?: "",
             userEmail = p[Keys.USER_EMAIL] ?: "",
             lastBroadcastId = p[Keys.LAST_BROADCAST_ID] ?: "",
             languageCode = p[Keys.LANGUAGE] ?: "ar",
@@ -86,6 +98,11 @@ class UserPreferencesStore @Inject constructor(
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
             autoCheckUpdates = p[Keys.AUTO_UPDATE] ?: true,
             autoDriveBackup = p[Keys.AUTO_DRIVE_BACKUP] ?: false,
+            starterSeeded = p[Keys.STARTER_SEEDED] ?: false,
+            streakFreezeActive = p[Keys.STREAK_FREEZE_ACTIVE] ?: false,
+            streakFreezeStartEpochDay = p[Keys.STREAK_FREEZE_START] ?: 0L,
+            lastMorningRitualDate = p[Keys.MORNING_RITUAL_DATE] ?: "",
+            lastEveningRitualDate = p[Keys.EVENING_RITUAL_DATE] ?: "",
             religion = p[Keys.RELIGION] ?: "",
             gender = p[Keys.GENDER] ?: "",
             complementaryPromptShown = p[Keys.COMP_PROMPT_SHOWN] ?: false,
@@ -100,7 +117,7 @@ class UserPreferencesStore @Inject constructor(
         )
     }
 
-    suspend fun setUserName(name: String) { context.wateeraDataStore.edit { it[Keys.USER_NAME] = name.trim().ifBlank { "Youssef" } } }
+    suspend fun setUserName(name: String) { context.wateeraDataStore.edit { it[Keys.USER_NAME] = name.trim() } }
     suspend fun setUserEmail(email: String) { context.wateeraDataStore.edit { it[Keys.USER_EMAIL] = email.trim().lowercase() } }
     suspend fun setLastBroadcastId(id: String) { context.wateeraDataStore.edit { it[Keys.LAST_BROADCAST_ID] = id } }
     suspend fun toggleLanguage() { context.wateeraDataStore.edit { it[Keys.LANGUAGE] = if ((it[Keys.LANGUAGE] ?: "ar") == "ar") "en" else "ar" } }
@@ -114,6 +131,20 @@ class UserPreferencesStore @Inject constructor(
     suspend fun completeOnboarding() { context.wateeraDataStore.edit { it[Keys.ONBOARDING] = true } }
     suspend fun setAutoCheckUpdates(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.AUTO_UPDATE] = enabled } }
     suspend fun setAutoDriveBackup(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.AUTO_DRIVE_BACKUP] = enabled } }
+    suspend fun markStarterSeeded() { context.wateeraDataStore.edit { it[Keys.STARTER_SEEDED] = true } }
+    suspend fun setStreakFreeze(active: Boolean) {
+        context.wateeraDataStore.edit {
+            it[Keys.STREAK_FREEZE_ACTIVE] = active
+            if (active) it[Keys.STREAK_FREEZE_START] = LocalDate.now().toEpochDay()
+            else it[Keys.STREAK_FREEZE_START] = 0L
+        }
+    }
+    suspend fun markMorningRitualDone() {
+        context.wateeraDataStore.edit { it[Keys.MORNING_RITUAL_DATE] = LocalDate.now().toString() }
+    }
+    suspend fun markEveningRitualDone() {
+        context.wateeraDataStore.edit { it[Keys.EVENING_RITUAL_DATE] = LocalDate.now().toString() }
+    }
     suspend fun setCalendarSyncIntervalHours(hours: Int) { context.wateeraDataStore.edit { it[Keys.CAL_SYNC_HOURS] = hours } }
     suspend fun setPrayerAuthority(authorityId: String) { context.wateeraDataStore.edit { it[Keys.PRAYER_AUTHORITY] = authorityId } }
     suspend fun setHanafiAsr(hanafi: Boolean) { context.wateeraDataStore.edit { it[Keys.HANAFI_ASR] = hanafi } }

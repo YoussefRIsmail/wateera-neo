@@ -419,4 +419,26 @@
     <string name="prayer_asr_label">Asr Jurisprudence</string>
     <string name="prayer_asr_standard">Standard (Shafi\'i)</string>
     <string name="prayer_asr_hanafi">Hanafi</string>
+    <string name="guest_display_name">Wateera Guest</string>
+    <string name="widget_label">Wateera Today</string>
+    <string name="widget_description">Today priorities, next prayer, and instant quick capture</string>
+    <string name="qs_tile_label">Wateera Capture</string>
+    <string name="ritual_morning_title">Morning Clarity</string>
+    <string name="ritual_evening_title">Evening Wrap-Up</string>
+    <string name="ritual_badge_2min">2 min</string>
+    <string name="ritual_morning_empty">Your day is clear. Pick up to 3 calm priorities to focus on.</string>
+    <string name="ritual_morning_start">Start My Day</string>
+    <string name="ritual_evening_summary">You completed %1$d items today, with %2$d remaining.</string>
+    <string name="ritual_evening_carryover">Move Unfinished to Tomorrow</string>
+    <string name="ritual_dismiss">Dismiss</string>
+    <string name="streak_freeze_title">Streak Freeze (Vacation Mode)</string>
+    <string name="streak_freeze_desc">Pause your habit streaks during travel or rest without losing progress</string>
+    <string name="streak_freeze_active_badge">Streak Freeze Active</string>
+    <string name="heatmap_28d_label">28 Days</string>
+    <string name="heatmap_annual_label">16 Weeks</string>
+    <string name="voice_capture_btn">Voice Capture</string>
+    <string name="voice_capture_prompt">Speak your task or note…</string>
+    <string name="voice_capture_unavailable">Voice input is unavailable on this device</string>
+    <string name="focus_done_notif_title">Focus Session Complete</string>
+    <string name="focus_done_notif_body">Great work! Your %1$d-minute deep focus block is done.</string>
 </resources>

@@ -1,11 +1,16 @@
 package com.wateera.app.feature.today
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wateera.app.R
+import com.wateera.app.core.widget.WateeraWidgetProvider
 import com.wateera.app.data.local.*
+import com.wateera.app.data.work.WateeraReminderWorker
 import com.wateera.app.domain.engine.StreakAndAnalyticsEngine
 import com.wateera.app.domain.repository.*
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -39,6 +44,8 @@ data class TodayUiState(
 
 @HiltViewModel
 class TodayViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+    private val prefsStore: UserPreferencesStore,
     private val taskRepo: TaskRepository,
     private val habitRepo: HabitRepository,
     private val calendarRepo: CalendarRepository,
@@ -72,19 +79,34 @@ class TodayViewModel @Inject constructor(
         Triple(sec, preset, run)
     }
 
+    private val metaFlow = combine(knowledgeRepo.observeNotes(), prefsStore.prefsFlow) { notes, prefs ->
+        Pair(notes, prefs)
+    }
+
     val uiState: StateFlow<TodayUiState> = combine(
         coreDataFlow,
-        knowledgeRepo.observeNotes(),
+        metaFlow,
         filterFlow,
         timerFlow
-    ) { core, notes, filt, timer ->
+    ) { core, meta, filt, timer ->
+        val notes = meta.first
+        val prefs = meta.second
         val todayEpoch = LocalDate.now().toEpochDay()
         val selectedEpoch = todayEpoch + filt.dayOffset
         val q = filt.search.trim().lowercase()
 
         val habitItems = core.habits.map { h ->
             val days = core.logs.filter { it.habitId == h.id }.map { it.epochDay }.toSet()
-            HabitItemUi(h, days.contains(todayEpoch), StreakAndAnalyticsEngine.computeCurrentStreak(days, todayEpoch))
+            HabitItemUi(
+                h,
+                days.contains(todayEpoch),
+                StreakAndAnalyticsEngine.computeCurrentStreak(
+                    days,
+                    todayEpoch,
+                    prefs.streakFreezeActive,
+                    prefs.streakFreezeStartEpochDay
+                )
+            )
         }
 
         val dayTasks = core.tasks.filter { t ->
@@ -127,8 +149,26 @@ class TodayViewModel @Inject constructor(
     fun updateSearch(q: String) { _search.value = q }
     fun selectArea(a: String) { _area.value = a }
     fun toggleAreaFilters() { _showAreaFilters.value = !_showAreaFilters.value }
-    fun toggleTask(task: TaskEntity) = viewModelScope.launch { taskRepo.toggleCompleteWithRecurrence(task) }
-    fun toggleHabit(habitId: String) = viewModelScope.launch { habitRepo.toggleToday(habitId) }
+
+    fun toggleTask(task: TaskEntity) = viewModelScope.launch {
+        taskRepo.toggleCompleteWithRecurrence(task)
+        WateeraWidgetProvider.requestUpdate(appContext)
+    }
+
+    fun toggleHabit(habitId: String) = viewModelScope.launch {
+        habitRepo.toggleToday(habitId)
+        WateeraWidgetProvider.requestUpdate(appContext)
+    }
+
+    fun dismissMorningRitual() = viewModelScope.launch { prefsStore.markMorningRitualDone() }
+    fun dismissEveningRitual() = viewModelScope.launch { prefsStore.markEveningRitualDone() }
+
+    fun carryOverUnfinishedToTomorrow(onDone: (Int) -> Unit = {}) = viewModelScope.launch {
+        val moved = taskRepo.carryOverUnfinishedTodayToTomorrow()
+        prefsStore.markEveningRitualDone()
+        WateeraWidgetProvider.requestUpdate(appContext)
+        onDone(moved)
+    }
 
     fun setFocusPreset(minutes: Int) {
         timerJob?.cancel()
@@ -149,6 +189,13 @@ class TodayViewModel @Inject constructor(
                 while (_focusRunning.value && _focusSeconds.value > 0) {
                     delay(1_000)
                     _focusSeconds.value = (_focusSeconds.value - 1).coerceAtLeast(0)
+                }
+                if (_focusSeconds.value == 0 && _focusRunning.value) {
+                    WateeraReminderWorker.showImmediateNotification(
+                        appContext,
+                        appContext.getString(R.string.focus_done_notif_title),
+                        appContext.getString(R.string.focus_done_notif_body, _focusPreset.value)
+                    )
                 }
                 _focusRunning.value = false
             }

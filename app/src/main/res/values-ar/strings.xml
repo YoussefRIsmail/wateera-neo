@@ -419,4 +419,26 @@
     <string name="prayer_asr_label">مذهب حساب العصر</string>
     <string name="prayer_asr_standard">الجمهور (الشافعي)</string>
     <string name="prayer_asr_hanafi">الحنفي</string>
+    <string name="guest_display_name">ضيف وتيرة</string>
+    <string name="widget_label">وَتيرة · اليوم</string>
+    <string name="widget_description">أولويات اليوم والصلاة القادمة والالتقاط السريع من الشاشة الرئيسية</string>
+    <string name="qs_tile_label">التقاط وتيرة</string>
+    <string name="ritual_morning_title">وضوح الصباح</string>
+    <string name="ritual_evening_title">ختام اليوم بهدوء</string>
+    <string name="ritual_badge_2min">دقيقتان</string>
+    <string name="ritual_morning_empty">يومك صافٍ الآن. اختر أهم 3 أولويات فقط لتركز عليها بهدوء.</string>
+    <string name="ritual_morning_start">ابدأ يومي</string>
+    <string name="ritual_evening_summary">أنجزت %1$d عناصر اليوم، وتبقّى %2$d لم تكتمل بعد.</string>
+    <string name="ritual_evening_carryover">ترحيل المتبقي للغد</string>
+    <string name="ritual_dismiss">إخفاء</string>
+    <string name="streak_freeze_title">تجميد السلسلة (وضع الإجازة)</string>
+    <string name="streak_freeze_desc">جمّد سلاسل العادات مؤقتاً وقت السفر أو الراحة دون كسر التقدم</string>
+    <string name="streak_freeze_active_badge">تجميد السلسلة مفعّل</string>
+    <string name="heatmap_28d_label">28 يوماً</string>
+    <string name="heatmap_annual_label">16 أسبوعاً</string>
+    <string name="voice_capture_btn">التقاط صوتي</string>
+    <string name="voice_capture_prompt">تحدث بمهمتك أو ملاحظتك…</string>
+    <string name="voice_capture_unavailable">الإملاء الصوتي غير متاح على هذا الجهاز</string>
+    <string name="focus_done_notif_title">اكتملت جلسة التركيز</string>
+    <string name="focus_done_notif_body">عمل رائع! أنهيت جلسة تركيز عميق مدتها %1$d دقيقة.</string>
 </resources>

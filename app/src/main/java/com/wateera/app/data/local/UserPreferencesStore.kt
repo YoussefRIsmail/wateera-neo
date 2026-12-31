@@ -20,6 +20,7 @@ data class UserPrefs(
     val languageCode: String = "ar",
     val themeMode: String = "SYSTEM",
     val accentPreset: String = "EMERALD",
+    val appLook: String = "TACTILE_EDITORIAL",
     val dualHijriCalendar: Boolean = true,
     val biometricLockEnabled: Boolean = false,
     val financeModuleEnabled: Boolean = false,
@@ -38,6 +39,7 @@ class UserPreferencesStore @Inject constructor(
         val LANGUAGE = stringPreferencesKey("language_code")
         val THEME = stringPreferencesKey("theme_mode")
         val ACCENT = stringPreferencesKey("accent_preset")
+        val APP_LOOK = stringPreferencesKey("app_look")
         val HIJRI = booleanPreferencesKey("dual_hijri")
         val BIOMETRIC = booleanPreferencesKey("biometric_lock")
         val FINANCE = booleanPreferencesKey("finance_enabled")
@@ -53,6 +55,7 @@ class UserPreferencesStore @Inject constructor(
             languageCode = p[Keys.LANGUAGE] ?: "ar",
             themeMode = p[Keys.THEME] ?: "SYSTEM",
             accentPreset = p[Keys.ACCENT] ?: "EMERALD",
+            appLook = p[Keys.APP_LOOK] ?: "TACTILE_EDITORIAL",
             dualHijriCalendar = p[Keys.HIJRI] ?: true,
             biometricLockEnabled = p[Keys.BIOMETRIC] ?: false,
             financeModuleEnabled = p[Keys.FINANCE] ?: false,
@@ -71,6 +74,7 @@ class UserPreferencesStore @Inject constructor(
     suspend fun toggleLanguage() { context.wateeraDataStore.edit { it[Keys.LANGUAGE] = if ((it[Keys.LANGUAGE] ?: "ar") == "ar") "en" else "ar" } }
     suspend fun cycleTheme() { context.wateeraDataStore.edit { it[Keys.THEME] = when (it[Keys.THEME] ?: "SYSTEM") { "SYSTEM" -> "LIGHT"; "LIGHT" -> "DARK"; else -> "SYSTEM" } } }
     suspend fun setAccentPreset(presetId: String) { context.wateeraDataStore.edit { it[Keys.ACCENT] = presetId } }
+    suspend fun setAppLook(lookId: String) { context.wateeraDataStore.edit { it[Keys.APP_LOOK] = lookId } }
     suspend fun cycleAccent() { context.wateeraDataStore.edit { it[Keys.ACCENT] = when (it[Keys.ACCENT] ?: "EMERALD") { "EMERALD" -> "OCEAN"; "OCEAN" -> "LILAC"; else -> "EMERALD" } } }
     suspend fun setBiometricLock(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.BIOMETRIC] = enabled } }
     suspend fun setDualHijri(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.HIJRI] = enabled } }

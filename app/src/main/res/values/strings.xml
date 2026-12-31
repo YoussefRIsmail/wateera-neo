@@ -327,4 +327,20 @@
     <string name="oauth_btn_link_now">Link Account Now</string>
     <string name="oauth_sha1_copied">SHA-1 fingerprint copied to clipboard</string>
     <string name="oauth_sha1_row_title">App SHA-1 Fingerprint (OAuth)</string>
+
+    <string name="paper_style_title">Paper Texture Style</string>
+    <string name="export_studio_title">Multi-Format Export Studio</string>
+    <string name="export_studio_desc">Export your data as PDF, Markdown, HTML, TXT, CSV, or JSON</string>
+    <string name="export_note_title">Export Note</string>
+    <string name="export_failed_toast">Could not export file</string>
+    <string name="processing_export">Generating your file…</string>
+    <string name="processing_cloud">Syncing with Google Drive…</string>
+    <string name="processing_publishing">Sending message…</string>
+    <string name="admin_aud_specific">Specific User</string>
+    <string name="admin_field_recipient_email">Recipient Gmail (for direct message)</string>
+    <string name="official_admin_messages">Official Messages from Admin</string>
+    <string name="admin_sender_badge">Official</string>
+
+    <string name="pref_app_look_title">App Visual Look</string>
+    <string name="pref_app_look_desc">Switch overall visual style without changing any features</string>
 </resources>

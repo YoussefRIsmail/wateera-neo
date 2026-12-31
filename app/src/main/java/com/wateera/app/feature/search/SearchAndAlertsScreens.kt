@@ -156,7 +156,9 @@ fun NotificationsScreen(
 ) {
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
     val today = remember { LocalDate.now().toEpochDay() }
+    val adminMessages = remember { com.wateera.app.core.notifications.AdminBroadcastManager.getInboxMessages(context) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(colors.canvasBg),
@@ -164,7 +166,21 @@ fun NotificationsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { WateeraDetailTopBar(stringResource(R.string.notifications_title), onBack, showActions = false) }
-        if (alerts.isEmpty()) {
+        if (adminMessages.isNotEmpty()) {
+            item { WateeraSectionHeader(stringResource(R.string.official_admin_messages), adminMessages.size) }
+            items(adminMessages, key = { "msg_${it.id}" }) { msg ->
+                WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 16.dp, shadowOffset = 2.dp) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(msg.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                            WateeraPillBadge(stringResource(R.string.admin_sender_badge), colors.primaryEmerald, colors.onPrimaryEmerald)
+                        }
+                        Text(msg.body, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                }
+            }
+        }
+        if (alerts.isEmpty() && adminMessages.isEmpty()) {
             item {
                 WateeraOutlinedCard(cornerRadius = 18.dp) {
                     Text(stringResource(R.string.notifications_empty), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary, modifier = Modifier.padding(16.dp))

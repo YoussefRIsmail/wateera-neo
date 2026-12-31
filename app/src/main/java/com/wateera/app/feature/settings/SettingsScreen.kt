@@ -36,6 +36,8 @@ import com.wateera.app.R
 import com.wateera.app.core.auth.GoogleAccountSyncManager
 import com.wateera.app.core.auth.GoogleSignInOutcome
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.core.export.ExportFormat
+import com.wateera.app.core.export.WateeraExportEngine
 import com.wateera.app.core.notifications.AdminBroadcastManager
 import com.wateera.app.core.permissions.WateeraPermissionManager
 import com.wateera.app.core.update.UpdateCheckState
@@ -68,9 +70,12 @@ fun SettingsScreen(
     var showEmailDialog by remember { mutableStateOf(false) }
     var draftEmail by remember(prefs.userEmail) { mutableStateOf(prefs.userEmail) }
     var showThemeGallery by remember { mutableStateOf(false) }
+    var showLookPicker by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showSmartSignOutDialog by remember { mutableStateOf(false) }
     var driveBusy by remember { mutableStateOf(false) }
+    var processingLabel by remember { mutableStateOf("") }
+    var showExportStudio by remember { mutableStateOf(false) }
     var googleProfile by remember { mutableStateOf(GoogleAccountSyncManager.getLastSignedInProfile(context)) }
     var notifGranted by remember { mutableStateOf(WateeraPermissionManager.isNotificationPermissionGranted(context)) }
     var batteryUnrestricted by remember { mutableStateOf(WateeraPermissionManager.isIgnoringBatteryOptimizations(context)) }
@@ -174,6 +179,40 @@ fun SettingsScreen(
     }
 
     // Visual 10-Theme Gallery Dialog (inspired by Obsidian, Bear, Things 3, Catppuccin, Nord, Solarized, Dracula)
+    if (showLookPicker) {
+        AlertDialog(
+            onDismissRequest = { showLookPicker = false },
+            title = { Text(stringResource(R.string.pref_app_look_title)) },
+            text = {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 380.dp)) {
+                    items(WateeraAppLook.entries.size) { idx ->
+                        val look = WateeraAppLook.entries[idx]
+                        val selected = prefs.appLook.equals(look.id, ignoreCase = true)
+                        Surface(
+                            onClick = { viewModel.setAppLook(look.id); showLookPicker = false },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) colors.surfaceMintTint else colors.surfaceCard,
+                            border = BorderStroke(if (selected) 2.dp else 1.2.dp, if (selected) colors.primaryEmerald else colors.inkOutline)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (isArabic) look.nameAr else look.nameEn, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                                    Text(if (isArabic) look.descAr else look.descEn, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                }
+                                if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = colors.primaryEmerald)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ showLookPicker = false }) { Text(stringResource(R.string.action_close)) } }
+        )
+    }
+
     if (showThemeGallery) {
         AlertDialog(
             onDismissRequest = { showThemeGallery = false },
@@ -290,6 +329,69 @@ fun SettingsScreen(
         )
     }
 
+    val exportStudioTitle = stringResource(R.string.export_studio_title)
+    val exportFailToast = stringResource(R.string.export_failed_toast)
+    val processingExportMsg = stringResource(R.string.processing_export)
+    val processingDriveMsg = stringResource(R.string.processing_cloud)
+
+    if (showExportStudio) {
+        AlertDialog(
+            onDismissRequest = { showExportStudio = false },
+            title = { Text(exportStudioTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.export_studio_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    ExportFormat.entries.forEach { fmt ->
+                        WateeraPillButton(
+                            text = if (isArabic) fmt.labelAr else fmt.labelEn,
+                            onClick = {
+                                showExportStudio = false
+                                processingLabel = processingExportMsg
+                                driveBusy = true
+                                viewModel.exportBackupJson { jsonPayload ->
+                                    scope.launch {
+                                        val summaryBody = buildString {
+                                            appendLine("User: ${prefs.userName} (${effectiveEmail.ifBlank { "Offline" }})")
+                                            appendLine("Tasks: ${stats.tasksCount} | Habits: ${stats.habitsCount} | Notes: ${stats.notesCount}")
+                                            appendLine()
+                                            appendLine(jsonPayload.take(6000))
+                                        }
+                                        val csvData = buildString {
+                                            appendLine("Metric,Value")
+                                            appendLine("User,"${prefs.userName}"")
+                                            appendLine("Active Tasks,${stats.tasksCount}")
+                                            appendLine("Active Habits,${stats.habitsCount}")
+                                            appendLine("Notes,${stats.notesCount}")
+                                            appendLine("Archived Tasks,${stats.archivedTasks.size}")
+                                        }
+                                        val res = WateeraExportEngine.exportToFile(
+                                            context = context,
+                                            baseName = "Wateera_Export",
+                                            title = "Wateera Life OS Report — ${prefs.userName}",
+                                            bodyContent = summaryBody,
+                                            format = fmt,
+                                            csvContent = csvData,
+                                            jsonContent = jsonPayload
+                                        )
+                                        driveBusy = false
+                                        res.onSuccess { file ->
+                                            WateeraExportEngine.shareExportedFile(context, file, fmt, exportStudioTitle)
+                                        }.onFailure {
+                                            Toast.makeText(context, exportFailToast, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            filled = fmt == ExportFormat.PDF
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton({ showExportStudio = false }) { Text(stringResource(R.string.action_close)) } }
+        )
+    }
+
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
@@ -303,6 +405,7 @@ fun SettingsScreen(
         WateeraThemeCatalog.firstOrNull { it.id.equals(prefs.accentPreset, ignoreCase = true) } ?: WateeraThemeCatalog.first()
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(colors.canvasBg),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
@@ -323,6 +426,9 @@ fun SettingsScreen(
                     SetRow(Icons.Rounded.Contrast, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_theme), stringResource(R.string.pref_theme_desc), WateeraLabelFormatter.formatThemeMode(prefs.themeMode, isArabic), viewModel::cycleTheme)
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Palette, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.theme_gallery_title), stringResource(R.string.theme_gallery_desc), if (isArabic) currentThemeInfo.nameAr else currentThemeInfo.nameEn) { showThemeGallery = true }
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    val currentLook = WateeraAppLook.fromId(prefs.appLook)
+                    SetRow(Icons.Rounded.Style, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_app_look_title), stringResource(R.string.pref_app_look_desc), if (isArabic) currentLook.nameAr else currentLook.nameEn) { showLookPicker = true }
                 }
             }
         }
@@ -492,6 +598,10 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Widgets, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.life_hub), stringResource(R.string.life_hub_shortcut_desc), stringResource(R.string.action_open), onOpenLifeHub)
                     HorizontalDivider(color = colors.dividerSubtle)
+                    SetRow(Icons.Rounded.IosShare, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.export_studio_title), stringResource(R.string.export_studio_desc), "PDF / MD / CSV") {
+                        showExportStudio = true
+                    }
+                    HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.SaveAlt, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_backup_export), stringResource(R.string.pref_backup_export_desc), stringResource(R.string.export_json_badge)) {
                         exportLauncher.launch("wateera_backup_v4.json")
                     }
@@ -542,6 +652,8 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+        WateeraProcessingOverlay(visible = driveBusy, message = processingLabel.ifBlank { processingDriveMsg })
     }
 }
 

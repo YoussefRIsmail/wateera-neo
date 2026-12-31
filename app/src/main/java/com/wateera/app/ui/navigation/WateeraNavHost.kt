@@ -2,6 +2,11 @@ package com.wateera.app.ui.navigation
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
@@ -132,7 +137,15 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                NavHost(navController = navController, startDestination = "today", modifier = Modifier.fillMaxSize()) {
+                NavHost(
+                    navController = navController,
+                    startDestination = "today",
+                    modifier = Modifier.fillMaxSize(),
+                    enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 10 } },
+                    exitTransition = { fadeOut(tween(180)) },
+                    popEnterTransition = { fadeIn(tween(200)) + slideInHorizontally(tween(220)) { -it / 10 } },
+                    popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { it / 10 } }
+                ) {
                     composable("today") {
                         TodayScreen(
                             prefs = prefs,

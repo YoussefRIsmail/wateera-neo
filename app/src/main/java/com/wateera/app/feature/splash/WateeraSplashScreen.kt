@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.wateera.app.BuildConfig
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.WateeraPillBadge
+import com.wateera.app.core.designsystem.WateeraPulseDots
 import com.wateera.app.core.designsystem.WateeraTheme
 import kotlinx.coroutines.delay
 
@@ -34,24 +35,36 @@ fun WateeraSplashScreen(onFinished: () -> Unit) {
     var started by remember { mutableStateOf(false) }
 
     val logoScale by animateFloatAsState(
-        targetValue = if (started) 1f else 0.72f,
+        targetValue = if (started) 1f else 0.65f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
         label = "logoScale"
     )
     val contentAlpha by animateFloatAsState(
         targetValue = if (started) 1f else 0f,
-        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
         label = "contentAlpha"
     )
-    val ringScale by animateFloatAsState(
-        targetValue = if (started) 1.06f else 0.85f,
-        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-        label = "ringScale"
+    val slideOffset by animateDpAsState(
+        targetValue = if (started) 0.dp else 18.dp,
+        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        label = "slideOffset"
+    )
+    val progress by animateFloatAsState(
+        targetValue = if (started) 1f else 0.08f,
+        animationSpec = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+        label = "bootProgress"
+    )
+    val infinite = rememberInfiniteTransition(label = "haloPulse")
+    val haloScale by infinite.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.14f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "haloScale"
     )
 
     LaunchedEffect(Unit) {
         started = true
-        delay(1150L)
+        delay(1220L)
         onFinished()
     }
 
@@ -68,25 +81,26 @@ fun WateeraSplashScreen(onFinished: () -> Unit) {
             modifier = Modifier
                 .padding(horizontal = 32.dp)
                 .alpha(contentAlpha)
+                .offset(y = slideOffset)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
-                        .size(134.dp)
-                        .scale(ringScale)
-                        .clip(RoundedCornerShape(36.dp))
-                        .background(colors.surfaceMintTint)
+                        .size(144.dp)
+                        .scale(haloScale)
+                        .clip(RoundedCornerShape(40.dp))
+                        .background(colors.surfaceMintTint.copy(alpha = 0.72f))
                 )
                 Box(modifier = Modifier.scale(logoScale)) {
                     Box(
                         modifier = Modifier
-                            .size(110.dp)
+                            .size(112.dp)
                             .offset(y = 4.dp)
                             .clip(RoundedCornerShape(28.dp))
                             .background(colors.inkOutline)
                     )
                     Surface(
-                        modifier = Modifier.size(110.dp),
+                        modifier = Modifier.size(112.dp),
                         shape = RoundedCornerShape(28.dp),
                         color = colors.primaryEmerald,
                         border = BorderStroke(2.dp, colors.inkOutline)
@@ -122,17 +136,36 @@ fun WateeraSplashScreen(onFinished: () -> Unit) {
                 containerColor = colors.secondaryLilac,
                 contentColor = colors.onSecondaryLilac
             )
+
+            Spacer(Modifier.height(4.dp))
+
+            // Smooth animated boot progress bar
+            Box(
+                modifier = Modifier
+                    .width(156.dp)
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceMintTint)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(progress)
+                        .clip(CircleShape)
+                        .background(colors.primaryEmerald)
+                )
+            }
         }
 
-        Row(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 28.dp)
+                .padding(bottom = 26.dp)
                 .alpha(contentAlpha),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(colors.primaryEmerald))
+            WateeraPulseDots()
             Text(
                 text = stringResource(R.string.splash_offline_badge),
                 style = MaterialTheme.typography.labelMedium,

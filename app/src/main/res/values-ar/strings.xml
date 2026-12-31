@@ -327,4 +327,20 @@
     <string name="oauth_btn_link_now">ربط الحساب الآن</string>
     <string name="oauth_sha1_copied">تم نسخ بصمة SHA-1 إلى الحافظة</string>
     <string name="oauth_sha1_row_title">بصمة SHA-1 للتطبيق (OAuth)</string>
+
+    <string name="paper_style_title">نمط الورق للكتابة</string>
+    <string name="export_studio_title">تصدير متعدد الصيغ</string>
+    <string name="export_studio_desc">تصدير بياناتك بصيغ PDF وMarkdown وHTML وTXT وCSV وJSON</string>
+    <string name="export_note_title">تصدير الملاحظة</string>
+    <string name="export_failed_toast">تعذر تصدير الملف</string>
+    <string name="processing_export">جارٍ تجهيز الملف…</string>
+    <string name="processing_cloud">جارٍ المزامنة مع Google Drive…</string>
+    <string name="processing_publishing">جارٍ إرسال الرسالة…</string>
+    <string name="admin_aud_specific">مستخدم محدد</string>
+    <string name="admin_field_recipient_email">بريد المستلم (للرسائل المباشرة)</string>
+    <string name="official_admin_messages">رسائل الإدارة الرسمية</string>
+    <string name="admin_sender_badge">رسمي</string>
+
+    <string name="pref_app_look_title">مظهر وتصميم الواجهة</string>
+    <string name="pref_app_look_desc">تغيير الشكل البصري للتطبيق بالكامل دون التأثير على أي وظيفة</string>
 </resources>

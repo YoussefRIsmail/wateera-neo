@@ -73,7 +73,7 @@ class WateeraBroadcastWorker(appContext: Context, params: WorkerParameters) : Wo
         val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastSeen = prefs.getString(KEY_LAST_ID, "").orEmpty()
         val currentEmail = prefs.getString("current_user_email", "").orEmpty()
-        if (latest.id.isNotBlank() && latest.id != lastSeen && AdminBroadcastManager.matchesAudience(latest.targetAudience, currentEmail)) {
+        if (latest.id.isNotBlank() && latest.id != lastSeen && AdminBroadcastManager.matchesAudience(latest.targetAudience, currentEmail, latest.targetEmail)) {
             AdminBroadcastManager.showRichNotification(applicationContext, latest)
             prefs.edit().putString(KEY_LAST_ID, latest.id).apply()
         }

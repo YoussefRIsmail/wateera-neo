@@ -25,7 +25,9 @@ data class BroadcastAnnouncement(
     val id: String,
     val title: String,
     val body: String,
-    val targetAudience: String = "ALL", // ALL, GMAIL_USERS, OFFLINE_GUESTS
+    val targetAudience: String = "ALL", // ALL, GMAIL_USERS, OFFLINE_GUESTS, SPECIFIC_EMAIL
+    val targetEmail: String = "",
+    val senderEmail: String = "yousefzaky25@gmail.com",
     val actionUrl: String = "",
     val publishedAtUtc: Long = System.currentTimeMillis()
 )
@@ -36,6 +38,9 @@ object AdminBroadcastManager {
     const val AUDIENCE_ALL = "ALL"
     const val AUDIENCE_GMAIL = "GMAIL_USERS"
     const val AUDIENCE_OFFLINE_GUEST = "OFFLINE_GUESTS"
+    const val AUDIENCE_SPECIFIC_EMAIL = "SPECIFIC_EMAIL"
+    private const val INBOX_PREFS = "wateera_admin_inbox"
+    private const val KEY_INBOX_JSON = "messages_json"
 
     private const val REPO_OWNER = "YoussefRIsmail"
     private const val REPO_NAME = "wateera-neo"
@@ -52,15 +57,30 @@ object AdminBroadcastManager {
      * Evaluates whether the current device user (either signed in with Gmail or using Offline/Guest mode)
      * should receive this broadcast notification.
      */
-    fun matchesAudience(targetAudience: String, userEmail: String?): Boolean {
+    fun matchesAudience(targetAudience: String, userEmail: String?, targetEmail: String = ""): Boolean {
         val email = userEmail?.trim()?.lowercase().orEmpty()
         val isGmailSignedIn = email.endsWith("@gmail.com") || email.endsWith("@googlemail.com")
         val isOfflineGuest = email.isBlank()
         return when (targetAudience.uppercase()) {
             AUDIENCE_GMAIL -> isGmailSignedIn
             AUDIENCE_OFFLINE_GUEST -> isOfflineGuest
+            AUDIENCE_SPECIFIC_EMAIL -> targetEmail.trim().isNotEmpty() && email.equals(targetEmail.trim(), ignoreCase = true)
             else -> true // ALL: delivers to both Gmail users and Offline/Non-signed-in users
         }
+    }
+
+    fun saveToInbox(context: Context, announcement: BroadcastAnnouncement) {
+        val prefs = context.getSharedPreferences(INBOX_PREFS, Context.MODE_PRIVATE)
+        val current = getInboxMessages(context).filterNot { it.id == announcement.id }.toMutableList()
+        current.add(0, announcement)
+        val trimmed = current.take(25)
+        prefs.edit().putString(KEY_INBOX_JSON, json.encodeToString(trimmed)).apply()
+    }
+
+    fun getInboxMessages(context: Context): List<BroadcastAnnouncement> {
+        val raw = context.getSharedPreferences(INBOX_PREFS, Context.MODE_PRIVATE).getString(KEY_INBOX_JSON, "").orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<BroadcastAnnouncement>>(raw) }.getOrDefault(emptyList())
     }
 
     fun encodePayload(announcement: BroadcastAnnouncement): String = json.encodeToString(announcement)
@@ -108,6 +128,7 @@ object AdminBroadcastManager {
             .setAutoCancel(true)
             .build()
 
+        saveToInbox(context, announcement)
         manager.notify(announcement.id.hashCode(), notification)
     }
 

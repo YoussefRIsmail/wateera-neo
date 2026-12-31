@@ -262,41 +262,81 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                 SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
 
                 if (!useRail) {
-                    Box(modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Box(modifier = Modifier.matchParentSize().offset(y = 3.dp).clip(CircleShape).background(colors.inkOutline))
-                        Surface(shape = CircleShape, color = colors.surfaceCard, border = BorderStroke(1.5.dp, colors.inkOutline)) {
+                    val showFab = currentRoute !in listOf("quick_capture", "search", "trash", "admin_broadcast") &&
+                        !currentRoute.startsWith("detail/") &&
+                        !currentRoute.startsWith("edit/")
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = CircleShape,
+                            color = androidx.compose.ui.graphics.Color(0xFF1A152E),
+                            shadowElevation = 10.dp
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceAround,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 tabs.forEach { tab ->
                                     val selected = currentRoute == tab.route
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.clip(CircleShape).clickable { navigateTab(tab.route) }.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    Surface(
+                                        onClick = { navigateTab(tab.route) },
+                                        shape = CircleShape,
+                                        color = if (selected) androidx.compose.ui.graphics.Color(0xFFFFFFFF) else androidx.compose.ui.graphics.Color.Transparent
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(CircleShape)
-                                                .background(if (selected) colors.primaryEmerald else colors.surfaceCard)
-                                                .padding(horizontal = 14.dp, vertical = 5.dp),
-                                            contentAlignment = Alignment.Center
+                                        Row(
+                                            modifier = Modifier.padding(
+                                                horizontal = if (selected) 14.dp else 12.dp,
+                                                vertical = 10.dp
+                                            ),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Icon(
                                                 tab.icon,
-                                                stringResource(tab.labelRes),
-                                                tint = if (selected) colors.onPrimaryEmerald else colors.textSecondary,
+                                                contentDescription = stringResource(tab.labelRes),
+                                                tint = if (selected) androidx.compose.ui.graphics.Color(0xFF1A152E) else androidx.compose.ui.graphics.Color(0xFFFFFFFF).copy(alpha = 0.78f),
                                                 modifier = Modifier.size(20.dp)
                                             )
+                                            if (selected) {
+                                                Text(
+                                                    text = stringResource(tab.labelRes),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = androidx.compose.ui.graphics.Color(0xFF1A152E),
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                         }
-                                        Text(
-                                            stringResource(tab.labelRes),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (selected) colors.primaryEmerald else colors.textSecondary,
-                                            maxLines = 1
-                                        )
                                     }
+                                }
+                            }
+                        }
+                        if (showFab) {
+                            Surface(
+                                onClick = { navController.navigate("quick_capture") },
+                                modifier = Modifier.size(56.dp),
+                                shape = CircleShape,
+                                color = colors.primaryEmerald,
+                                shadowElevation = 8.dp
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Rounded.Add,
+                                        contentDescription = stringResource(R.string.quick_capture),
+                                        tint = colors.onPrimaryEmerald,
+                                        modifier = Modifier.size(28.dp)
+                                    )
                                 }
                             }
                         }

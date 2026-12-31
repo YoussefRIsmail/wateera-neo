@@ -71,7 +71,7 @@ Wateera separates visual styling from core business logic through a dedicated `C
 **Proprietary — All Rights Reserved © 2026 Eng. Youssef Reda.**
 Unauthorized use, reproduction, modification, redistribution, or commercial exploitation of this application or repository without written permission from the developer is strictly prohibited.
 
-**للدعم الفني أو الاستفسار أو التواصل المباشر مع المطور:**
+**للدعم الفني أو الدعم المادي الاختياري أو طلب تطبيق / ميزة خاصة مباشرة مع المطور:**
 - **المطور / Developer:** Eng. Youssef Reda (م. يوسف رضا)
-- **هاتف / واتساب الدعم الفني (Support Phone / WhatsApp):** `+20 101 958 4594` (`01019584594`)
+- **الدعم المادي والواتساب (Support / Vodafone Cash / InstaPay / WhatsApp):** `+20 101 958 4594` (`01019584594`)
 - **البريد الإلكتروني / Email:** `yousefzaky25@outlook.com`

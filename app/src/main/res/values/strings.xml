@@ -346,4 +346,19 @@
 
     <string name="drive_auto_sync_title">Automatic Drive Sync</string>
     <string name="drive_auto_sync_desc">Back up automatically to your Google Drive every 24h on Wi-Fi</string>
+
+    <string name="hero_create_badge">Create</string>
+    <string name="hero_new_note_title">New Note</string>
+    <string name="hero_new_note_sub">Capture ideas</string>
+    <string name="hero_new_task_title">New Task</string>
+    <string name="hero_new_task_sub">Plan &amp; schedule</string>
+
+    <string name="section_support_dev">SUPPORT &amp; REQUESTS</string>
+    <string name="support_card_title">Support Wateera or Request a Feature</string>
+    <string name="support_card_desc">Optional support (Vodafone Cash / InstaPay / Wallet) or custom app requests directly with Eng. Youssef Reda:</string>
+    <string name="support_phone_display">01019584594 (+20 101 958 4594)</string>
+    <string name="support_btn_copy">Copy Number</string>
+    <string name="support_btn_whatsapp">WhatsApp</string>
+    <string name="support_btn_email">Email</string>
+    <string name="support_copied_toast">Support number copied: 01019584594</string>
 </resources>

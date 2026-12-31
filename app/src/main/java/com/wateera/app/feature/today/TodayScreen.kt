@@ -96,24 +96,86 @@ fun TodayScreen(
             }
         }
 
-        // Screenshot 1 DAILY MOMENTUM Hero Card
+        // Hybrid Stitch V2 Hero Action Cards: Violet New Note + Warm Amber New Task
         item {
-            WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 22.dp) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(
+                    onClick = onOpenNotebook,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(22.dp),
+                    color = colors.primaryEmerald,
+                    shadowElevation = 4.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.onPrimaryEmerald),
+                                contentAlignment = Alignment.Center
+                            ) { Icon(Icons.Rounded.Add, null, tint = colors.primaryEmerald, modifier = Modifier.size(22.dp)) }
+                            Text(stringResource(R.string.hero_create_badge), style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryEmerald.copy(alpha = 0.88f))
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.hero_new_note_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = colors.onPrimaryEmerald, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.hero_new_note_sub), style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryEmerald.copy(alpha = 0.82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Surface(
+                    onClick = onOpenQuickCapture,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(22.dp),
+                    color = colors.brandGold,
+                    shadowElevation = 4.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(38.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFFFFFFFF)),
+                                contentAlignment = Alignment.Center
+                            ) { Icon(Icons.Rounded.AddTask, null, tint = androidx.compose.ui.graphics.Color(0xFF1A152E), modifier = Modifier.size(20.dp)) }
+                            Text(stringResource(R.string.hero_create_badge), style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF1A152E).copy(alpha = 0.8f))
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.hero_new_task_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color(0xFF1A152E), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.hero_new_task_sub), style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF1A152E).copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Daily Momentum Hero Card (hybrid pastel + crisp tactile layout)
+        item {
+            WateeraOutlinedCard(containerColor = colors.surfaceCard, cornerRadius = 22.dp) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        WateeraPillBadge(stringResource(R.string.daily_momentum))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.daily_momentum), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                            WateeraPillBadge(stringResource(R.string.streak_active, state.bestStreak), colors.tertiaryLime, colors.onTertiaryLime, bordered = false)
+                        }
                         Box(
-                            modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.primaryEmerald).border(1.3.dp, colors.inkOutline, CircleShape),
+                            modifier = Modifier.size(34.dp).clip(CircleShape).background(colors.surfaceMintTint),
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Rounded.EmojiEvents, null, tint = colors.onPrimaryEmerald, modifier = Modifier.size(20.dp)) }
+                        ) { Icon(Icons.Rounded.EmojiEvents, null, tint = colors.primaryEmerald, modifier = Modifier.size(18.dp)) }
                     }
                     Text(
                         stringResource(R.string.momentum_headline, state.completedDaily, state.totalDaily),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleSmall,
                         color = colors.textPrimary
                     )
-                    Text(stringResource(R.string.momentum_subtitle), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Text(stringResource(R.string.streak_active, state.bestStreak), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                    val pct = if (state.totalDaily > 0) (state.completedDaily.toFloat() / state.totalDaily.toFloat()).coerceIn(0f, 1f) else 0f
+                    LinearProgressIndicator(
+                        progress = { pct },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                        color = colors.primaryEmerald,
+                        trackColor = colors.surfaceMintTint
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WateeraPillButton(stringResource(R.string.review_day), onOpenInsights, showArrow = true)
                         WateeraPillButton("+ ${stringResource(R.string.quick_capture)}", onOpenQuickCapture, filled = false)
@@ -122,46 +184,51 @@ fun TodayScreen(
             }
         }
 
-        // Quick Modules Access Strip (Focus, Notebook, Life Hub / Finance)
+        // 4 Pastel Quick-Action Tiles (Focus, Notebook, Life Hub, Calendar)
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     onClick = onOpenFocus,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.surfaceCard,
-                    border = BorderStroke(1.3.dp, colors.inkOutline)
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.surfaceMintTint
                 ) {
-                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Icon(Icons.Rounded.CheckCircleOutline, null, tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
+                    Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.Timer, null, tint = colors.primaryEmerald, modifier = Modifier.size(20.dp))
                         Text(stringResource(R.string.nav_focus), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Surface(
                     onClick = onOpenNotebook,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.surfaceCard,
-                    border = BorderStroke(1.3.dp, colors.inkOutline)
+                    shape = RoundedCornerShape(16.dp),
+                    color = androidx.compose.ui.graphics.Color(0xFFEAF6FF)
                 ) {
-                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Icon(Icons.Rounded.MenuBook, null, tint = colors.onSecondaryLilac, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(stringResource(R.string.nav_notebook), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.MenuBook, null, tint = androidx.compose.ui.graphics.Color(0xFF0369A1), modifier = Modifier.size(20.dp))
+                        Text(stringResource(R.string.nav_notebook), style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF0369A1), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Surface(
                     onClick = onOpenLifeHub,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.surfaceCard,
-                    border = BorderStroke(1.3.dp, colors.inkOutline)
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.secondaryLilac
                 ) {
-                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Icon(Icons.Rounded.Widgets, null, tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(stringResource(R.string.life_hub), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.GridView, null, tint = colors.onSecondaryLilac, modifier = Modifier.size(20.dp))
+                        Text(stringResource(R.string.life_hub), style = MaterialTheme.typography.labelMedium, color = colors.onSecondaryLilac, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Surface(
+                    onClick = onOpenPlan,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = androidx.compose.ui.graphics.Color(0xFFFFF0F6)
+                ) {
+                    Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.Event, null, tint = androidx.compose.ui.graphics.Color(0xFFBE185D), modifier = Modifier.size(20.dp))
+                        Text(stringResource(R.string.nav_calendar), style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFFBE185D), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

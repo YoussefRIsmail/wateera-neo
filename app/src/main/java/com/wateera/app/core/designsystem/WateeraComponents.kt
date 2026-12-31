@@ -61,12 +61,13 @@ fun WateeraOutlinedCard(
         WateeraAppLook.NEO_GLASS -> BorderStroke(1.1.dp, colors.primaryEmerald.copy(alpha = 0.45f))
         WateeraAppLook.PAPER_JOURNAL -> BorderStroke(1.1.dp, if (isDark) Color(0xFF4F5D55) else Color(0xFFCBBBA0))
         WateeraAppLook.HIGH_CONTRAST -> BorderStroke(2.0.dp, colors.inkOutline)
-        WateeraAppLook.TACTILE_EDITORIAL -> BorderStroke(borderWidth, colors.inkOutline)
+        WateeraAppLook.TACTILE_EDITORIAL -> BorderStroke(1.1.dp, colors.dividerSubtle)
     }
 
-    val showHardShadow = look == WateeraAppLook.TACTILE_EDITORIAL || look == WateeraAppLook.HIGH_CONTRAST
+    val showHardShadow = look == WateeraAppLook.HIGH_CONTRAST
     val effectiveShadow = if (look == WateeraAppLook.HIGH_CONTRAST) shadowOffset + 1.dp else shadowOffset
     val softElevation = when (look) {
+        WateeraAppLook.TACTILE_EDITORIAL -> 4.dp
         WateeraAppLook.SOFT_MINIMAL -> 3.dp
         WateeraAppLook.NEO_GLASS -> 2.dp
         WateeraAppLook.PAPER_JOURNAL -> 1.5.dp

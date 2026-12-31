@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -667,6 +669,55 @@ fun SettingsScreen(
                     if (isMasterAdmin) {
                         HorizontalDivider(color = colors.dividerSubtle)
                         SetRow(Icons.Rounded.Campaign, colors.tertiaryLime, colors.onTertiaryLime, stringResource(R.string.admin_broadcast_title), stringResource(R.string.admin_broadcast_row_desc), "ADMIN", onOpenAdminBroadcast)
+                    }
+                }
+            }
+        }
+        // SUPPORT & CUSTOM REQUESTS Section
+        item {
+            val supportCopiedMsg = stringResource(R.string.support_copied_toast)
+            WateeraPillBadge(stringResource(R.string.section_support_dev), colors.brandGold, androidx.compose.ui.graphics.Color(0xFF1A152E), bordered = false)
+            Spacer(Modifier.height(8.dp))
+            WateeraOutlinedCard(containerColor = colors.secondaryLilac, cornerRadius = 18.dp) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        WateeraColoredIconTile(Icons.Rounded.VolunteerActivism, colors.brandGold, androidx.compose.ui.graphics.Color(0xFF1A152E), 40.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.support_card_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                            Text(stringResource(R.string.support_phone_display), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = colors.onSecondaryLilac)
+                        }
+                    }
+                    Text(stringResource(R.string.support_card_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WateeraPillButton(
+                            text = stringResource(R.string.support_btn_copy),
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("Wateera Support", "01019584594"))
+                                Toast.makeText(context, supportCopiedMsg, Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f),
+                            filled = true
+                        )
+                        WateeraPillButton(
+                            text = stringResource(R.string.support_btn_whatsapp),
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/201019584594"))
+                                runCatching { context.startActivity(intent) }
+                            },
+                            modifier = Modifier.weight(1f),
+                            filled = false
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:yousefzaky25@outlook.com"))
+                            runCatching { context.startActivity(intent) }
+                        }
+                    ) {
+                        Icon(Icons.Rounded.Email, null, tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("${stringResource(R.string.support_btn_email)}: yousefzaky25@outlook.com", color = colors.primaryEmerald, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

@@ -346,4 +346,19 @@
 
     <string name="drive_auto_sync_title">مزامنة تلقائية مع Google Drive</string>
     <string name="drive_auto_sync_desc">رفع نسخة احتياطية تلقائياً إلى حسابك كل 24 ساعة عند توفر الإنترنت</string>
+
+    <string name="hero_create_badge">إنشاء</string>
+    <string name="hero_new_note_title">ملاحظة جديدة</string>
+    <string name="hero_new_note_sub">دوّن أفكارك</string>
+    <string name="hero_new_task_title">مهمة جديدة</string>
+    <string name="hero_new_task_sub">خطّط وجدول يومك</string>
+
+    <string name="section_support_dev">الدعم والطلبات الخاصة</string>
+    <string name="support_card_title">ادعم وتيرة أو اطلب تطبيق / ميزة</string>
+    <string name="support_card_desc">للدعم المادي الاختياري (فودافون كاش / InstaPay / المحافظ) أو لطلب ميزات وتطبيقات خاصة مباشرة مع م. يوسف رضا:</string>
+    <string name="support_phone_display">01019584594 (+20 101 958 4594)</string>
+    <string name="support_btn_copy">نسخ الرقم</string>
+    <string name="support_btn_whatsapp">واتساب</string>
+    <string name="support_btn_email">بريد إلكتروني</string>
+    <string name="support_copied_toast">تم نسخ رقم الدعم: 01019584594</string>
 </resources>

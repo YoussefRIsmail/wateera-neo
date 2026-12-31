@@ -358,7 +358,7 @@ fun SettingsScreen(
                                         }
                                         val csvData = buildString {
                                             appendLine("Metric,Value")
-                                            appendLine("User,"${prefs.userName}"")
+                                            appendLine("User,\"${prefs.userName.replace("\"", "\"\"")}\"")
                                             appendLine("Active Tasks,${stats.tasksCount}")
                                             appendLine("Active Habits,${stats.habitsCount}")
                                             appendLine("Notes,${stats.notesCount}")

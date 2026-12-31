@@ -268,34 +268,44 @@ object GoogleAccountSyncManager {
                 val items = JSONObject(body).optJSONArray("items") ?: org.json.JSONArray()
                 val out = mutableListOf<ImportedGoogleEvent>()
                 for (i in 0 until items.length()) {
-                    val obj = items.optJSONObject(i) ?: continue
-                    val rawId = obj.optString("id", "").ifBlank { continue }
-                    val title = obj.optString("summary", "").ifBlank { "Google Event" }
-                    val location = obj.optString("location", "")
-                    val startObj = obj.optJSONObject("start") ?: continue
-                    val dtStr = startObj.optString("dateTime", "")
-                    val dStr = startObj.optString("date", "")
-                    val (epochDay, hour, display) = if (dtStr.isNotBlank()) {
-                        val zdt = runCatching { java.time.OffsetDateTime.parse(dtStr).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull()
-                        if (zdt != null) {
-                            val fmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
-                            Triple(zdt.toLocalDate().toEpochDay(), zdt.hour, zdt.format(fmt))
-                        } else Triple(java.time.LocalDate.now().toEpochDay(), 9, dtStr.take(16))
-                    } else if (dStr.isNotBlank()) {
-                        val ld = runCatching { java.time.LocalDate.parse(dStr) }.getOrDefault(java.time.LocalDate.now())
-                        Triple(ld.toEpochDay(), 8, "All day")
-                    } else continue
-                    out.add(
-                        ImportedGoogleEvent(
-                            id = "gcal_$rawId",
-                            title = title,
-                            location = location,
-                            epochDay = epochDay,
-                            startHour = hour,
-                            durationMinutes = 60,
-                            timeDisplay = display
-                        )
-                    )
+                    val obj = items.optJSONObject(i)
+                    val rawId = obj?.optString("id", "").orEmpty()
+                    val startObj = obj?.optJSONObject("start")
+                    if (obj != null && rawId.isNotBlank() && startObj != null) {
+                        val title = obj.optString("summary", "").ifBlank { "Google Event" }
+                        val location = obj.optString("location", "")
+                        val dtStr = startObj.optString("dateTime", "")
+                        val dStr = startObj.optString("date", "")
+                        val parsed: Triple<Long, Int, String>? = when {
+                            dtStr.isNotBlank() -> {
+                                val zdt = runCatching { java.time.OffsetDateTime.parse(dtStr).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull()
+                                if (zdt != null) {
+                                    val fmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
+                                    Triple(zdt.toLocalDate().toEpochDay(), zdt.hour, zdt.format(fmt))
+                                } else {
+                                    Triple(java.time.LocalDate.now().toEpochDay(), 9, dtStr.take(16))
+                                }
+                            }
+                            dStr.isNotBlank() -> {
+                                val ld = runCatching { java.time.LocalDate.parse(dStr) }.getOrDefault(java.time.LocalDate.now())
+                                Triple(ld.toEpochDay(), 8, "All day")
+                            }
+                            else -> null
+                        }
+                        if (parsed != null) {
+                            out.add(
+                                ImportedGoogleEvent(
+                                    id = "gcal_$rawId",
+                                    title = title,
+                                    location = location,
+                                    epochDay = parsed.first,
+                                    startHour = parsed.second,
+                                    durationMinutes = 60,
+                                    timeDisplay = parsed.third
+                                )
+                            )
+                        }
+                    }
                 }
                 out.toList()
             } finally {

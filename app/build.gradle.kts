@@ -15,8 +15,8 @@ android {
         applicationId = "com.wateera.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "6.2.0"
+        versionCode = 18
+        versionName = "6.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

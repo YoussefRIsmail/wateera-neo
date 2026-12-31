@@ -244,73 +244,147 @@ object GoogleAccountSyncManager {
         val timeDisplay: String
     )
 
+    private fun readHttpErrorDetail(conn: HttpURLConnection): String {
+        val raw = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull().orEmpty()
+        return runCatching {
+            val errObj = JSONObject(raw).optJSONObject("error")
+            val msg = errObj?.optString("message", "").orEmpty()
+            val status = errObj?.optString("status", "").orEmpty()
+            when {
+                msg.contains("has not been used", ignoreCase = true) || msg.contains("is disabled", ignoreCase = true) ->
+                    "Google Calendar API is disabled in Google Cloud Console (enable Calendar API)"
+                msg.contains("insufficient", ignoreCase = true) || status == "PERMISSION_DENIED" ->
+                    "Calendar permission missing — please Sign Out & Sign In again with Google"
+                msg.isNotBlank() -> msg.take(140)
+                else -> "HTTP ${conn.responseCode}"
+            }
+        }.getOrDefault("HTTP ${conn.responseCode}")
+    }
+
     suspend fun fetchUpcomingCalendarEvents(context: Context): Result<List<ImportedGoogleEvent>> = withContext(Dispatchers.IO) {
         runCatching {
             val account = GoogleSignIn.getLastSignedInAccount(context)
                 ?: throw IllegalStateException("Please sign in with Google first")
+            if (!GoogleSignIn.hasPermissions(account, Scope(CALENDAR_READONLY_SCOPE))) {
+                throw IllegalStateException("Calendar permission not granted — please Sign Out and Sign In again to allow Google Calendar access")
+            }
             val androidAccount = account.account
                 ?: throw IllegalStateException("Google account handle unavailable")
             val token = GoogleAuthUtil.getToken(context, androidAccount, "oauth2:$CALENDAR_READONLY_SCOPE")
-            val nowIso = java.time.Instant.now().minus(java.time.Duration.ofDays(1)).toString()
-            val encoded = java.net.URLEncoder.encode(nowIso, "UTF-8")
-            val url = "$CALENDAR_EVENTS_URL?singleEvents=true&orderBy=startTime&maxResults=40&timeMin=$encoded"
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 15_000
-                readTimeout = 15_000
-                setRequestProperty("Authorization", "Bearer $token")
-            }
-            try {
-                if (conn.responseCode !in 200..299) {
-                    throw IllegalStateException("Google Calendar sync failed (${conn.responseCode})")
+            val timeMinIso = java.time.Instant.now().minus(java.time.Duration.ofDays(7)).toString()
+            val timeMaxIso = java.time.Instant.now().plus(java.time.Duration.ofDays(90)).toString()
+            val encMin = java.net.URLEncoder.encode(timeMinIso, "UTF-8")
+            val encMax = java.net.URLEncoder.encode(timeMaxIso, "UTF-8")
+
+            // Discover all selected calendars (primary + personal/work/holidays), fallback to primary
+            val calendarIds = mutableListOf<String>()
+            runCatching {
+                val listConn = (URL("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10_000
+                    readTimeout = 10_000
+                    setRequestProperty("Authorization", "Bearer $token")
                 }
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val items = JSONObject(body).optJSONArray("items") ?: org.json.JSONArray()
-                val out = mutableListOf<ImportedGoogleEvent>()
-                for (i in 0 until items.length()) {
-                    val obj = items.optJSONObject(i)
-                    val rawId = obj?.optString("id", "").orEmpty()
-                    val startObj = obj?.optJSONObject("start")
-                    if (obj != null && rawId.isNotBlank() && startObj != null) {
-                        val title = obj.optString("summary", "").ifBlank { "Google Event" }
-                        val location = obj.optString("location", "")
-                        val dtStr = startObj.optString("dateTime", "")
-                        val dStr = startObj.optString("date", "")
-                        val parsed: Triple<Long, Int, String>? = when {
-                            dtStr.isNotBlank() -> {
-                                val zdt = runCatching { java.time.OffsetDateTime.parse(dtStr).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull()
-                                if (zdt != null) {
-                                    val fmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
-                                    Triple(zdt.toLocalDate().toEpochDay(), zdt.hour, zdt.format(fmt))
-                                } else {
-                                    Triple(java.time.LocalDate.now().toEpochDay(), 9, dtStr.take(16))
+                try {
+                    if (listConn.responseCode in 200..299) {
+                        val body = listConn.inputStream.bufferedReader().use { it.readText() }
+                        val arr = JSONObject(body).optJSONArray("items")
+                        if (arr != null) {
+                            for (i in 0 until arr.length()) {
+                                val cal = arr.optJSONObject(i)
+                                val id = cal?.optString("id", "").orEmpty()
+                                val selected = cal?.optBoolean("selected", true) ?: true
+                                val hidden = cal?.optBoolean("hidden", false) ?: false
+                                if (id.isNotBlank() && selected && !hidden) {
+                                    calendarIds.add(id)
                                 }
                             }
-                            dStr.isNotBlank() -> {
-                                val ld = runCatching { java.time.LocalDate.parse(dStr) }.getOrDefault(java.time.LocalDate.now())
-                                Triple(ld.toEpochDay(), 8, "All day")
-                            }
-                            else -> null
-                        }
-                        if (parsed != null) {
-                            out.add(
-                                ImportedGoogleEvent(
-                                    id = "gcal_$rawId",
-                                    title = title,
-                                    location = location,
-                                    epochDay = parsed.first,
-                                    startHour = parsed.second,
-                                    durationMinutes = 60,
-                                    timeDisplay = parsed.third
-                                )
-                            )
                         }
                     }
+                } finally {
+                    listConn.disconnect()
                 }
-                out.toList()
-            } finally {
-                conn.disconnect()
             }
+            if (calendarIds.isEmpty()) calendarIds.add("primary")
+
+            val seenIds = mutableSetOf<String>()
+            val out = mutableListOf<ImportedGoogleEvent>()
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
+
+            calendarIds.take(6).forEach { calId ->
+                val encCal = java.net.URLEncoder.encode(calId, "UTF-8")
+                val url = "https://www.googleapis.com/calendar/v3/calendars/$encCal/events?singleEvents=true&orderBy=startTime&maxResults=100&timeMin=$encMin&timeMax=$encMax"
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15_000
+                    readTimeout = 15_000
+                    setRequestProperty("Authorization", "Bearer $token")
+                }
+                try {
+                    if (conn.responseCode !in 200..299) {
+                        if (calId == "primary" || calendarIds.size == 1) {
+                            throw IllegalStateException("Google Calendar sync failed (${conn.responseCode}): ${readHttpErrorDetail(conn)}")
+                        }
+                    } else {
+                        val body = conn.inputStream.bufferedReader().use { it.readText() }
+                        val items = JSONObject(body).optJSONArray("items") ?: org.json.JSONArray()
+                        for (i in 0 until items.length()) {
+                            val obj = items.optJSONObject(i)
+                            val rawId = obj?.optString("id", "").orEmpty()
+                            val startObj = obj?.optJSONObject("start")
+                            val endObj = obj?.optJSONObject("end")
+                            if (obj != null && rawId.isNotBlank() && startObj != null) {
+                                val uniqueKey = "gcal_${calId.hashCode()}_$rawId"
+                                if (seenIds.add(uniqueKey)) {
+                                    val title = obj.optString("summary", "").ifBlank { "Google Event" }
+                                    val location = obj.optString("location", "")
+                                    val dtStr = startObj.optString("dateTime", "")
+                                    val dStr = startObj.optString("date", "")
+                                    val parsed: Triple<Long, Int, String>? = when {
+                                        dtStr.isNotBlank() -> {
+                                            val zdt = runCatching { java.time.OffsetDateTime.parse(dtStr).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull()
+                                            if (zdt != null) {
+                                                Triple(zdt.toLocalDate().toEpochDay(), zdt.hour, zdt.format(fmt))
+                                            } else {
+                                                Triple(java.time.LocalDate.now().toEpochDay(), 9, dtStr.take(16))
+                                            }
+                                        }
+                                        dStr.isNotBlank() -> {
+                                            val ld = runCatching { java.time.LocalDate.parse(dStr) }.getOrDefault(java.time.LocalDate.now())
+                                            Triple(ld.toEpochDay(), 0, "All day")
+                                        }
+                                        else -> null
+                                    }
+                                    val durationMin = if (dtStr.isNotBlank() && endObj != null) {
+                                        val endDt = endObj.optString("dateTime", "")
+                                        runCatching {
+                                            val s = java.time.OffsetDateTime.parse(dtStr)
+                                            val e = java.time.OffsetDateTime.parse(endDt)
+                                            java.time.Duration.between(s, e).toMinutes().toInt().coerceIn(15, 480)
+                                        }.getOrDefault(60)
+                                    } else 60
+                                    if (parsed != null) {
+                                        out.add(
+                                            ImportedGoogleEvent(
+                                                id = uniqueKey,
+                                                title = title,
+                                                location = location,
+                                                epochDay = parsed.first,
+                                                startHour = parsed.second,
+                                                durationMinutes = durationMin,
+                                                timeDisplay = parsed.third
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            }
+            out.sortedWith(compareBy<ImportedGoogleEvent> { it.epochDay }.thenBy { it.startHour })
         }
     }
 

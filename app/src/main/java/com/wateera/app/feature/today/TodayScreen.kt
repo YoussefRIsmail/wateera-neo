@@ -67,10 +67,7 @@ fun TodayScreen(
         item {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                    Box(
-                        modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.secondaryLilac).border(1.4.dp, colors.inkOutline, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Rounded.Person, null, tint = colors.onSecondaryLilac) }
+                    WateeraUserAvatar(photoPath = prefs.profilePhotoPath, size = 44.dp)
                     Column {
                         Text(stringResource(R.string.good_morning), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         Text(prefs.userName.ifBlank { stringResource(R.string.guest_display_name) }, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)

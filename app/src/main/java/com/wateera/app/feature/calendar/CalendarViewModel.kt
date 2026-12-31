@@ -13,16 +13,20 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
-enum class CalendarViewMode { DAY, WEEK, MONTH, AGENDA }
+enum class CalendarViewMode { DAY, THREE_DAY, WEEK, MONTH, AGENDA }
+enum class CalendarSourceFilter { ALL, LOCAL, GOOGLE }
 
 data class CalendarUiState(
-    val viewMode: CalendarViewMode = CalendarViewMode.WEEK,
+    val viewMode: CalendarViewMode = CalendarViewMode.DAY,
+    val sourceFilter: CalendarSourceFilter = CalendarSourceFilter.ALL,
+    val zoomScale: Float = 1.0f, // 0.7f (compact) .. 2.2f (detailed)
     val selectedDayOffset: Int = 0,
     val events: List<CalendarEventEntity> = emptyList(),
     val dayEvents: List<CalendarEventEntity> = emptyList(),
     val dayTasks: List<TaskEntity> = emptyList(),
     val conflictingIds: Set<String> = emptySet(),
-    val eventDays: Set<Long> = emptySet()
+    val eventDays: Set<Long> = emptySet(),
+    val eventCountsByDay: Map<Long, Int> = emptyMap()
 )
 
 @HiltViewModel
@@ -31,42 +35,78 @@ class CalendarViewModel @Inject constructor(
     private val taskRepo: TaskRepository
 ) : ViewModel() {
     private val _selectedDayOffset = MutableStateFlow(0)
-    private val _viewMode = MutableStateFlow(CalendarViewMode.WEEK)
+    private val _viewMode = MutableStateFlow(CalendarViewMode.DAY)
+    private val _sourceFilter = MutableStateFlow(CalendarSourceFilter.ALL)
+    private val _zoomScale = MutableStateFlow(1.0f)
+
+    private val controlsFlow = combine(_selectedDayOffset, _viewMode, _sourceFilter, _zoomScale) { off, mode, src, zoom ->
+        Controls(off, mode, src, zoom)
+    }
 
     val uiState: StateFlow<CalendarUiState> = combine(
         calendarRepo.observeEvents(),
         taskRepo.observeActive(),
-        _selectedDayOffset,
-        _viewMode
-    ) { allEvents, allTasks, offset, mode ->
-        val selectedEpoch = LocalDate.now().plusDays(offset.toLong()).toEpochDay()
-        val forDay = allEvents.filter { it.epochDay == selectedEpoch }
+        controlsFlow
+    ) { allEvents, allTasks, ctrl ->
+        val filteredEvents = when (ctrl.sourceFilter) {
+            CalendarSourceFilter.ALL -> allEvents
+            CalendarSourceFilter.LOCAL -> allEvents.filter { !it.id.startsWith("gcal_") && !it.moduleLabel.equals("Google Calendar", ignoreCase = true) }
+            CalendarSourceFilter.GOOGLE -> allEvents.filter { it.id.startsWith("gcal_") || it.moduleLabel.equals("Google Calendar", ignoreCase = true) }
+        }.sortedWith(compareBy<CalendarEventEntity> { it.epochDay }.thenBy { it.startHour })
+
+        val selectedEpoch = LocalDate.now().plusDays(ctrl.offset.toLong()).toEpochDay()
+        val forDay = filteredEvents.filter { it.epochDay == selectedEpoch }
         val tasksForDay = allTasks.filter { it.dueEpochDay == selectedEpoch }
+        val timedForDay = forDay.filter { !it.timeDisplay.equals("All day", ignoreCase = true) && it.startHour > 0 }
+
+        val counts = mutableMapOf<Long, Int>()
+        filteredEvents.forEach { counts[it.epochDay] = (counts[it.epochDay] ?: 0) + 1 }
+        allTasks.mapNotNull { it.dueEpochDay }.forEach { counts[it] = (counts[it] ?: 0) + 1 }
+
         CalendarUiState(
-            viewMode = mode,
-            selectedDayOffset = offset,
-            events = allEvents,
+            viewMode = ctrl.mode,
+            sourceFilter = ctrl.sourceFilter,
+            zoomScale = ctrl.zoom,
+            selectedDayOffset = ctrl.offset,
+            events = filteredEvents,
             dayEvents = forDay,
             dayTasks = tasksForDay,
             conflictingIds = ConflictDetector.findOverlappingIds(
-                forDay.map { ev ->
+                timedForDay.map { ev ->
                     val startMin = ev.startHour * 60
                     com.wateera.app.domain.engine.TimeSlot(ev.id, ev.epochDay, startMin, startMin + ev.durationMinutes)
                 }
             ),
-            eventDays = allEvents.map { it.epochDay }.toSet() + allTasks.mapNotNull { it.dueEpochDay }.toSet()
+            eventDays = counts.keys,
+            eventCountsByDay = counts
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarUiState())
 
     fun selectDayOffset(offset: Int) { _selectedDayOffset.value = offset }
+    fun shiftDays(delta: Int) { _selectedDayOffset.value += delta }
+    fun jumpToToday() { _selectedDayOffset.value = 0 }
     fun selectViewMode(mode: CalendarViewMode) { _viewMode.value = mode }
+    fun selectSourceFilter(filter: CalendarSourceFilter) { _sourceFilter.value = filter }
 
-    fun addEvent(title: String, location: String, moduleLabel: String, startHour: Int, durationMinutes: Int = 60) = viewModelScope.launch {
+    fun adjustZoom(factor: Float) {
+        _zoomScale.value = (_zoomScale.value * factor).coerceIn(0.68f, 2.2f)
+    }
+
+    fun zoomIn() { _zoomScale.value = (_zoomScale.value + 0.28f).coerceIn(0.68f, 2.2f) }
+    fun zoomOut() { _zoomScale.value = (_zoomScale.value - 0.28f).coerceIn(0.68f, 2.2f) }
+    fun resetZoom() { _zoomScale.value = 1.0f }
+
+    fun addEvent(title: String, location: String, moduleLabel: String, startHour: Int, durationMinutes: Int = 60, isAllDay: Boolean = false) = viewModelScope.launch {
         if (title.isBlank()) return@launch
-        val clampedHour = startHour.coerceIn(6, 22)
+        val clampedHour = if (isAllDay) 0 else startHour.coerceIn(5, 23)
         val epoch = LocalDate.now().plusDays(_selectedDayOffset.value.toLong()).toEpochDay()
-        val amPm = if (clampedHour < 12) "AM" else "PM"
-        val displayH = when { clampedHour == 0 -> 12; clampedHour > 12 -> clampedHour - 12; else -> clampedHour }
+        val display = if (isAllDay) {
+            "All day"
+        } else {
+            val amPm = if (clampedHour < 12) "AM" else "PM"
+            val displayH = when { clampedHour == 0 -> 12; clampedHour > 12 -> clampedHour - 12; else -> clampedHour }
+            String.format("%02d:00 %s · %dm", displayH, amPm, durationMinutes)
+        }
         calendarRepo.saveEvent(
             CalendarEventEntity(
                 title = title.trim(),
@@ -74,12 +114,19 @@ class CalendarViewModel @Inject constructor(
                 location = location.trim().ifBlank { "Local" },
                 epochDay = epoch,
                 startHour = clampedHour,
-                durationMinutes = durationMinutes.coerceIn(15, 240),
-                timeDisplay = String.format("%02d:00 %s · %dm", displayH, amPm, durationMinutes),
-                toneIndex = clampedHour % 3
+                durationMinutes = durationMinutes.coerceIn(15, 360),
+                timeDisplay = display,
+                toneIndex = (if (isAllDay) 1 else clampedHour) % 3
             )
         )
     }
 
     fun deleteEvent(eventId: String) = viewModelScope.launch { calendarRepo.deleteEvent(eventId) }
+
+    private data class Controls(
+        val offset: Int,
+        val mode: CalendarViewMode,
+        val sourceFilter: CalendarSourceFilter,
+        val zoom: Float
+    )
 }

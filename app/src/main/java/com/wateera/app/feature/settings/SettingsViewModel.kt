@@ -56,6 +56,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setUserName(name: String) = viewModelScope.launch { prefsStore.setUserName(name) }
     fun setUserEmail(email: String) = viewModelScope.launch { prefsStore.setUserEmail(email) }
+    fun setProfilePhotoPath(path: String) = viewModelScope.launch { prefsStore.setProfilePhotoPath(path) }
     fun toggleLanguage() = viewModelScope.launch { prefsStore.toggleLanguage() }
     fun cycleTheme() = viewModelScope.launch { prefsStore.cycleTheme() }
     fun setAccentPreset(presetId: String) = viewModelScope.launch { prefsStore.setAccentPreset(presetId) }

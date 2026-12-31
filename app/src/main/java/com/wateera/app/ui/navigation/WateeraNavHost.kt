@@ -171,7 +171,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
     }
 
     val colors = WateeraTheme.colors
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(colors.canvasBg).statusBarsPadding()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(colors.canvasBg).statusBarsPadding().imePadding()) {
         val useRail = maxWidth >= 600.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -189,11 +189,11 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                 }
             }
 
-            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 NavHost(
                     navController = navController,
                     startDestination = "today",
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxHeight().widthIn(max = WateeraTheme.metrics.maxContentWidth).fillMaxWidth(),
                     enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 10 } },
                     exitTransition = { fadeOut(tween(180)) },
                     popEnterTransition = { fadeIn(tween(200)) + slideInHorizontally(tween(220)) { -it / 10 } },

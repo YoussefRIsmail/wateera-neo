@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -238,4 +240,46 @@ fun WateeraColoredIconTile(icon: ImageVector, containerColor: Color, iconTint: C
             .then(if (look != WateeraAppLook.SOFT_MINIMAL) Modifier.border(1.25.dp, WateeraTheme.colors.inkOutline, RoundedCornerShape(radius)) else Modifier),
         contentAlignment = Alignment.Center
     ) { Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp)) }
+}
+
+
+@Composable
+fun WateeraUserAvatar(
+    photoPath: String,
+    size: Dp = 44.dp,
+    modifier: Modifier = Modifier
+) {
+    val colors = WateeraTheme.colors
+    val cleanPath = remember(photoPath) { photoPath.substringBefore("?t=").trim() }
+    val bitmap = remember(photoPath) {
+        if (cleanPath.isBlank()) null
+        else runCatching {
+            val f = java.io.File(cleanPath)
+            if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() else null
+        }.getOrNull()
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(colors.secondaryLilac)
+            .border(1.4.dp, colors.inkOutline, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = null,
+                tint = colors.onSecondaryLilac,
+                modifier = Modifier.size(size * 0.55f)
+            )
+        }
+    }
 }

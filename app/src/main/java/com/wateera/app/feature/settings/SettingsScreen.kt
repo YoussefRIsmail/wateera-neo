@@ -15,7 +15,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.text.style.TextOverflow
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.max
+import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +56,10 @@ import com.wateera.app.data.local.UserPrefs
 import com.wateera.app.data.work.WateeraBroadcastWorker
 import com.wateera.app.data.work.WateeraSyncWorker
 import kotlinx.coroutines.launch
+
+private enum class SettingsCategory {
+    ALL, APPEARANCE, CLOUD, ALERTS, MODULES, SYSTEM, SUPPORT
+}
 
 @Composable
 fun SettingsScreen(
@@ -415,22 +428,174 @@ fun SettingsScreen(
     val currentThemeInfo = remember(prefs.accentPreset) {
         WateeraThemeCatalog.firstOrNull { it.id.equals(prefs.accentPreset, ignoreCase = true) } ?: WateeraThemeCatalog.first()
     }
+    var selectedCategory by remember { mutableStateOf(SettingsCategory.ALL) }
+    val photoUpdatedMsg = stringResource(R.string.pref_profile_photo_updated)
+    val photoRemovedMsg = stringResource(R.string.pref_profile_photo_removed)
+    val photoErrorMsg = stringResource(R.string.pref_profile_photo_error)
+    val profilePhotoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val savedPath = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    saveProfileAvatarFromUri(context, uri)
+                }
+                if (savedPath != null) {
+                    viewModel.setProfilePhotoPath(savedPath)
+                    Toast.makeText(context, photoUpdatedMsg, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, photoErrorMsg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    val metrics = WateeraTheme.metrics
 
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(colors.canvasBg),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = metrics.horizontalPadding, end = metrics.horizontalPadding, top = 12.dp, bottom = 108.dp),
+        verticalArrangement = Arrangement.spacedBy(metrics.sectionSpacing)
     ) {
         item { WateeraScreenHeader(stringResource(R.string.nav_settings), onSearchClick = onOpenSearch, onNotificationClick = onOpenNotifications) }
 
+        // EXECUTIVE PROFILE & 1-TAP QUICK CONTROLS HERO CARD
+        item {
+            WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 22.dp) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.clickable { profilePhotoLauncher.launch("image/*") },
+                            contentAlignment = Alignment.BottomEnd
+                        ) {
+                            WateeraUserAvatar(
+                                photoPath = prefs.profilePhotoPath,
+                                size = 62.dp
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primaryEmerald)
+                                    .border(1.5.dp, colors.surfaceCard, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = colors.onPrimaryEmerald, modifier = Modifier.size(13.dp))
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = prefs.userName.ifBlank { stringResource(R.string.app_name) },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                WateeraPillBadge("v${BuildConfig.VERSION_NAME}", colors.darkPillBg, colors.darkPillText, bordered = false)
+                            }
+                            Text(
+                                text = googleProfile?.email ?: prefs.userEmail.ifBlank { stringResource(R.string.pref_profile_photo_desc) },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.pref_profile_photo_change),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.primaryEmerald,
+                                    modifier = Modifier.clickable { profilePhotoLauncher.launch("image/*") }
+                                )
+                                if (prefs.profilePhotoPath.isNotBlank()) {
+                                    Text("·", color = colors.textSecondary)
+                                    Text(
+                                        text = stringResource(R.string.pref_profile_photo_remove),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.dangerMuted,
+                                        modifier = Modifier.clickable {
+                                            runCatching { File(prefs.profilePhotoPath).delete() }
+                                            viewModel.setProfilePhotoPath("")
+                                            Toast.makeText(context, photoRemovedMsg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsQuickTile(
+                            icon = Icons.Rounded.Language,
+                            label = if (isArabic) "العربية" else "English",
+                            modifier = Modifier.weight(1f),
+                            onClick = viewModel::toggleLanguage
+                        )
+                        SettingsQuickTile(
+                            icon = Icons.Rounded.Contrast,
+                            label = WateeraLabelFormatter.formatThemeMode(prefs.themeMode, isArabic),
+                            modifier = Modifier.weight(1f),
+                            onClick = viewModel::cycleTheme
+                        )
+                        SettingsQuickTile(
+                            icon = Icons.Rounded.Palette,
+                            label = if (isArabic) currentThemeInfo.nameAr else currentThemeInfo.nameEn,
+                            modifier = Modifier.weight(1f),
+                            onClick = { showThemeGallery = true }
+                        )
+                    }
+                }
+            }
+        }
+
+        // HORIZONTAL CATEGORY FILTER TABS
+        item {
+            val categories = listOf(
+                SettingsCategory.ALL to stringResource(R.string.set_cat_all),
+                SettingsCategory.APPEARANCE to stringResource(R.string.set_cat_appearance),
+                SettingsCategory.CLOUD to stringResource(R.string.set_cat_cloud),
+                SettingsCategory.ALERTS to stringResource(R.string.set_cat_alerts),
+                SettingsCategory.MODULES to stringResource(R.string.set_cat_modules),
+                SettingsCategory.SYSTEM to stringResource(R.string.set_cat_system),
+                SettingsCategory.SUPPORT to stringResource(R.string.set_cat_support)
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                items(categories) { (cat, title) ->
+                    val active = selectedCategory == cat
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (active) colors.primaryEmerald else colors.surfaceCard,
+                        border = BorderStroke(1.dp, if (active) colors.primaryEmerald else colors.dividerSubtle),
+                        modifier = Modifier.clickable { selectedCategory = cat }
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = if (active) colors.onPrimaryEmerald else colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // GENERAL Section (matching 1000955917.jpg)
+        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.APPEARANCE) {
         item {
             WateeraPillBadge(stringResource(R.string.section_general), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     SetRow(Icons.Rounded.Person, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_display_name), stringResource(R.string.pref_display_name_desc), prefs.userName) { showNameDialog = true }
+                    HorizontalDivider(color = colors.dividerSubtle)
+                    SetRow(Icons.Rounded.AccountCircle, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_profile_photo), stringResource(R.string.pref_profile_photo_desc), stringResource(R.string.pref_profile_photo_change)) { profilePhotoLauncher.launch("image/*") }
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.Language, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_language), stringResource(R.string.pref_language_desc), if (isArabic) "العربية" else "English", viewModel::toggleLanguage)
                     HorizontalDivider(color = colors.dividerSubtle)
@@ -444,7 +609,10 @@ fun SettingsScreen(
             }
         }
 
+        }
+
         // GOOGLE CLOUD SYNC (100% Free Per-User Google Drive AppData)
+        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.CLOUD) {
         item {
             WateeraPillBadge(stringResource(R.string.section_google_cloud), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
@@ -623,7 +791,10 @@ fun SettingsScreen(
             }
         }
 
+        }
+
         // PERMISSIONS & NOTIFICATIONS HEALTH CENTER (Android 13–15 Runtime + Battery + Live Test)
+        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.ALERTS) {
         item {
             WateeraPillBadge(stringResource(R.string.section_permissions), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
@@ -700,7 +871,10 @@ fun SettingsScreen(
             }
         }
 
+        }
+
         // PREFERENCES Section (matching 1000955917.jpg)
+        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.MODULES) {
         item {
             WateeraPillBadge(stringResource(R.string.section_preferences), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
@@ -739,7 +913,10 @@ fun SettingsScreen(
             }
         }
 
+        }
+
         // SYSTEM Section (matching 1000955917.jpg)
+        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.SYSTEM) {
         item {
             WateeraPillBadge(stringResource(R.string.section_system), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
@@ -774,7 +951,10 @@ fun SettingsScreen(
                 }
             }
         }
+        }
+
         // SUPPORT & CUSTOM REQUESTS Section
+        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.SUPPORT) {
         item {
             val supportCopiedMsg = stringResource(R.string.support_copied_toast)
             WateeraPillBadge(stringResource(R.string.section_support_dev), colors.brandGold, androidx.compose.ui.graphics.Color(0xFF1A152E), bordered = false)
@@ -822,6 +1002,7 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
         }
     }
         WateeraProcessingOverlay(visible = driveBusy, message = processingLabel.ifBlank { processingDriveMsg })
@@ -949,3 +1130,67 @@ private fun SetSwitch(icon: ImageVector, tileBg: Color, tileTint: Color, title: 
         Switch(checked = checked, onCheckedChange = onCheckedChange, colors = SwitchDefaults.colors(checkedTrackColor = colors.primaryEmerald))
     }
 }
+
+
+@Composable
+private fun SettingsQuickTile(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val colors = WateeraTheme.colors
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = colors.surfaceCard,
+        border = BorderStroke(1.dp, colors.dividerSubtle),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+private fun saveProfileAvatarFromUri(context: Context, uri: Uri): String? = runCatching {
+    val original = context.contentResolver.openInputStream(uri)?.use { stream ->
+        BitmapFactory.decodeStream(stream)
+    } ?: return null
+    val maxDim = 512
+    val longest = max(original.width, original.height)
+    val scaled = if (longest > maxDim && longest > 0) {
+        val ratio = maxDim.toFloat() / longest.toFloat()
+        Bitmap.createScaledBitmap(
+            original,
+            (original.width * ratio).roundToInt().coerceAtLeast(1),
+            (original.height * ratio).roundToInt().coerceAtLeast(1),
+            true
+        )
+    } else {
+        original
+    }
+    context.filesDir.listFiles()?.forEach { f ->
+        if (f.name.startsWith("wateera_profile_avatar")) {
+            runCatching { f.delete() }
+        }
+    }
+    val outFile = File(context.filesDir, "wateera_profile_avatar_${System.currentTimeMillis()}.jpg")
+    FileOutputStream(outFile).use { fos ->
+        scaled.compress(Bitmap.CompressFormat.JPEG, 90, fos)
+    }
+    if (scaled !== original) original.recycle()
+    scaled.recycle()
+    outFile.absolutePath
+}.getOrNull()

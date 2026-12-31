@@ -15,6 +15,7 @@ private val Context.wateeraDataStore by preferencesDataStore(name = "wateera_pre
 data class UserPrefs(
     val userName: String = "",
     val userEmail: String = "",
+    val profilePhotoPath: String = "",
     val lastBroadcastId: String = "",
     val languageCode: String = "ar",
     val themeMode: String = "SYSTEM",
@@ -54,6 +55,7 @@ class UserPreferencesStore @Inject constructor(
     private object Keys {
         val USER_NAME = stringPreferencesKey("user_name")
         val USER_EMAIL = stringPreferencesKey("user_email")
+        val PROFILE_PHOTO = stringPreferencesKey("profile_photo_path")
         val LAST_BROADCAST_ID = stringPreferencesKey("last_broadcast_id")
         val LANGUAGE = stringPreferencesKey("language_code")
         val THEME = stringPreferencesKey("theme_mode")
@@ -87,6 +89,7 @@ class UserPreferencesStore @Inject constructor(
         UserPrefs(
             userName = p[Keys.USER_NAME] ?: "",
             userEmail = p[Keys.USER_EMAIL] ?: "",
+            profilePhotoPath = p[Keys.PROFILE_PHOTO] ?: "",
             lastBroadcastId = p[Keys.LAST_BROADCAST_ID] ?: "",
             languageCode = p[Keys.LANGUAGE] ?: "ar",
             themeMode = p[Keys.THEME] ?: "SYSTEM",
@@ -119,6 +122,7 @@ class UserPreferencesStore @Inject constructor(
 
     suspend fun setUserName(name: String) { context.wateeraDataStore.edit { it[Keys.USER_NAME] = name.trim() } }
     suspend fun setUserEmail(email: String) { context.wateeraDataStore.edit { it[Keys.USER_EMAIL] = email.trim().lowercase() } }
+    suspend fun setProfilePhotoPath(path: String) { context.wateeraDataStore.edit { it[Keys.PROFILE_PHOTO] = path.trim() } }
     suspend fun setLastBroadcastId(id: String) { context.wateeraDataStore.edit { it[Keys.LAST_BROADCAST_ID] = id } }
     suspend fun toggleLanguage() { context.wateeraDataStore.edit { it[Keys.LANGUAGE] = if ((it[Keys.LANGUAGE] ?: "ar") == "ar") "en" else "ar" } }
     suspend fun cycleTheme() { context.wateeraDataStore.edit { it[Keys.THEME] = when (it[Keys.THEME] ?: "SYSTEM") { "SYSTEM" -> "LIGHT"; "LIGHT" -> "DARK"; else -> "SYSTEM" } } }

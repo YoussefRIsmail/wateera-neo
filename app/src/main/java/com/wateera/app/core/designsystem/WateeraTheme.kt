@@ -1,5 +1,12 @@
 package com.wateera.app.core.designsystem
 
+import android.app.Activity
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -63,7 +70,20 @@ enum class WateeraAppLook(
 val LocalWateeraColors = staticCompositionLocalOf { LightWateeraColors }
 val LocalWateeraLook = staticCompositionLocalOf { WateeraAppLook.TACTILE_EDITORIAL }
 
+
+data class WateeraResponsiveMetrics(
+    val horizontalPadding: Dp = 16.dp,
+    val sectionSpacing: Dp = 14.dp,
+    val maxContentWidth: Dp = 760.dp,
+    val isCompact: Boolean = false,
+    val isExpanded: Boolean = false
+)
+
+val LocalWateeraMetrics = staticCompositionLocalOf { WateeraResponsiveMetrics() }
+
 object WateeraTheme {
+    val metrics: WateeraResponsiveMetrics
+        @Composable get() = LocalWateeraMetrics.current
     val colors: WateeraExtendedColors
         @Composable get() = LocalWateeraColors.current
     val look: WateeraAppLook
@@ -111,11 +131,31 @@ fun WateeraAppTheme(
             )
         }
     }
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !useDark
+                controller.isAppearanceLightNavigationBars = !useDark
+            }
+        }
+    }
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val responsive = remember(screenWidthDp) {
+        when {
+            screenWidthDp < 370 -> WateeraResponsiveMetrics(horizontalPadding = 12.dp, sectionSpacing = 10.dp, maxContentWidth = 600.dp, isCompact = true, isExpanded = false)
+            screenWidthDp >= 600 -> WateeraResponsiveMetrics(horizontalPadding = 24.dp, sectionSpacing = 16.dp, maxContentWidth = 780.dp, isCompact = false, isExpanded = true)
+            else -> WateeraResponsiveMetrics(horizontalPadding = 16.dp, sectionSpacing = 14.dp, maxContentWidth = 680.dp, isCompact = false, isExpanded = false)
+        }
+    }
     val typography = remember { wateeraTypography() }
     val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(
         LocalWateeraColors provides extended,
         LocalWateeraLook provides resolvedLook,
+        LocalWateeraMetrics provides responsive,
         LocalLayoutDirection provides layoutDirection
     ) {
         MaterialTheme(colorScheme = m3Scheme, typography = typography, content = content)

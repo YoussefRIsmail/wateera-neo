@@ -294,8 +294,8 @@
     <string name="admin_publish_failed">Failed to publish broadcast</string>
     <string name="life_hub_shortcut_desc">Notes, Projects, Goals, Routines, Resources &amp; Finance</string>
     <string name="action_open">Open</string>
-    <string name="smart_exit_message_count">You still have %1$d pending tasks for today. Would you like to back up to Google Drive or exit Wateera?</string>
-    <string name="smart_exit_message_done">All caught up for today! Would you like to back up your data before leaving Wateera?</string>
+    <string name="smart_exit_message_count">You still have %1$d pending tasks for today. Are you sure you want to exit Wateera?</string>
+    <string name="smart_exit_message_done">All caught up for today! Would you like to close Wateera now?</string>
 
     <string name="channel_reminders_name">Wateera Reminders</string>
     <string name="channel_reminders_desc">Task and schedule reminders from Wateera</string>
@@ -343,4 +343,7 @@
 
     <string name="pref_app_look_title">App Visual Look</string>
     <string name="pref_app_look_desc">Switch overall visual style without changing any features</string>
+
+    <string name="drive_auto_sync_title">Automatic Drive Sync</string>
+    <string name="drive_auto_sync_desc">Back up automatically to your Google Drive every 24h on Wi-Fi</string>
 </resources>

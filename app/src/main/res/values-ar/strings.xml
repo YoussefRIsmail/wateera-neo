@@ -294,8 +294,8 @@
     <string name="admin_publish_failed">تعذر نشر الإشعار</string>
     <string name="life_hub_shortcut_desc">الملاحظات، المشاريع، الأهداف، الروتين، المراجع والمالية</string>
     <string name="action_open">فتح</string>
-    <string name="smart_exit_message_count">لديك %1$d مهام متبقية اليوم. هل تود أخذ نسخة احتياطية على Google Drive أم الخروج الآن؟</string>
-    <string name="smart_exit_message_done">أنجزت مهامك اليوم! هل تود حفظ نسخة احتياطية قبل مغادرة وتيرة؟</string>
+    <string name="smart_exit_message_count">لديك %1$d مهام متبقية اليوم. هل أنت متأكد من رغبتك في الخروج الآن؟</string>
+    <string name="smart_exit_message_done">أنجزت مهامك اليوم! هل تريد إغلاق وتيرة الآن؟</string>
 
     <string name="channel_reminders_name">تذكيرات وتيرة</string>
     <string name="channel_reminders_desc">تنبيهات المهام والمواعيد اليومية من تطبيق وتيرة</string>
@@ -343,4 +343,7 @@
 
     <string name="pref_app_look_title">مظهر وتصميم الواجهة</string>
     <string name="pref_app_look_desc">تغيير الشكل البصري للتطبيق بالكامل دون التأثير على أي وظيفة</string>
+
+    <string name="drive_auto_sync_title">مزامنة تلقائية مع Google Drive</string>
+    <string name="drive_auto_sync_desc">رفع نسخة احتياطية تلقائياً إلى حسابك كل 24 ساعة عند توفر الإنترنت</string>
 </resources>

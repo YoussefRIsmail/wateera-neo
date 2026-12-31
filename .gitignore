@@ -9,8 +9,17 @@
 .cxx/
 .DS_Store
 Thumbs.db
+*.apk
+*.aab
+*.apks
+*.zip
+*.tar.gz
+*.db
+*.sqlite
+runs/
+results/
 
-# STRICT SECURITY: NEVER COMMIT SECRETS OR SIGNING KEYS
+# STRICT SECURITY: NEVER COMMIT SECRETS, TOKENS, OR SIGNING KEYS
 local.properties
 keystore.properties
 signing.properties
@@ -23,7 +32,6 @@ signing.properties
 *.crt
 .env
 .env.*
-!.env.example
 google-services.json
 firebase-adminsdk*.json
 service-account*.json

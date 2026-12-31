@@ -25,7 +25,8 @@ data class UserPrefs(
     val biometricLockEnabled: Boolean = false,
     val financeModuleEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
-    val autoCheckUpdates: Boolean = true
+    val autoCheckUpdates: Boolean = true,
+    val autoDriveBackup: Boolean = false
 )
 
 @Singleton
@@ -45,6 +46,7 @@ class UserPreferencesStore @Inject constructor(
         val FINANCE = booleanPreferencesKey("finance_enabled")
         val ONBOARDING = booleanPreferencesKey("onboarding_completed")
         val AUTO_UPDATE = booleanPreferencesKey("auto_check_updates")
+        val AUTO_DRIVE_BACKUP = booleanPreferencesKey("auto_drive_backup")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.wateeraDataStore.data.map { p ->
@@ -60,7 +62,8 @@ class UserPreferencesStore @Inject constructor(
             biometricLockEnabled = p[Keys.BIOMETRIC] ?: false,
             financeModuleEnabled = p[Keys.FINANCE] ?: false,
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
-            autoCheckUpdates = p[Keys.AUTO_UPDATE] ?: true
+            autoCheckUpdates = p[Keys.AUTO_UPDATE] ?: true,
+            autoDriveBackup = p[Keys.AUTO_DRIVE_BACKUP] ?: false
         )
     }
 
@@ -81,4 +84,5 @@ class UserPreferencesStore @Inject constructor(
     suspend fun setFinanceEnabled(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.FINANCE] = enabled } }
     suspend fun completeOnboarding() { context.wateeraDataStore.edit { it[Keys.ONBOARDING] = true } }
     suspend fun setAutoCheckUpdates(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.AUTO_UPDATE] = enabled } }
+    suspend fun setAutoDriveBackup(enabled: Boolean) { context.wateeraDataStore.edit { it[Keys.AUTO_DRIVE_BACKUP] = enabled } }
 }

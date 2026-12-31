@@ -503,6 +503,25 @@ fun SettingsScreen(
                                 filled = false
                             )
                         }
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.drive_auto_sync_title), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(stringResource(R.string.drive_auto_sync_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            }
+                            Switch(
+                                checked = prefs.autoDriveBackup,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setAutoDriveBackup(enabled)
+                                    WateeraSyncWorker.setAutoDriveSyncEnabled(context, enabled)
+                                },
+                                colors = SwitchDefaults.colors(checkedTrackColor = colors.primaryEmerald)
+                            )
+                        }
                         TextButton(onClick = { showSmartSignOutDialog = true }) { Text(stringResource(R.string.google_btn_signout), color = colors.dangerMuted) }
                     }
                 }

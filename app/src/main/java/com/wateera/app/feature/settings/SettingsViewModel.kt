@@ -53,6 +53,7 @@ class SettingsViewModel @Inject constructor(
     fun cycleTheme() = viewModelScope.launch { prefsStore.cycleTheme() }
     fun setAccentPreset(presetId: String) = viewModelScope.launch { prefsStore.setAccentPreset(presetId) }
     fun setAppLook(lookId: String) = viewModelScope.launch { prefsStore.setAppLook(lookId) }
+    fun setAutoDriveBackup(enabled: Boolean) = viewModelScope.launch { prefsStore.setAutoDriveBackup(enabled) }
     fun cycleAccent() = viewModelScope.launch { prefsStore.cycleAccent() }
     fun setDualHijri(enabled: Boolean) = viewModelScope.launch { prefsStore.setDualHijri(enabled) }
     fun setBiometricLock(enabled: Boolean) = viewModelScope.launch { prefsStore.setBiometricLock(enabled) }

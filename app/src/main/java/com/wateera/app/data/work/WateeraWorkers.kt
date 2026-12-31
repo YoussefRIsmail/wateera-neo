@@ -108,10 +108,25 @@ class WateeraSyncWorker(appContext: Context, params: WorkerParameters) : Worker(
     override fun doWork(): Result = Result.success()
 
     companion object {
+        private const val PERIODIC_DRIVE_WORK = "wateera_auto_drive_sync"
+
         fun enqueueNow(context: Context) {
             val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val req = OneTimeWorkRequestBuilder<WateeraSyncWorker>().setConstraints(constraints).build()
             WorkManager.getInstance(context).enqueueUniqueWork("wateera_sync", ExistingWorkPolicy.KEEP, req)
+        }
+
+        fun setAutoDriveSyncEnabled(context: Context, enabled: Boolean) {
+            val wm = WorkManager.getInstance(context)
+            if (enabled) {
+                val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                val req = PeriodicWorkRequestBuilder<WateeraSyncWorker>(24, TimeUnit.HOURS)
+                    .setConstraints(constraints)
+                    .build()
+                wm.enqueueUniquePeriodicWork(PERIODIC_DRIVE_WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
+            } else {
+                wm.cancelUniqueWork(PERIODIC_DRIVE_WORK)
+            }
         }
     }
 }

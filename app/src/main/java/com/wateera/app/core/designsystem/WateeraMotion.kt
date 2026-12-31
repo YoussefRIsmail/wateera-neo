@@ -9,7 +9,18 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -138,7 +149,7 @@ fun WateeraPaperSurface(
 }
 
 /**
- * Smooth animated 3-dot wave loader used inside processing overlays and buttons.
+ * Smooth animated 3-dot wave loader used in subtle footers and boot animations.
  */
 @Composable
 fun WateeraPulseDots(modifier: Modifier = Modifier) {
@@ -167,7 +178,81 @@ fun WateeraPulseDots(modifier: Modifier = Modifier) {
 }
 
 /**
- * Reusable animated processing overlay shown during Cloud Backup/Restore, Multi-Format Export, or Admin Broadcast publishing.
+ * Premium dual-orbital animated spinner with breathing center emblem for Cloud Sync, Export, and Publishing.
+ */
+@Composable
+fun WateeraOrbitalLoader(modifier: Modifier = Modifier) {
+    val colors = WateeraTheme.colors
+    val infinite = rememberInfiniteTransition(label = "orbitalLoader")
+    val outerAngle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart),
+        label = "outerAngle"
+    )
+    val innerAngle by infinite.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(tween(950, easing = LinearEasing), RepeatMode.Restart),
+        label = "innerAngle"
+    )
+    val iconPulse by infinite.animateFloat(
+        initialValue = 0.90f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(tween(750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "iconPulse"
+    )
+
+    Box(modifier = modifier.size(68.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val outerStroke = 4.dp.toPx()
+            val innerInset = 10.dp.toPx()
+            val innerStroke = 3.dp.toPx()
+
+            drawArc(
+                color = colors.surfaceMintTint,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = outerStroke)
+            )
+            drawArc(
+                color = colors.primaryEmerald,
+                startAngle = outerAngle,
+                sweepAngle = 115f,
+                useCenter = false,
+                style = Stroke(width = outerStroke, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = colors.onSecondaryLilac,
+                startAngle = innerAngle,
+                sweepAngle = 95f,
+                useCenter = false,
+                topLeft = Offset(innerInset, innerInset),
+                size = Size(size.width - innerInset * 2, size.height - innerInset * 2),
+                style = Stroke(width = innerStroke, cap = StrokeCap.Round)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .scale(iconPulse)
+                .clip(CircleShape)
+                .background(colors.surfaceMintTint),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CloudSync,
+                contentDescription = null,
+                tint = colors.primaryEmerald,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Perfectly centered, RTL/LTR-symmetrical processing overlay with dual-orbital animation and shimmer bar.
  */
 @Composable
 fun WateeraProcessingOverlay(
@@ -176,35 +261,69 @@ fun WateeraProcessingOverlay(
     modifier: Modifier = Modifier
 ) {
     val colors = WateeraTheme.colors
+    val infinite = rememberInfiniteTransition(label = "shimmerBar")
+    val barProgress by infinite.animateFloat(
+        initialValue = 0.15f,
+        targetValue = 0.92f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "barProgress"
+    )
+
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f, animationSpec = tween(200)),
+        enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.92f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)),
         exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.94f, animationSpec = tween(160)),
         modifier = modifier
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF162321).copy(alpha = 0.42f)),
+                .background(Color(0xFF162321).copy(alpha = 0.46f))
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) {},
             contentAlignment = Alignment.Center
         ) {
             WateeraOutlinedCard(
                 containerColor = colors.surfaceCard,
-                cornerRadius = 22.dp,
-                modifier = Modifier.padding(horizontal = 36.dp)
+                cornerRadius = 24.dp,
+                modifier = Modifier
+                    .widthIn(min = 248.dp, max = 304.dp)
+                    .padding(horizontal = 24.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    WateeraPulseDots()
+                    WateeraOrbitalLoader()
                     Text(
                         text = message,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
+                        color = colors.textPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.72f)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceMintTint),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(barProgress)
+                                .clip(CircleShape)
+                                .background(colors.primaryEmerald)
+                        )
+                    }
                 }
             }
         }

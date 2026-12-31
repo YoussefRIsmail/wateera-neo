@@ -75,13 +75,8 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                 }
             },
             dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { showSmartExitDialog = false; navController.navigate("settings") }) {
-                        Text(stringResource(R.string.smart_exit_backup_first))
-                    }
-                    TextButton(onClick = { showSmartExitDialog = false }) {
-                        Text(stringResource(R.string.smart_exit_stay))
-                    }
+                TextButton(onClick = { showSmartExitDialog = false }) {
+                    Text(stringResource(R.string.smart_exit_stay))
                 }
             }
         )

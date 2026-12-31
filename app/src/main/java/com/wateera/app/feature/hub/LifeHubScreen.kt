@@ -96,7 +96,7 @@ fun LifeHubScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {

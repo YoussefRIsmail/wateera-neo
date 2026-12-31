@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
 import com.wateera.app.data.local.UserPrefs
+import java.time.LocalDate
 
 @Composable
 fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolean) -> Unit = {}, onOpenSearch: () -> Unit = {}, onOpenNotifications: () -> Unit = {}, viewModel: InsightsViewModel = hiltViewModel()) {
@@ -55,6 +56,50 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { WateeraScreenHeader(stringResource(R.string.nav_insights), onSearchClick = onOpenSearch, onNotificationClick = onOpenNotifications) }
+
+        // Month Day Progress Bar + Attention Needed Smart Banner (inspired by calm editorial analytics)
+        item {
+            val today = remember { LocalDate.now() }
+            val dayOfMonth = today.dayOfMonth
+            val monthLength = today.lengthOfMonth()
+            val monthProgress = (dayOfMonth.toFloat() / monthLength.toFloat()).coerceIn(0f, 1f)
+            val weakestHabit = remember(state.habits) { state.habits.minByOrNull { it.currentStreak } }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                WateeraOutlinedCard(cornerRadius = 16.dp) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(R.string.insights_day_of_month, dayOfMonth, monthLength),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
+                        )
+                        LinearProgressIndicator(
+                            progress = { monthProgress },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            color = colors.primaryEmerald,
+                            trackColor = colors.dividerSubtle
+                        )
+                    }
+                }
+                if (weakestHabit != null && !weakestHabit.doneToday) {
+                    WateeraOutlinedCard(containerColor = colors.secondaryLilac, cornerRadius = 16.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = colors.onSecondaryLilac, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = stringResource(R.string.insights_needs_attention, weakestHabit.habit.title),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

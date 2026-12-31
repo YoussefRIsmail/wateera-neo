@@ -25,7 +25,7 @@ fun TrashArchiveScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltVi
     val list = if (tab == 0) stats.archivedTasks else stats.deletedTasks
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

@@ -55,7 +55,7 @@ fun QuickCaptureScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.canvasBg)
+            
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -137,7 +137,7 @@ fun EditItemScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.canvasBg)
+            
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)

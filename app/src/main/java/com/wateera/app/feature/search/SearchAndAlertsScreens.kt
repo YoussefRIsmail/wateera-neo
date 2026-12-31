@@ -98,7 +98,7 @@ fun GlobalSearchScreen(
     val types = listOf("ALL", "TASK", "EVENT", "HABIT", "PROJECT", "GOAL", "NOTE", "RESOURCE")
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -161,7 +161,7 @@ fun NotificationsScreen(
     val adminMessages = remember { com.wateera.app.core.notifications.AdminBroadcastManager.getInboxMessages(context) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.canvasBg),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

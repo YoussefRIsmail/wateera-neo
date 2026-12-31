@@ -8,7 +8,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -432,6 +434,9 @@ fun SettingsScreen(
     var showReadyPacksDialog by remember { mutableStateOf(false) }
     var showHelpCenterDialog by remember { mutableStateOf(false) }
     var supportExpanded by remember { mutableStateOf(false) }
+    BackHandler(enabled = selectedCategory != SettingsCategory.ALL) {
+        selectedCategory = SettingsCategory.ALL
+    }
     val photoUpdatedMsg = stringResource(R.string.pref_profile_photo_updated)
     val photoRemovedMsg = stringResource(R.string.pref_profile_photo_removed)
     val photoErrorMsg = stringResource(R.string.pref_profile_photo_error)
@@ -557,40 +562,105 @@ fun SettingsScreen(
             }
         }
 
-        // HORIZONTAL CATEGORY FILTER TABS
-        item {
-            val categories = listOf(
-                SettingsCategory.ALL to stringResource(R.string.set_cat_all),
-                SettingsCategory.APPEARANCE to stringResource(R.string.set_cat_appearance),
-                SettingsCategory.CLOUD to stringResource(R.string.set_cat_cloud),
-                SettingsCategory.ALERTS to stringResource(R.string.set_cat_alerts),
-                SettingsCategory.MODULES to stringResource(R.string.set_cat_modules),
-                SettingsCategory.SYSTEM to stringResource(R.string.set_cat_system),
-                SettingsCategory.SUPPORT to stringResource(R.string.set_cat_support)
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                items(categories) { (cat, title) ->
-                    val active = selectedCategory == cat
+        // TRUE DRILL-DOWN EXECUTIVE SETTINGS MENU (Root vs Focused Sub-Page)
+        if (selectedCategory == SettingsCategory.ALL) {
+            item {
+                WateeraOutlinedCard(cornerRadius = 20.dp) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        SetRow(
+                            Icons.Rounded.Palette,
+                            colors.surfaceMintTint,
+                            colors.primaryEmerald,
+                            stringResource(R.string.set_sub_appearance),
+                            "${if (isArabic) currentThemeInfo.nameAr else currentThemeInfo.nameEn} · ${WateeraLabelFormatter.formatThemeMode(prefs.themeMode, isArabic)}",
+                            ""
+                        ) { selectedCategory = SettingsCategory.APPEARANCE }
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        SetRow(
+                            Icons.Rounded.CloudDone,
+                            colors.tertiaryLime,
+                            colors.onTertiaryLime,
+                            stringResource(R.string.set_sub_data),
+                            googleProfile?.email ?: stringResource(R.string.set_sub_data_desc),
+                            ""
+                        ) { selectedCategory = SettingsCategory.CLOUD }
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        SetRow(
+                            Icons.Rounded.NotificationsActive,
+                            colors.secondaryLilac,
+                            colors.onSecondaryLilac,
+                            stringResource(R.string.set_sub_tasks),
+                            stringResource(R.string.set_sub_tasks_desc),
+                            ""
+                        ) { selectedCategory = SettingsCategory.ALERTS }
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        SetRow(
+                            Icons.Rounded.Widgets,
+                            colors.surfaceMintTint,
+                            colors.primaryEmerald,
+                            stringResource(R.string.set_sub_prayer),
+                            stringResource(R.string.set_sub_prayer_desc),
+                            ""
+                        ) { selectedCategory = SettingsCategory.MODULES }
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        SetRow(
+                            Icons.Rounded.Security,
+                            colors.secondaryLilac,
+                            colors.onSecondaryLilac,
+                            stringResource(R.string.set_sub_system),
+                            "v${BuildConfig.VERSION_NAME} · ${stringResource(R.string.set_sub_system_desc)}",
+                            ""
+                        ) { selectedCategory = SettingsCategory.SYSTEM }
+                        HorizontalDivider(color = colors.dividerSubtle)
+                        SetRow(
+                            Icons.Rounded.Inventory2,
+                            colors.tertiaryLime,
+                            colors.onTertiaryLime,
+                            stringResource(R.string.set_sub_archive),
+                            stringResource(R.string.trash_archive_desc, stats.archivedTasks.size, stats.deletedTasks.size),
+                            ""
+                        ) { onOpenTrash() }
+                    }
+                }
+            }
+        } else {
+            item {
+                val (subTitle, subDesc) = when (selectedCategory) {
+                    SettingsCategory.APPEARANCE -> stringResource(R.string.set_sub_appearance) to stringResource(R.string.set_sub_appearance_desc)
+                    SettingsCategory.CLOUD -> stringResource(R.string.set_sub_data) to stringResource(R.string.set_sub_data_desc)
+                    SettingsCategory.ALERTS -> stringResource(R.string.set_sub_tasks) to stringResource(R.string.set_sub_tasks_desc)
+                    SettingsCategory.MODULES -> stringResource(R.string.set_sub_prayer) to stringResource(R.string.set_sub_prayer_desc)
+                    SettingsCategory.SYSTEM -> stringResource(R.string.set_sub_system) to stringResource(R.string.set_sub_system_desc)
+                    else -> stringResource(R.string.nav_settings) to ""
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (active) colors.primaryEmerald else colors.surfaceCard,
-                        border = BorderStroke(1.dp, if (active) colors.primaryEmerald else colors.dividerSubtle),
-                        modifier = Modifier.clickable { selectedCategory = cat }
+                        onClick = { selectedCategory = SettingsCategory.ALL },
+                        shape = CircleShape,
+                        color = colors.surfaceCard,
+                        border = BorderStroke(1.dp, colors.dividerSubtle),
+                        modifier = Modifier.size(38.dp)
                     ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) colors.onPrimaryEmerald else colors.textPrimary,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(subTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                        if (subDesc.isNotBlank()) {
+                            Text(subDesc, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
                     }
                 }
             }
         }
 
         // GENERAL Section (matching 1000955917.jpg)
-        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.APPEARANCE) {
+        if (selectedCategory == SettingsCategory.APPEARANCE) {
         item {
             WateeraPillBadge(stringResource(R.string.section_general), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
@@ -650,7 +720,7 @@ fun SettingsScreen(
         }
 
         // GOOGLE CLOUD SYNC (100% Free Per-User Google Drive AppData)
-        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.CLOUD) {
+        if (selectedCategory == SettingsCategory.CLOUD) {
         item {
             WateeraPillBadge(stringResource(R.string.section_google_cloud), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
@@ -832,12 +902,14 @@ fun SettingsScreen(
         }
 
         // PERMISSIONS & NOTIFICATIONS HEALTH CENTER (Android 13–15 Runtime + Battery + Live Test)
-        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.ALERTS) {
+        if (selectedCategory == SettingsCategory.ALERTS) {
         item {
             WateeraPillBadge(stringResource(R.string.section_permissions), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    SetRow(Icons.Rounded.AutoAwesome, colors.brandGold, Color(0xFF18222D), stringResource(R.string.pref_ready_packs_title), stringResource(R.string.pref_ready_packs_desc), stringResource(R.string.action_open)) { showReadyPacksDialog = true }
+                    HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(
                         Icons.Rounded.NotificationsActive,
                         colors.primaryEmerald,
@@ -912,7 +984,7 @@ fun SettingsScreen(
         }
 
         // PREFERENCES Section (matching 1000955917.jpg)
-        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.MODULES) {
+        if (selectedCategory == SettingsCategory.MODULES) {
         item {
             WateeraPillBadge(stringResource(R.string.section_preferences), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
@@ -956,7 +1028,7 @@ fun SettingsScreen(
         }
 
         // SYSTEM Section (matching 1000955917.jpg)
-        if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.SYSTEM) {
+        if (selectedCategory == SettingsCategory.SYSTEM) {
         item {
             WateeraPillBadge(stringResource(R.string.section_system), colors.darkPillBg, colors.darkPillText, bordered = false)
             Spacer(Modifier.height(8.dp))
@@ -999,15 +1071,22 @@ fun SettingsScreen(
             val supportCopiedMsg = stringResource(R.string.support_copied_toast)
             WateeraPillBadge(stringResource(R.string.section_support_dev), colors.brandGold, androidx.compose.ui.graphics.Color(0xFF1A152E), bordered = false)
             Spacer(Modifier.height(8.dp))
-            WateeraOutlinedCard(containerColor = colors.secondaryLilac, cornerRadius = 18.dp) {
+            WateeraOutlinedCard(containerColor = colors.secondaryLilac, cornerRadius = 18.dp, onClick = { supportExpanded = !supportExpanded }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         WateeraColoredIconTile(Icons.Rounded.VolunteerActivism, colors.brandGold, androidx.compose.ui.graphics.Color(0xFF1A152E), 40.dp)
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.support_card_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                            Text(stringResource(R.string.support_phone_display), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = colors.onSecondaryLilac)
+                            Text(
+                                text = if (supportExpanded) stringResource(R.string.support_phone_display) else stringResource(R.string.support_tap_expand),
+                                style = if (supportExpanded) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodySmall,
+                                fontWeight = if (supportExpanded) FontWeight.ExtraBold else FontWeight.Normal,
+                                color = colors.onSecondaryLilac
+                            )
                         }
+                        Icon(if (supportExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = colors.onSecondaryLilac)
                     }
+                    if (supportExpanded) {
                     Text(stringResource(R.string.support_card_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WateeraPillButton(
@@ -1039,6 +1118,7 @@ fun SettingsScreen(
                         Icon(Icons.Rounded.Email, null, tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("${stringResource(R.string.support_btn_email)}: yousefzaky25@outlook.com", color = colors.primaryEmerald, style = MaterialTheme.typography.labelMedium)
+                    }
                     }
                 }
             }

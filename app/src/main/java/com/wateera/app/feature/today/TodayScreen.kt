@@ -70,19 +70,63 @@ fun TodayScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Screenshot 1 Top Header: Avatar + Greeting/Name + Search & Notification circle buttons
+        // Unified Calm Editorial Top Bar (• Wateera | Pill Search | Notifications | Avatar)
         item {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                    WateeraUserAvatar(photoPath = prefs.profilePhotoPath, size = 44.dp)
-                    Column {
-                        Text(stringResource(R.string.good_morning), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        Text(prefs.userName.ifBlank { stringResource(R.string.guest_display_name) }, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val hourNow = remember { LocalTime.now().hour }
+            val greetingRes = when (hourNow) {
+                in 5..11 -> R.string.good_morning
+                in 12..16 -> R.string.greeting_afternoon
+                else -> R.string.greeting_evening
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(colors.brandGold))
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colors.primaryEmerald,
+                            maxLines = 1
+                        )
                     }
+                    Surface(
+                        onClick = onOpenSearch,
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.surfaceCard,
+                        border = BorderStroke(1.dp, colors.dividerSubtle)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = stringResource(R.string.search_placeholder_short),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    WateeraIconCircleButton(Icons.Rounded.NotificationsNone, stringResource(R.string.notifications_title), onOpenNotifications, size = 40.dp)
+                    WateeraUserAvatar(photoPath = prefs.profilePhotoPath, size = 40.dp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WateeraIconCircleButton(Icons.Rounded.Search, stringResource(R.string.search_title), onOpenSearch)
-                    WateeraIconCircleButton(Icons.Rounded.NotificationsNone, stringResource(R.string.notifications_title), onOpenNotifications)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "${stringResource(greetingRes)}، ${prefs.userName.ifBlank { stringResource(R.string.guest_display_name) }}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -114,6 +158,7 @@ fun TodayScreen(
                 val nextPair = remember(schedule, nowTime) { schedule.nextPrayer(nowTime) }
                 val countdown = remember(schedule, nowTime) { schedule.formatMinutesUntil(nowTime) }
                 val timeFmt = remember { DateTimeFormatter.ofPattern("h:mm") }
+                fun fmtPrayer(t: LocalTime): String { val base = t.format(timeFmt); val suf = if (t.hour < 12) (if (isArabic) " ص" else " AM") else (if (isArabic) " م" else " PM"); return base + suf }
                 val prayerRows = listOf(
                     Triple("FAJR", if (isArabic) "الفجر" else "Fajr", schedule.fajr),
                     Triple("DHUHR", if (isArabic) "الظهر" else "Dhuhr", schedule.dhuhr),
@@ -134,7 +179,7 @@ fun TodayScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "$nextLabel  ${nextPair.second.format(timeFmt)}",
+                                text = "$nextLabel  ${fmtPrayer(nextPair.second)}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary
@@ -201,6 +246,59 @@ fun TodayScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Calm Daily Progress Ring Card ("إنجاز اليوم")
+        item {
+            val doneCount = state.completedDaily
+            val totalCount = state.totalDaily.coerceAtLeast(1)
+            val pct = ((doneCount.toFloat() / totalCount.toFloat()) * 100f).toInt().coerceIn(0, 100)
+            WateeraOutlinedCard(cornerRadius = 18.dp, onClick = onOpenInsights) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(R.string.today_progress_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textSecondary
+                        )
+                        Text(
+                            text = stringResource(R.string.today_progress_of, doneCount, totalCount),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary
+                        )
+                    }
+                    Box(modifier = Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokeW = 5.dp.toPx()
+                            drawArc(
+                                color = colors.dividerSubtle,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                            )
+                            drawArc(
+                                color = colors.primaryEmerald,
+                                startAngle = -90f,
+                                sweepAngle = (pct / 100f) * 360f,
+                                useCenter = false,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                            )
+                        }
+                        Text(
+                            text = "$pct%",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colors.primaryEmerald
+                        )
                     }
                 }
             }

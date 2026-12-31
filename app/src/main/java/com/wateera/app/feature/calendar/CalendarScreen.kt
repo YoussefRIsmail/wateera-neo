@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -815,6 +817,112 @@ fun CalendarScreen(
                             Text("${WateeraLabelFormatter.formatLifeArea(task.lifeArea, isArabic)} · ${WateeraLabelFormatter.formatPriority(task.priority, isArabic)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                         WateeraPillBadge(WateeraLabelFormatter.formatStatus(task.status, isArabic), colors.secondaryLilac, colors.onSecondaryLilac)
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun WateeraHabitsMatrixCard(
+    habits: List<com.wateera.app.data.local.HabitEntity>,
+    logsByHabitId: Map<String, Set<Long>>,
+    isArabic: Boolean,
+    onToggleToday: (String) -> Unit
+) {
+    val colors = WateeraTheme.colors
+    val today = remember { LocalDate.now() }
+    val todayEpoch = today.toEpochDay()
+    val days = remember(today) { (0..13).map { today.minusDays(it.toLong()) } }
+
+    WateeraOutlinedCard(cornerRadius = 18.dp) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = stringResource(R.string.cal_habits_matrix_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            if (habits.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.cal_habits_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+            } else {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    // Fixed habit title column
+                    Column(modifier = Modifier.width(120.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(modifier = Modifier.height(32.dp))
+                        habits.forEach { habit ->
+                            Box(modifier = Modifier.height(34.dp), contentAlignment = Alignment.CenterStart) {
+                                Text(
+                                    text = habit.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    // Horizontally scrollable 14-day check matrix
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        days.forEach { d ->
+                            val ep = d.toEpochDay()
+                            val isToday = ep == todayEpoch
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.width(34.dp)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.height(32.dp)
+                                ) {
+                                    Text(
+                                        text = "${d.dayOfMonth}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Medium,
+                                        color = if (isToday) colors.primaryEmerald else colors.textPrimary
+                                    )
+                                    Text(
+                                        text = if (isArabic) {
+                                            when (d.dayOfWeek.value) {
+                                                1 -> "ن"; 2 -> "ث"; 3 -> "ر"; 4 -> "خ"; 5 -> "ج"; 6 -> "س"; else -> "ح"
+                                            }
+                                        } else d.dayOfWeek.name.take(2),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary
+                                    )
+                                }
+                                habits.forEach { habit ->
+                                    val done = logsByHabitId[habit.id]?.contains(ep) == true
+                                    Surface(
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = if (done) colors.primaryEmerald else colors.canvasBg,
+                                        border = BorderStroke(1.dp, if (isToday) colors.primaryEmerald else colors.dividerSubtle),
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .then(if (isToday) Modifier.clickable { onToggleToday(habit.id) } else Modifier)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            if (done) {
+                                                Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.onPrimaryEmerald, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

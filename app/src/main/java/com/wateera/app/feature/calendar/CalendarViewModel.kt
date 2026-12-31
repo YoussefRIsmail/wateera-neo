@@ -3,6 +3,8 @@ package com.wateera.app.feature.calendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wateera.app.data.local.CalendarEventEntity
+import com.wateera.app.data.local.HabitEntity
+import com.wateera.app.domain.repository.HabitRepository
 import com.wateera.app.data.local.TaskEntity
 import com.wateera.app.domain.engine.ConflictDetector
 import com.wateera.app.domain.repository.CalendarRepository
@@ -13,7 +15,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
-enum class CalendarViewMode { DAY, THREE_DAY, WEEK, MONTH, AGENDA }
+enum class CalendarViewMode { DAY, THREE_DAY, WEEK, MONTH, HABITS, AGENDA }
 enum class CalendarSourceFilter { ALL, LOCAL, GOOGLE }
 
 data class CalendarUiState(
@@ -26,13 +28,16 @@ data class CalendarUiState(
     val dayTasks: List<TaskEntity> = emptyList(),
     val conflictingIds: Set<String> = emptySet(),
     val eventDays: Set<Long> = emptySet(),
-    val eventCountsByDay: Map<Long, Int> = emptyMap()
+    val eventCountsByDay: Map<Long, Int> = emptyMap(),
+    val habits: List<HabitEntity> = emptyList(),
+    val habitLogsByHabitId: Map<String, Set<Long>> = emptyMap()
 )
 
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
     private val calendarRepo: CalendarRepository,
-    private val taskRepo: TaskRepository
+    private val taskRepo: TaskRepository,
+    private val habitRepo: HabitRepository
 ) : ViewModel() {
     private val _selectedDayOffset = MutableStateFlow(0)
     private val _viewMode = MutableStateFlow(CalendarViewMode.DAY)
@@ -46,8 +51,11 @@ class CalendarViewModel @Inject constructor(
     val uiState: StateFlow<CalendarUiState> = combine(
         calendarRepo.observeEvents(),
         taskRepo.observeActive(),
+        habitRepo.observeHabits(),
+        habitRepo.observeLogs(),
         controlsFlow
-    ) { allEvents, allTasks, ctrl ->
+    ) { allEvents, allTasks, allHabits, allHabitLogs, ctrl ->
+        val logsByHabit = allHabitLogs.groupBy { it.habitId }.mapValues { (_, list) -> list.map { it.epochDay }.toSet() }
         val filteredEvents = when (ctrl.sourceFilter) {
             CalendarSourceFilter.ALL -> allEvents
             CalendarSourceFilter.LOCAL -> allEvents.filter { !it.id.startsWith("gcal_") && !it.moduleLabel.equals("Google Calendar", ignoreCase = true) }
@@ -129,4 +137,6 @@ class CalendarViewModel @Inject constructor(
         val sourceFilter: CalendarSourceFilter,
         val zoom: Float
     )
+
+    fun toggleHabitToday(habitId: String) = viewModelScope.launch { habitRepo.toggleToday(habitId) }
 }

@@ -95,7 +95,8 @@ fun ItemDetailScreen(
                                             type = "text/plain"
                                             putExtra(Intent.EXTRA_TEXT, "${current.title}\n${current.notes}")
                                         }
-                                        context.startActivity(Intent.createChooser(share, current.title))
+                                        runCatching { context.startActivity(Intent.createChooser(share, current.title)) }
+                                            .onFailure { android.widget.Toast.makeText(context, it.localizedMessage ?: "No app available to share", android.widget.Toast.LENGTH_SHORT).show() }
                                     },
                                     containerColor = colors.surfaceCard,
                                     iconTint = colors.primaryEmerald,

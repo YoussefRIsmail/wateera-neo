@@ -67,7 +67,7 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
 
         // Month Day Progress Bar + Attention Needed Smart Banner (inspired by calm editorial analytics)
         item {
-            val today = remember { LocalDate.now() }
+            val today = rememberCurrentLocalDate()
             val dayOfMonth = today.dayOfMonth
             val monthLength = today.lengthOfMonth()
             val monthProgress = (dayOfMonth.toFloat() / monthLength.toFloat()).coerceIn(0f, 1f)
@@ -392,7 +392,8 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
                             putExtra(Intent.EXTRA_TEXT, shareText)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        context.startActivity(Intent.createChooser(intent, null))
+                        runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                            .onFailure { android.widget.Toast.makeText(context, it.localizedMessage ?: "No app available to share", android.widget.Toast.LENGTH_SHORT).show() }
                     }.onFailure {
                         val fallback = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"

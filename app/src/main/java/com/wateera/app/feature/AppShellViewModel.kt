@@ -1,20 +1,24 @@
 package com.wateera.app.feature
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wateera.app.BuildConfig
 import com.wateera.app.core.update.AppUpdateChecker
 import com.wateera.app.core.update.UpdateCheckState
+import com.wateera.app.core.widget.WateeraWidgetProvider
 import com.wateera.app.data.local.UserPreferencesStore
 import com.wateera.app.data.local.UserPrefs
 import com.wateera.app.domain.repository.TaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class AppShellViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val prefsStore: UserPreferencesStore,
     private val taskRepository: TaskRepository
 ) : ViewModel() {
@@ -88,7 +92,7 @@ class AppShellViewModel @Inject constructor(
 
     fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch { prefsStore.setAutoCheckUpdates(enabled) }
     fun notifyTaskDeleted(id: String) { _lastDeletedTaskId.value = id }
-    fun undoLastDelete() = viewModelScope.launch { _lastDeletedTaskId.value?.let { taskRepository.restore(it); _lastDeletedTaskId.value = null } }
+    fun undoLastDelete() = viewModelScope.launch { _lastDeletedTaskId.value?.let { taskRepository.restore(it); _lastDeletedTaskId.value = null; WateeraWidgetProvider.requestUpdate(appContext) } }
     fun clearDeleteBanner() { _lastDeletedTaskId.value = null }
     fun toggleLanguage() = viewModelScope.launch { prefsStore.toggleLanguage() }
     fun cycleTheme() = viewModelScope.launch { prefsStore.cycleTheme() }
@@ -101,11 +105,11 @@ class AppShellViewModel @Inject constructor(
     fun completeOnboarding() = viewModelScope.launch { prefsStore.completeOnboarding() }
     fun setComplementaryProfile(religion: String, gender: String) = viewModelScope.launch { prefsStore.setComplementaryProfile(religion, gender) }
     fun dismissComplementaryPrompt() = viewModelScope.launch { prefsStore.dismissComplementaryPrompt() }
-    fun setPrayerCity(cityId: String) = viewModelScope.launch { prefsStore.setPrayerCity(cityId) }
-    fun setPrayerAuthority(authorityId: String) = viewModelScope.launch { prefsStore.setPrayerAuthority(authorityId) }
-    fun setHanafiAsr(hanafi: Boolean) = viewModelScope.launch { prefsStore.setHanafiAsr(hanafi) }
-    fun setExcuseMode(active: Boolean) = viewModelScope.launch { prefsStore.setExcuseMode(active) }
-    fun togglePrayerDone(prayerKey: String) = viewModelScope.launch { prefsStore.togglePrayerDone(prayerKey) }
+    fun setPrayerCity(cityId: String) = viewModelScope.launch { prefsStore.setPrayerCity(cityId); WateeraWidgetProvider.requestUpdate(appContext) }
+    fun setPrayerAuthority(authorityId: String) = viewModelScope.launch { prefsStore.setPrayerAuthority(authorityId); WateeraWidgetProvider.requestUpdate(appContext) }
+    fun setHanafiAsr(hanafi: Boolean) = viewModelScope.launch { prefsStore.setHanafiAsr(hanafi); WateeraWidgetProvider.requestUpdate(appContext) }
+    fun setExcuseMode(active: Boolean) = viewModelScope.launch { prefsStore.setExcuseMode(active); WateeraWidgetProvider.requestUpdate(appContext) }
+    fun togglePrayerDone(prayerKey: String) = viewModelScope.launch { prefsStore.togglePrayerDone(prayerKey); WateeraWidgetProvider.requestUpdate(appContext) }
     fun setStreakFreeze(active: Boolean) = viewModelScope.launch { prefsStore.setStreakFreeze(active) }
     fun markMorningRitualDone() = viewModelScope.launch { prefsStore.markMorningRitualDone() }
     fun markEveningRitualDone() = viewModelScope.launch { prefsStore.markEveningRitualDone() }

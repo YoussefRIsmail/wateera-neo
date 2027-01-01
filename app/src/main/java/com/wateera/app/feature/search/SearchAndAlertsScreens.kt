@@ -89,6 +89,9 @@ fun GlobalSearchScreen(
     onOpenFocus: () -> Unit,
     onOpenPlan: () -> Unit,
     onOpenNotebook: () -> Unit,
+    onOpenPrayer: () -> Unit = {},
+    onOpenLifeHub: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     viewModel: GlobalSearchViewModel = hiltViewModel()
 ) {
     val q by viewModel.query.collectAsStateWithLifecycle()
@@ -114,6 +117,31 @@ fun GlobalSearchScreen(
                 placeholder = { Text(stringResource(R.string.search_placeholder)) },
                 colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.surfaceCard, unfocusedContainerColor = colors.surfaceCard)
             )
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    FilterChip(
+                        selected = false,
+                        onClick = onOpenPrayer,
+                        label = { Text(stringResource(R.string.set_sub_prayer)) }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = false,
+                        onClick = onOpenLifeHub,
+                        label = { Text(stringResource(R.string.life_hub)) }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = false,
+                        onClick = onOpenSettings,
+                        label = { Text(stringResource(R.string.nav_settings)) }
+                    )
+                }
+            }
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -157,7 +185,7 @@ fun NotificationsScreen(
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
-    val today = remember { LocalDate.now().toEpochDay() }
+    val today = rememberCurrentLocalDate().toEpochDay()
     val adminMessages = remember { com.wateera.app.core.notifications.AdminBroadcastManager.getInboxMessages(context) }
 
     LazyColumn(

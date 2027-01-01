@@ -42,7 +42,7 @@ fun PrayerScreen(
 ) {
     val colors = WateeraTheme.colors
     val isArabic = prefs.languageCode == "ar"
-    val today = remember { LocalDate.now() }
+    val today = rememberCurrentLocalDate()
     val city = remember(prefs.prayerCityId) { PrayerTimeCalculator.cityById(prefs.prayerCityId) }
     val authority = remember(prefs.prayerAuthorityId) { PrayerTimeCalculator.authorityById(prefs.prayerAuthorityId) }
     val schedule = remember(today, city, authority, prefs.hanafiAsr) {
@@ -109,7 +109,7 @@ fun PrayerScreen(
                         WateeraPillBadge(
                             text = if (isArabic) city.nameAr else city.nameEn,
                             containerColor = colors.brandGold,
-                            contentColor = Color(0xFF1A152E),
+                            contentColor = colors.onBrandGold,
                             bordered = false
                         )
                         Icon(Icons.Rounded.Mosque, null, tint = colors.onPrimaryEmerald, modifier = Modifier.size(24.dp))

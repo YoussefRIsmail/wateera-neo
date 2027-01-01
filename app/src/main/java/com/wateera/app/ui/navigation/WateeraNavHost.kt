@@ -242,7 +242,9 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onOpenNotebook = { navController.navigate("notebook") },
                             onOpenLifeHub = { navController.navigate("life_hub") },
                             onOpenSearch = { navController.navigate("search") },
-                            onOpenNotifications = { navController.navigate("notifications") }
+                            onOpenNotifications = { navController.navigate("notifications") },
+                            onOpenPrayer = { navController.navigate("prayer") },
+                            onOpenProfileSettings = { navigateTab("settings") }
                         )
                     }
                     composable("calendar") {
@@ -326,7 +328,10 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onTaskClick = { navController.navigate("detail/$it") },
                             onOpenFocus = { navController.navigate("focus") },
                             onOpenPlan = { navigateTab("calendar") },
-                            onOpenNotebook = { navController.navigate("notebook") }
+                            onOpenNotebook = { navController.navigate("notebook") },
+                            onOpenPrayer = { navController.navigate("prayer") },
+                            onOpenLifeHub = { navController.navigate("life_hub") },
+                            onOpenSettings = { navigateTab("settings") }
                         )
                     }
                     composable("notifications") {

@@ -41,11 +41,16 @@ private data class ExportItem(
 
 private data class ParsedBackup(
     val tasks: List<ExportItem> = emptyList(),
+    val subtasks: List<ExportItem> = emptyList(),
     val habits: List<ExportItem> = emptyList(),
+    val habitLogs: List<ExportItem> = emptyList(),
     val notes: List<ExportItem> = emptyList(),
     val events: List<ExportItem> = emptyList(),
     val projects: List<ExportItem> = emptyList(),
-    val goals: List<ExportItem> = emptyList()
+    val goals: List<ExportItem> = emptyList(),
+    val routines: List<ExportItem> = emptyList(),
+    val resources: List<ExportItem> = emptyList(),
+    val finance: List<ExportItem> = emptyList()
 )
 
 /**
@@ -162,7 +167,90 @@ object WateeraExportEngine {
                     )
                 }
             }
-            ParsedBackup(tasks, habits, notes, events, projects, goals)
+            val subtasks = buildList {
+                val a = arr("subtasks")
+                for (i in 0 until a.length()) {
+                    val o = a.optJSONObject(i) ?: continue
+                    val done = o.optBoolean("isCompleted", false)
+                    add(
+                        ExportItem(
+                            category = "Subtask",
+                            title = o.optString("title", "Subtask"),
+                            status = if (done) "Completed" else "Pending",
+                            meta = o.optString("taskId", ""),
+                            done = done
+                        )
+                    )
+                }
+            }
+            val habitLogs = buildList {
+                val a = arr("habitLogs")
+                for (i in 0 until a.length()) {
+                    val o = a.optJSONObject(i) ?: continue
+                    val day = o.optLong("epochDay", -1L)
+                    val dateStr = if (day > 0) runCatching { LocalDate.ofEpochDay(day).toString() }.getOrDefault("") else ""
+                    val done = o.optBoolean("isCompleted", true)
+                    add(
+                        ExportItem(
+                            category = "HabitLog",
+                            title = o.optString("habitId", "Habit"),
+                            status = if (done) "Done" else "Skipped",
+                            meta = dateStr,
+                            done = done
+                        )
+                    )
+                }
+            }
+            val routines = buildList {
+                val a = arr("routines")
+                for (i in 0 until a.length()) {
+                    val o = a.optJSONObject(i) ?: continue
+                    add(
+                        ExportItem(
+                            category = "Routine",
+                            title = o.optString("title", "Routine"),
+                            status = o.optString("windowLabel", o.optString("timeOfDay", "")),
+                            meta = o.optString("lifeArea", ""),
+                            details = o.optString("stepsCsv", "").replace(",", " · ").take(200)
+                        )
+                    )
+                }
+            }
+            val resources = buildList {
+                val a = arr("resources")
+                for (i in 0 until a.length()) {
+                    val o = a.optJSONObject(i) ?: continue
+                    add(
+                        ExportItem(
+                            category = "Resource",
+                            title = o.optString("title", "Resource"),
+                            status = o.optString("type", "LINK"),
+                            meta = o.optString("topic", o.optString("lifeArea", "")),
+                            details = o.optString("url", "")
+                        )
+                    )
+                }
+            }
+            val finance = buildList {
+                val a = arr("finance")
+                for (i in 0 until a.length()) {
+                    val o = a.optJSONObject(i) ?: continue
+                    val minor = o.optLong("amountMinor", 0L)
+                    val isIncome = o.optString("type", "EXPENSE").equals("INCOME", ignoreCase = true)
+                    val amountStr = String.format(java.util.Locale.US, "%.2f %s", minor / 100.0, o.optString("currency", "EGP"))
+                    add(
+                        ExportItem(
+                            category = "Finance",
+                            title = o.optString("title", "Transaction"),
+                            status = if (isIncome) "INCOME" else "EXPENSE",
+                            priority = amountStr,
+                            meta = o.optString("category", ""),
+                            details = o.optString("notes", "").take(160)
+                        )
+                    )
+                }
+            }
+            ParsedBackup(tasks, subtasks, habits, habitLogs, notes, events, projects, goals, routines, resources, finance)
         }.getOrDefault(ParsedBackup())
     }
 
@@ -180,9 +268,12 @@ object WateeraExportEngine {
             val outFile = File(dir, safeFileName(baseName, format.ext))
             val parsed = parseBackup(jsonContent)
             val hasStructured = !jsonContent.isNullOrBlank() && (
-                parsed.tasks.isNotEmpty() || parsed.habits.isNotEmpty() ||
+                parsed.tasks.isNotEmpty() || parsed.subtasks.isNotEmpty() ||
+                    parsed.habits.isNotEmpty() || parsed.habitLogs.isNotEmpty() ||
                     parsed.notes.isNotEmpty() || parsed.events.isNotEmpty() ||
-                    parsed.projects.isNotEmpty() || parsed.goals.isNotEmpty()
+                    parsed.projects.isNotEmpty() || parsed.goals.isNotEmpty() ||
+                    parsed.routines.isNotEmpty() || parsed.resources.isNotEmpty() ||
+                    parsed.finance.isNotEmpty()
                 )
             val todayStr = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
 
@@ -270,6 +361,29 @@ object WateeraExportEngine {
             if (p.goals.isNotEmpty()) {
                 appendLine("\n## Goals")
                 p.goals.forEach { g -> appendLine("- **${g.title}** — `${g.status}`") }
+            }
+            if (p.subtasks.isNotEmpty()) {
+                appendLine("\n## Subtasks")
+                p.subtasks.forEach { s ->
+                    val box = if (s.done) "x" else " "
+                    appendLine("- [$box] ${s.title}")
+                }
+            }
+            if (p.habitLogs.isNotEmpty()) {
+                appendLine("\n## Habit Logs")
+                appendLine("- Total logged check-ins: ${p.habitLogs.size}")
+            }
+            if (p.routines.isNotEmpty()) {
+                appendLine("\n## Routines")
+                p.routines.forEach { r -> appendLine("- **${r.title}** (${r.status}) ${r.details}") }
+            }
+            if (p.resources.isNotEmpty()) {
+                appendLine("\n## Resources")
+                p.resources.forEach { r -> appendLine("- **${r.title}** — `${r.status}` ${r.details}") }
+            }
+            if (p.finance.isNotEmpty()) {
+                appendLine("\n## Finance")
+                p.finance.forEach { f -> appendLine("- **${f.title}** — `${f.status}` ${f.priority} (${f.meta})") }
             }
         }
         appendLine("\n---\n*Generated locally by Wateera (وَتيرة) · $dateStr*")
@@ -372,7 +486,7 @@ object WateeraExportEngine {
 
     private fun buildCsv(p: ParsedBackup): String = buildString {
         appendLine("Category,Title,Status,Priority,Meta,Details")
-        (p.tasks + p.habits + p.events + p.notes + p.projects + p.goals).forEach { i ->
+        (p.tasks + p.subtasks + p.habits + p.habitLogs + p.events + p.notes + p.projects + p.goals + p.routines + p.resources + p.finance).forEach { i ->
             appendLine(listOf(i.category, i.title, i.status, i.priority, i.meta, i.details).joinToString(",") { csvCell(it) })
         }
     }
@@ -389,7 +503,8 @@ object WateeraExportEngine {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, chooserTitle))
+        runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }
+            .onFailure { android.widget.Toast.makeText(context, it.localizedMessage ?: "No app available to share", android.widget.Toast.LENGTH_SHORT).show() }
     }
 
     private fun escapeHtml(s: String): String = s

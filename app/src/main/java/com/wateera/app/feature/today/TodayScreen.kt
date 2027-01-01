@@ -56,6 +56,8 @@ fun TodayScreen(
     onOpenLifeHub: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenPrayer: () -> Unit = {},
+    onOpenProfileSettings: () -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -67,7 +69,8 @@ fun TodayScreen(
             value = LocalTime.now()
         }
     }
-    val selectedDate = remember(state.selectedDayOffset) { LocalDate.now().plusDays(state.selectedDayOffset.toLong()) }
+    val today = rememberCurrentLocalDate()
+    val selectedDate = remember(state.selectedDayOffset, today) { today.plusDays(state.selectedDayOffset.toLong()) }
     val formattedDate = remember(selectedDate, isArabic, prefs.dualHijriCalendar) {
         DomainCalculators.formatDualDate(selectedDate, isArabic, prefs.dualHijriCalendar)
     }
@@ -125,7 +128,11 @@ fun TodayScreen(
                         }
                     }
                     WateeraIconCircleButton(Icons.Rounded.NotificationsNone, stringResource(R.string.notifications_title), onOpenNotifications, size = 40.dp)
-                    WateeraUserAvatar(photoPath = prefs.profilePhotoPath, size = 40.dp)
+                    WateeraUserAvatar(
+                        photoPath = prefs.profilePhotoPath,
+                        size = 40.dp,
+                        modifier = Modifier.minimumInteractiveComponentSize().clip(CircleShape).clickable(onClick = onOpenProfileSettings)
+                    )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -184,7 +191,7 @@ fun TodayScreen(
                 val ishaSec = schedule.isha.toSecondOfDay().toFloat().coerceAtLeast(fajrSec + 1f)
                 val sunProgress = ((nowTime.toSecondOfDay().toFloat() - fajrSec) / (ishaSec - fajrSec)).coerceIn(0.04f, 0.96f)
 
-                WateeraOutlinedCard(cornerRadius = 20.dp) {
+                WateeraOutlinedCard(cornerRadius = 20.dp, onClick = onOpenPrayer) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -430,14 +437,14 @@ fun TodayScreen(
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                modifier = Modifier.size(38.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFFFFFFFF)),
+                                modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.surfaceCard),
                                 contentAlignment = Alignment.Center
-                            ) { Icon(Icons.Rounded.AddTask, null, tint = androidx.compose.ui.graphics.Color(0xFF1A152E), modifier = Modifier.size(20.dp)) }
-                            Text(stringResource(R.string.hero_create_badge), style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF1A152E).copy(alpha = 0.8f))
+                            ) { Icon(Icons.Rounded.AddTask, null, tint = colors.textPrimary, modifier = Modifier.size(20.dp)) }
+                            Text(stringResource(R.string.hero_create_badge), style = MaterialTheme.typography.labelMedium, color = colors.onBrandGold.copy(alpha = 0.8f))
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.hero_new_task_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color(0xFF1A152E), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(stringResource(R.string.hero_new_task_sub), style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF1A152E).copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.hero_new_task_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = colors.onBrandGold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.hero_new_task_sub), style = MaterialTheme.typography.bodySmall, color = colors.onBrandGold.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

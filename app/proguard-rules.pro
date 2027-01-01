@@ -21,3 +21,8 @@
     public static int d(...);
     public static int i(...);
 }
+
+# WorkManager Workers & Backup Payload
+-keep class * extends androidx.work.CoroutineWorker { *; }
+-keep class * extends androidx.work.ListenableWorker { *; }
+-keep class com.wateera.app.data.repository.WateeraBackupV3 { *; }

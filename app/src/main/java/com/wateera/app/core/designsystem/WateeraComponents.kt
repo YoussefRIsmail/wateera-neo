@@ -5,6 +5,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,9 +20,16 @@ import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.time.LocalDate
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
@@ -95,7 +105,10 @@ fun WateeraOutlinedCard(
             Box(modifier = Modifier.matchParentSize().offset(y = effectiveShadow).clip(shape).background(colors.inkOutline))
         }
         Surface(
-            modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
             shape = shape,
             color = effectiveBg,
             border = effectiveBorder,
@@ -261,7 +274,7 @@ fun WateeraIconCircleButton(
         WateeraAppLook.HIGH_CONTRAST -> BorderStroke(1.8.dp, colors.inkOutline)
         else -> BorderStroke(1.3.dp, colors.inkOutline)
     }
-    Surface(onClick = onClick, modifier = Modifier.size(size), shape = CircleShape, color = containerColor, border = border) {
+    Surface(onClick = onClick, modifier = Modifier.minimumInteractiveComponentSize().size(size), shape = CircleShape, color = containerColor, border = border) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = contentDescription, tint = iconTint, modifier = Modifier.size(19.dp)) }
     }
 }
@@ -393,4 +406,25 @@ fun WateeraUserAvatar(
             )
         }
     }
+}
+
+/**
+ * Returns the live [LocalDate.now] and refreshes it whenever the screen resumes
+ * (e.g. after midnight while the app stayed open in memory).
+ */
+@Composable
+fun rememberCurrentLocalDate(): LocalDate {
+    var currentDate by remember { mutableStateOf(LocalDate.now()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val now = LocalDate.now()
+                if (now != currentDate) currentDate = now
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return currentDate
 }

@@ -926,7 +926,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             WateeraOutlinedCard(cornerRadius = 18.dp) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    SetRow(Icons.Rounded.AutoAwesome, colors.brandGold, Color(0xFF18222D), stringResource(R.string.pref_ready_packs_title), stringResource(R.string.pref_ready_packs_desc), stringResource(R.string.action_open)) { showReadyPacksDialog = true }
+                    SetRow(Icons.Rounded.AutoAwesome, colors.brandGold, colors.onBrandGold, stringResource(R.string.pref_ready_packs_title), stringResource(R.string.pref_ready_packs_desc), stringResource(R.string.action_open)) { showReadyPacksDialog = true }
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(
                         Icons.Rounded.NotificationsActive,
@@ -1084,12 +1084,12 @@ fun SettingsScreen(
         if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.SUPPORT) {
         item {
             val supportCopiedMsg = stringResource(R.string.support_copied_toast)
-            WateeraPillBadge(stringResource(R.string.section_support_dev), colors.brandGold, androidx.compose.ui.graphics.Color(0xFF1A152E), bordered = false)
+            WateeraPillBadge(stringResource(R.string.section_support_dev), colors.brandGold, colors.onBrandGold, bordered = false)
             Spacer(Modifier.height(8.dp))
             WateeraOutlinedCard(containerColor = colors.secondaryLilac, cornerRadius = 18.dp, onClick = { supportExpanded = !supportExpanded }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        WateeraColoredIconTile(Icons.Rounded.VolunteerActivism, colors.brandGold, androidx.compose.ui.graphics.Color(0xFF1A152E), 40.dp)
+                        WateeraColoredIconTile(Icons.Rounded.VolunteerActivism, colors.brandGold, colors.onBrandGold, 40.dp)
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.support_card_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                             Text(

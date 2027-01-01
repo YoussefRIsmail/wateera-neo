@@ -2,6 +2,7 @@ package com.wateera.app.core.designsystem
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 @Immutable
 data class WateeraExtendedColors(
@@ -22,7 +23,11 @@ data class WateeraExtendedColors(
     val dangerMuted: Color,
     val darkPillBg: Color,
     val darkPillText: Color
-)
+) {
+    /** High-contrast foreground ink for [brandGold] surfaces across light & dark themes. */
+    val onBrandGold: Color
+        get() = if (canvasBg.luminance() < 0.3f) canvasBg else textPrimary
+}
 
 data class WateeraThemePresetInfo(
     val id: String,

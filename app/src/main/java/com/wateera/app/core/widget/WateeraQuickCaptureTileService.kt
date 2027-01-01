@@ -32,10 +32,10 @@ class WateeraQuickCaptureTileService : TileService() {
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            startActivityAndCollapse(pi)
+            runCatching { startActivityAndCollapse(pi) }
         } else {
             @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
+            runCatching { startActivityAndCollapse(intent) }
         }
     }
 }

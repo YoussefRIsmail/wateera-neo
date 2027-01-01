@@ -61,8 +61,8 @@ fun CalendarScreen(
     val metrics = WateeraTheme.metrics
     val context = LocalContext.current
     val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
-    val today = remember { LocalDate.now() }
-    val selectedDate = remember(state.selectedDayOffset) { today.plusDays(state.selectedDayOffset.toLong()) }
+    val today = rememberCurrentLocalDate()
+    val selectedDate = remember(state.selectedDayOffset, today) { today.plusDays(state.selectedDayOffset.toLong()) }
     val dayEvents = state.dayEvents
     val nextEvent = remember(dayEvents, state.events, today) {
         val todayEpoch = today.toEpochDay()
@@ -139,7 +139,8 @@ fun CalendarScreen(
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, "${ev.title}\n$dateStr\n${ev.timeDisplay}\n${ev.location}")
                         }
-                        context.startActivity(Intent.createChooser(share, ev.title))
+                        runCatching { context.startActivity(Intent.createChooser(share, ev.title)) }
+                            .onFailure { android.widget.Toast.makeText(context, it.localizedMessage ?: "No app available to share", android.widget.Toast.LENGTH_SHORT).show() }
                         inspectedEvent = null
                     }) { Text(stringResource(R.string.open_event_action)) }
                 }
@@ -856,7 +857,7 @@ private fun WateeraHabitsMatrixCard(
     onToggleOnDate: (String, Long) -> Unit
 ) {
     val colors = WateeraTheme.colors
-    val today = remember { LocalDate.now() }
+    val today = rememberCurrentLocalDate()
     val todayEpoch = today.toEpochDay()
     val days = remember(today) { (0..13).map { today.minusDays(it.toLong()) } }
 

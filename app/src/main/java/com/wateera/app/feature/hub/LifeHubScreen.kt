@@ -222,7 +222,8 @@ fun LifeHubScreen(
                                     WateeraPillButton(stringResource(R.string.export_csv_btn), {
                                         viewModel.exportFinanceCsv { csv ->
                                             val i = Intent(Intent.ACTION_SEND).apply { type = "text/csv"; putExtra(Intent.EXTRA_TEXT, csv) }
-                                            context.startActivity(Intent.createChooser(i, context.getString(R.string.export_csv_btn)))
+                                            runCatching { context.startActivity(Intent.createChooser(i, context.getString(R.string.export_csv_btn))) }
+                                                .onFailure { android.widget.Toast.makeText(context, it.localizedMessage ?: "No app available to share", android.widget.Toast.LENGTH_SHORT).show() }
                                         }
                                     }, filled = false)
                                 }

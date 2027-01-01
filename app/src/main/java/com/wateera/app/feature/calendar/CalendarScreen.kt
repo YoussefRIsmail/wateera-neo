@@ -612,7 +612,9 @@ fun CalendarScreen(
                                             .padding(horizontal = 2.dp)
                                             .clickable {
                                                 viewModel.selectDayOffset(ChronoUnit.DAYS.between(today, d).toInt())
-                                                evHour = hour.toString()
+                                                evHour = hour
+                                                evMinute = 0
+                                                evAllDay = false
                                                 showAddEvent = true
                                             },
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -760,7 +762,8 @@ fun CalendarScreen(
                                     .heightIn(min = hourHeight)
                                     .clickable {
                                         if (hourSlots.isEmpty()) {
-                                            evHour = hour.toString()
+                                            evHour = hour
+                                            evMinute = 0
                                             evAllDay = false
                                             showAddEvent = true
                                         }

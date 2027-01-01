@@ -474,7 +474,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         !currentRoute.startsWith("detail/") &&
                         !currentRoute.startsWith("edit/")
 
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = showFab,
                         enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.72f, animationSpec = WateeraMotionSpecs.PlayfulSpring),
                         exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.75f, animationSpec = tween(140)),
@@ -504,7 +504,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     }
 
                     // Floating "More" Popover Scrim & Animated Card
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = showMorePopover,
                         enter = fadeIn(tween(180)),
                         exit = fadeOut(tween(140))
@@ -519,7 +519,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                                 ) { showMorePopover = false }
                         )
                     }
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = showMorePopover,
                         enter = fadeIn(tween(200)) +
                             scaleIn(

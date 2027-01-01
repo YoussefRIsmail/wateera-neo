@@ -95,47 +95,57 @@ fun FocusScreen(
 
         // Calm Monotonic Pomodoro Focus Studio Hero Card
         item {
-            WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 22.dp, shadowOffset = 2.dp) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.focus_timer_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                        WateeraPillBadge(
-                            text = if (session.isRunning) "${session.presetMinutes}m" else stringResource(R.string.focus_open_projects_goals),
-                            containerColor = if (session.isRunning) colors.primaryEmerald else colors.surfaceCard,
-                            contentColor = if (session.isRunning) colors.onPrimaryEmerald else colors.primaryEmerald,
-                            modifier = Modifier.clickable { if (!session.isRunning) onOpenLifeHub(0) }
-                        )
-                    }
-
-                    Box(modifier = Modifier.size(144.dp), contentAlignment = Alignment.Center) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeW = 9.dp.toPx()
-                            drawArc(
-                                color = colors.dividerSubtle,
-                                startAngle = 0f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                            )
-                            drawArc(
-                                color = colors.primaryEmerald,
-                                startAngle = -90f,
-                                sweepAngle = progress * 360f,
-                                useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+            WateeraOutlinedCard(
+                containerColor = colors.surfaceMintTint,
+                cornerRadius = 24.dp,
+                shadowOffset = 2.dp,
+                modifier = Modifier.wateeraStaggeredReveal(0)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    WateeraAuroraBackdrop(
+                        modifier = Modifier.matchParentSize(),
+                        intensity = if (session.isRunning) 1.35f else 0.75f
+                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.focus_timer_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                            WateeraPillBadge(
+                                text = if (session.isRunning) "${session.presetMinutes}m" else stringResource(R.string.focus_open_projects_goals),
+                                containerColor = if (session.isRunning) colors.primaryEmerald else colors.surfaceCard,
+                                contentColor = if (session.isRunning) colors.onPrimaryEmerald else colors.primaryEmerald,
+                                modifier = Modifier.clickable { if (!session.isRunning) onOpenLifeHub(0) }
                             )
                         }
-                        Text(
-                            text = DomainCalculators.formatTimerMmSs(session.remainingSeconds),
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = colors.primaryEmerald
-                        )
-                    }
+
+                        Box(modifier = Modifier.size(148.dp), contentAlignment = Alignment.Center) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val strokeW = 9.dp.toPx()
+                                drawArc(
+                                    color = colors.dividerSubtle,
+                                    startAngle = 0f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                )
+                                drawArc(
+                                    color = colors.primaryEmerald,
+                                    startAngle = -90f,
+                                    sweepAngle = progress * 360f,
+                                    useCenter = false,
+                                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                )
+                            }
+                            WateeraAnimatedCounter(
+                                text = DomainCalculators.formatTimerMmSs(session.remainingSeconds),
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.primaryEmerald
+                            )
+                        }
 
                     // Linked Task Banner
                     if (session.linkedTaskId != null) {
@@ -192,6 +202,7 @@ fun FocusScreen(
                         )
                         WateeraIconCircleButton(Icons.Rounded.Refresh, stringResource(R.string.focus_reset), viewModel::resetFocusTimer, size = 44.dp)
                     }
+                }
                 }
             }
         }

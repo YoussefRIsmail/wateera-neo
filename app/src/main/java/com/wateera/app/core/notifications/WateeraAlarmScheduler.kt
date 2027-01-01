@@ -252,7 +252,7 @@ class WateeraAlarmReceiver : BroadcastReceiver() {
         }
         if (action == WateeraAlarmScheduler.ACTION_PRAYER_ALARM) {
             val pendingResult = goAsync()
-            CoroutineScope(Dispatchers.IO).launch {
+            CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
                 try {
                     val ep = EntryPointAccessors.fromApplication(context.applicationContext, AlarmEntryPoint::class.java)
                     val prefs = ep.prefsStore().prefsFlow.first()
@@ -276,7 +276,7 @@ class WateeraBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val appCtx = context.applicationContext
                 val ep = EntryPointAccessors.fromApplication(appCtx, BootEntryPoint::class.java)

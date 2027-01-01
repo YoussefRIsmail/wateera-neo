@@ -19,6 +19,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -36,11 +37,10 @@ class WateeraWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
                 val prefs = ep.prefsStore().prefsFlow.first()
-                val isArabic = prefs.languageCode == "ar"
                 val today = LocalDate.now().toEpochDay()
                 val allTasks = ep.taskDao().observeActive().first()
                 val todayTasks = allTasks.filter { it.dueEpochDay == null || it.dueEpochDay <= today }

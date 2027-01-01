@@ -108,7 +108,7 @@ fun WateeraOutlinedCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+                .then(if (onClick != null) Modifier.wateeraPressBounce(0.978f).clickable(onClick = onClick) else Modifier),
             shape = shape,
             color = effectiveBg,
             border = effectiveBorder,
@@ -304,7 +304,7 @@ fun WateeraPillButton(text: String, onClick: () -> Unit, modifier: Modifier = Mo
         look == WateeraAppLook.HIGH_CONTRAST -> BorderStroke(1.8.dp, colors.inkOutline)
         else -> BorderStroke(1.4.dp, colors.inkOutline)
     }
-    Surface(onClick = onClick, modifier = modifier.heightIn(min = 42.dp), shape = CircleShape, color = if (filled) colors.primaryEmerald else colors.surfaceCard, border = border) {
+    Surface(onClick = onClick, modifier = modifier.wateeraPressBounce(0.96f).heightIn(min = 42.dp), shape = CircleShape, color = if (filled) colors.primaryEmerald else colors.surfaceCard, border = border) {
         Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Text(text, style = MaterialTheme.typography.titleSmall, color = if (filled) colors.onPrimaryEmerald else colors.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
             if (showArrow) {

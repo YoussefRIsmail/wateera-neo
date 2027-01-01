@@ -1508,7 +1508,7 @@ private fun WateeraReadyPacksDialog(
             confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
         )
     } else {
-        val pack = selectedPack!!
+        val pack = selectedPack ?: return
         val labels = if (isArabic) pack.itemsAr else pack.itemsEn
         val checked = remember(pack.id) { mutableStateListOf<Boolean>().apply { repeat(labels.size) { add(true) } } }
         val selectedCount = checked.count { it }

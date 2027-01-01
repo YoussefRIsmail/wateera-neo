@@ -75,6 +75,10 @@ fun WateeraSplashScreen(onFinished: () -> Unit) {
             .systemBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
+        com.wateera.app.core.designsystem.WateeraAuroraBackdrop(
+            modifier = Modifier.fillMaxSize(),
+            intensity = 1.25f
+        )
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),

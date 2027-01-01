@@ -387,7 +387,7 @@ fun TodayScreen(
                 val ishaSec = schedule.isha.toSecondOfDay().toFloat().coerceAtLeast(fajrSec + 1f)
                 val sunProgress = ((nowTime.toSecondOfDay().toFloat() - fajrSec) / (ishaSec - fajrSec)).coerceIn(0.04f, 0.96f)
 
-                WateeraOutlinedCard(cornerRadius = 20.dp, onClick = onOpenPrayer) {
+                WateeraOutlinedCard(cornerRadius = 20.dp, onClick = onOpenPrayer, modifier = Modifier.wateeraStaggeredReveal(1)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("$nextLabel  ${fmtPrayer(nextPair.second)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
@@ -445,22 +445,39 @@ fun TodayScreen(
             val doneCount = state.completedDaily
             val totalCount = state.totalDaily.coerceAtLeast(1)
             val pct = ((doneCount.toFloat() / totalCount.toFloat()) * 100f).toInt().coerceIn(0, 100)
-            WateeraOutlinedCard(cornerRadius = 18.dp, onClick = onOpenInsights) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.today_progress_title), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
-                            if (state.bestStreak > 0) WateeraPillBadge(stringResource(R.string.streak_active, state.bestStreak), colors.tertiaryLime, colors.onTertiaryLime, bordered = false)
+            val animatedSweep by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = (pct / 100f) * 360f,
+                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 260f),
+                label = "dailyRingSweep"
+            )
+            WateeraOutlinedCard(
+                cornerRadius = 20.dp,
+                onClick = onOpenInsights,
+                modifier = Modifier.wateeraStaggeredReveal(2)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    WateeraAuroraBackdrop(modifier = Modifier.matchParentSize(), intensity = 0.65f)
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.today_progress_title), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+                                if (state.bestStreak > 0) WateeraPillBadge(stringResource(R.string.streak_active, state.bestStreak), colors.tertiaryLime, colors.onTertiaryLime, bordered = false)
+                            }
+                            Text(stringResource(R.string.today_progress_of, doneCount, totalCount), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                         }
-                        Text(stringResource(R.string.today_progress_of, doneCount, totalCount), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                    }
-                    Box(modifier = Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeW = 5.dp.toPx()
-                            drawArc(colors.dividerSubtle, 0f, 360f, false, style = Stroke(strokeW, cap = StrokeCap.Round))
-                            drawArc(colors.primaryEmerald, -90f, (pct / 100f) * 360f, false, style = Stroke(strokeW, cap = StrokeCap.Round))
+                        Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val strokeW = 5.5.dp.toPx()
+                                drawArc(colors.dividerSubtle, 0f, 360f, false, style = Stroke(strokeW, cap = StrokeCap.Round))
+                                drawArc(colors.primaryEmerald, -90f, animatedSweep, false, style = Stroke(strokeW, cap = StrokeCap.Round))
+                            }
+                            WateeraAnimatedCounter(
+                                text = "$pct%",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.primaryEmerald
+                            )
                         }
-                        Text("$pct%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = colors.primaryEmerald)
                     }
                 }
             }

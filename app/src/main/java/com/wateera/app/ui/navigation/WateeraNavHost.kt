@@ -2,12 +2,21 @@ package com.wateera.app.ui.navigation
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -32,8 +41,11 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.wateera.app.R
+import com.wateera.app.core.designsystem.WateeraMotionSpecs
 import com.wateera.app.core.designsystem.WateeraTheme
+import com.wateera.app.core.designsystem.WateeraTransitions
 import com.wateera.app.core.designsystem.WateeraDotGridBackground
+import com.wateera.app.core.designsystem.wateeraPressBounce
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -345,9 +357,27 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
-                    composable("trash") { TrashArchiveScreen(isArabic = prefs.languageCode == "ar", onBack = { navController.popBackStack() }) }
-                    composable("admin_broadcast") { AdminBroadcastScreen(onBack = { navController.popBackStack() }) }
-                    composable("search") {
+                    composable(
+                        route = "trash",
+                        enterTransition = { WateeraTransitions.modalEnter() },
+                        exitTransition = { WateeraTransitions.modalExit() },
+                        popEnterTransition = { WateeraTransitions.tabPopEnter(rtlSign) },
+                        popExitTransition = { WateeraTransitions.modalExit() }
+                    ) { TrashArchiveScreen(isArabic = prefs.languageCode == "ar", onBack = { navController.popBackStack() }) }
+                    composable(
+                        route = "admin_broadcast",
+                        enterTransition = { WateeraTransitions.modalEnter() },
+                        exitTransition = { WateeraTransitions.modalExit() },
+                        popEnterTransition = { WateeraTransitions.tabPopEnter(rtlSign) },
+                        popExitTransition = { WateeraTransitions.modalExit() }
+                    ) { AdminBroadcastScreen(onBack = { navController.popBackStack() }) }
+                    composable(
+                        route = "search",
+                        enterTransition = { WateeraTransitions.modalEnter() },
+                        exitTransition = { WateeraTransitions.modalExit() },
+                        popEnterTransition = { WateeraTransitions.tabPopEnter(rtlSign) },
+                        popExitTransition = { WateeraTransitions.modalExit() }
+                    ) {
                         GlobalSearchScreen(
                             isArabic = prefs.languageCode == "ar",
                             onBack = { navController.popBackStack() },
@@ -361,13 +391,25 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onOpenSettings = { navigateTab("settings") }
                         )
                     }
-                    composable("notifications") {
+                    composable(
+                        route = "notifications",
+                        enterTransition = { WateeraTransitions.modalEnter() },
+                        exitTransition = { WateeraTransitions.modalExit() },
+                        popEnterTransition = { WateeraTransitions.tabPopEnter(rtlSign) },
+                        popExitTransition = { WateeraTransitions.modalExit() }
+                    ) {
                         NotificationsScreen(
                             onBack = { navController.popBackStack() },
                             onTaskClick = { navController.navigate("detail/$it") }
                         )
                     }
-                    composable("quick_capture") {
+                    composable(
+                        route = "quick_capture",
+                        enterTransition = { WateeraTransitions.modalEnter() },
+                        exitTransition = { WateeraTransitions.modalExit() },
+                        popEnterTransition = { WateeraTransitions.tabPopEnter(rtlSign) },
+                        popExitTransition = { WateeraTransitions.modalExit() }
+                    ) {
                         QuickCaptureScreen(
                             prefillText = sharedIncomingText,
                             isArabic = prefs.languageCode == "ar",
@@ -376,7 +418,14 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
-                    composable("detail/{taskId}", arguments = listOf(navArgument("taskId") { type = NavType.StringType })) { entry ->
+                    composable(
+                        route = "detail/{taskId}",
+                        arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
+                        enterTransition = { WateeraTransitions.detailEnter(rtlSign) },
+                        exitTransition = { WateeraTransitions.detailExit(rtlSign) },
+                        popEnterTransition = { WateeraTransitions.detailPopEnter(rtlSign) },
+                        popExitTransition = { WateeraTransitions.detailPopExit(rtlSign) }
+                    ) { entry ->
                         ItemDetailScreen(
                             taskId = entry.arguments?.getString("taskId").orEmpty(),
                             isArabic = prefs.languageCode == "ar",
@@ -389,7 +438,14 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
-                    composable("edit/{taskId}", arguments = listOf(navArgument("taskId") { type = NavType.StringType })) { entry ->
+                    composable(
+                        route = "edit/{taskId}",
+                        arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
+                        enterTransition = { WateeraTransitions.detailEnter(rtlSign) },
+                        exitTransition = { WateeraTransitions.detailExit(rtlSign) },
+                        popEnterTransition = { WateeraTransitions.detailPopEnter(rtlSign) },
+                        popExitTransition = { WateeraTransitions.detailPopExit(rtlSign) }
+                    ) { entry ->
                         EditItemScreen(
                             taskId = entry.arguments?.getString("taskId").orEmpty(),
                             isArabic = prefs.languageCode == "ar",
@@ -418,49 +474,78 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         !currentRoute.startsWith("detail/") &&
                         !currentRoute.startsWith("edit/")
 
-                    if (showFab) {
+                    AnimatedVisibility(
+                        visible = showFab,
+                        enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.72f, animationSpec = WateeraMotionSpecs.PlayfulSpring),
+                        exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.75f, animationSpec = tween(140)),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .padding(end = 18.dp, bottom = 78.dp)
+                    ) {
                         Surface(
                             onClick = { navController.navigate("quick_capture") },
                             modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .navigationBarsPadding()
-                                .padding(end = 18.dp, bottom = 78.dp)
-                                .size(52.dp),
-                            shape = RoundedCornerShape(16.dp),
+                                .wateeraPressBounce(0.90f)
+                                .size(54.dp),
+                            shape = RoundedCornerShape(18.dp),
                             color = colors.primaryEmerald,
-                            shadowElevation = 6.dp
+                            shadowElevation = 8.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.Rounded.Add,
                                     contentDescription = stringResource(R.string.quick_capture),
                                     tint = colors.onPrimaryEmerald,
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.size(27.dp)
                                 )
                             }
                         }
                     }
 
-                    // Floating "More" Popover Card (Exact calm pattern)
-                    if (showMorePopover) {
+                    // Floating "More" Popover Scrim & Animated Card
+                    AnimatedVisibility(
+                        visible = showMorePopover,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(140))
+                    ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .background(colors.canvasBg.copy(alpha = 0.28f))
                                 .clickable(
                                     indication = null,
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 ) { showMorePopover = false }
                         )
+                    }
+                    AnimatedVisibility(
+                        visible = showMorePopover,
+                        enter = fadeIn(tween(200)) +
+                            scaleIn(
+                                initialScale = 0.84f,
+                                transformOrigin = TransformOrigin(if (rtlSign < 0) 0.1f else 0.9f, 1f),
+                                animationSpec = WateeraMotionSpecs.PlayfulSpring
+                            ) +
+                            slideInVertically(tween(260, easing = WateeraMotionSpecs.SilkEasing)) { it / 4 },
+                        exit = fadeOut(tween(140)) +
+                            scaleOut(
+                                targetScale = 0.88f,
+                                transformOrigin = TransformOrigin(if (rtlSign < 0) 0.1f else 0.9f, 1f),
+                                animationSpec = tween(140)
+                            ) +
+                            slideOutVertically(tween(160)) { it / 5 },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .padding(end = 14.dp, bottom = 74.dp)
+                    ) {
                         Surface(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .navigationBarsPadding()
-                                .padding(end = 14.dp, bottom = 74.dp)
-                                .widthIn(min = 196.dp, max = 230.dp),
-                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.widthIn(min = 196.dp, max = 230.dp),
+                            shape = RoundedCornerShape(22.dp),
                             color = colors.surfaceCard,
                             border = BorderStroke(1.dp, colors.dividerSubtle),
-                            shadowElevation = 10.dp
+                            shadowElevation = 12.dp
                         ) {
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(
@@ -478,7 +563,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                                         onClick = { showMorePopover = false; showCustomizeBarDialog = true },
                                         shape = CircleShape,
                                         color = colors.surfaceMintTint,
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.wateeraPressBounce(0.92f).size(30.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.nav_customize_bar), tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
@@ -491,6 +576,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .wateeraPressBounce(0.96f)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(if (isCurrent) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent)
                                             .clickable {
@@ -516,14 +602,14 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         }
                     }
 
-                    // Clean Docked Calm Editorial Bottom Bar
+                    // Clean Docked Calm Editorial Bottom Bar with Spring Active Pill
                     Surface(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth(),
                         color = colors.surfaceCard,
                         border = BorderStroke(1.dp, colors.dividerSubtle),
-                        shadowElevation = 4.dp
+                        shadowElevation = 6.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -535,9 +621,25 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         ) {
                             barTabs.forEach { tab ->
                                 val selected = currentRoute == tab.route
+                                val pillColor by animateColorAsState(
+                                    targetValue = if (selected) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent,
+                                    animationSpec = tween(220, easing = WateeraMotionSpecs.CalmEasing),
+                                    label = "tabPill_${tab.route}"
+                                )
+                                val contentColor by animateColorAsState(
+                                    targetValue = if (selected) colors.primaryEmerald else colors.textSecondary,
+                                    animationSpec = tween(200),
+                                    label = "tabTint_${tab.route}"
+                                )
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (selected) 1.12f else 1.0f,
+                                    animationSpec = WateeraMotionSpecs.PlayfulSpring,
+                                    label = "tabScale_${tab.route}"
+                                )
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
+                                        .wateeraPressBounce(0.92f)
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable {
                                             showMorePopover = false
@@ -550,22 +652,27 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (selected) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent)
+                                            .background(pillColor)
                                             .padding(horizontal = 12.dp, vertical = 4.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             tab.icon,
                                             contentDescription = stringResource(tab.labelRes),
-                                            tint = if (selected) colors.primaryEmerald else colors.textSecondary,
-                                            modifier = Modifier.size(21.dp)
+                                            tint = contentColor,
+                                            modifier = Modifier
+                                                .size(21.dp)
+                                                .graphicsLayer {
+                                                    scaleX = iconScale
+                                                    scaleY = iconScale
+                                                }
                                         )
                                     }
                                     Text(
                                         text = stringResource(tab.labelRes),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) colors.primaryEmerald else colors.textSecondary,
+                                        color = contentColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -573,9 +680,25 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             }
                             // "More" Button
                             val moreActive = showMorePopover || moreTabs.any { it.route == currentRoute }
+                            val morePillColor by animateColorAsState(
+                                targetValue = if (moreActive) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent,
+                                animationSpec = tween(220, easing = WateeraMotionSpecs.CalmEasing),
+                                label = "morePill"
+                            )
+                            val moreTint by animateColorAsState(
+                                targetValue = if (moreActive) colors.primaryEmerald else colors.textSecondary,
+                                animationSpec = tween(200),
+                                label = "moreTint"
+                            )
+                            val moreRotation by animateFloatAsState(
+                                targetValue = if (showMorePopover) 90f else 0f,
+                                animationSpec = WateeraMotionSpecs.PlayfulSpring,
+                                label = "moreRot"
+                            )
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .wateeraPressBounce(0.92f)
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable { showMorePopover = !showMorePopover }
                                     .padding(vertical = 5.dp),
@@ -585,22 +708,24 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(if (moreActive) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent)
+                                        .background(morePillColor)
                                         .padding(horizontal = 12.dp, vertical = 4.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Rounded.MoreHoriz,
                                         contentDescription = stringResource(R.string.nav_more_menu),
-                                        tint = if (moreActive) colors.primaryEmerald else colors.textSecondary,
-                                        modifier = Modifier.size(21.dp)
+                                        tint = moreTint,
+                                        modifier = Modifier
+                                            .size(21.dp)
+                                            .graphicsLayer { rotationZ = moreRotation }
                                     )
                                 }
                                 Text(
                                     text = stringResource(R.string.nav_more_menu),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (moreActive) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (moreActive) colors.primaryEmerald else colors.textSecondary,
+                                    color = moreTint,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

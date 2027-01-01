@@ -1,19 +1,21 @@
-# Wateera (وَتيرة) — v7.4.0 Implementation Status
+# Wateera (وَتيرة) — v7.5.0 Implementation Status
 
-- **Version**: `7.4.0` (`versionCode = 23`) — signed Cloud CI release via GitHub Actions (`YoussefRIsmail/wateera-neo`)
-- **Database**: Room `v4` (`wateera_lifeos_v3.db`) — 100% non-destructive compatibility with `v3.0.0`–`v7.3.0`; no `@Entity` column changes.
-- **Data Integrity & Backups (`v7.4.0`)**:
-  - Orphan-safe FK filtering for `subtasks` and `habitLogs` on both export and restore.
-  - Restores `subtasks` inside `db.withTransaction { ... }` and preserves user personalization preferences (`WateeraBackupV3.preferences`).
-  - Complete `SyncOperationEntity` queue coverage across all 9 entity repositories.
-  - Universal 9-entity Trash & Archive (`TrashUndoCoordinator` + `TrashArchiveScreen`) with Undo snackbar and Empty Trash dialog.
-- **Multi-Format Export Engine (`WateeraExportEngine`)**: Fixed exact JSON field names (`amountMinorUnits`, `isIncome`, `currencyCode`, `parentTaskId`, `scheduleHint`, `stepsJson`, habit title lookup) and renders all 11 entity types in PDF, HTML, TXT, Markdown, CSV, and JSON.
-- **Deduplicated Google Calendar Sync**: Automatic `HTTP 401` token refresh via `GoogleAuthUtil.clearToken`, normalized `gcal_primary_` keys, tombstone filtering to stop deleted events resurrecting, minute-precision M3 `TimePicker`, and immediate push-and-stamp deduplication.
-- **Focused Screen Architecture**:
-  - `TodayScreen`: Selected-day-synced habits, full CRUD **Habits Manager** bottom sheet, interactive **2-Minute Morning Plan** sheet, swipe-to-complete/snooze with haptics, shared monotonic focus shortcut, and direct Project/Note deep links.
-  - `FocusScreen`: Monotonic `SystemClock.elapsedRealtime()` Pomodoro Studio backed by `AlarmManager`, linked tasks, swipe gestures, and full Routine CRUD.
-  - `LifeHubScreen`: Dedicated Projects, Goals, and Finance hub with full Add/Edit/Delete CRUD and one-tap finance enablement.
-  - `NotebookScreen`: Notes + Resources library with bidirectional clickable `[[Backlinks]]` and incoming linked mentions.
-  - `PrayerScreen`: 27 Egyptian governorates + world cities, 6 official authorities, **opt-in per-prayer notifications** (OFF by default, auto-paused in Excuse Mode), and persistent daily Adhkar counters with haptics.
-  - `SettingsScreen`: Accurate `Modules, Data & Export` section label, 9-entity Trash counter, and `locales_config.xml` + Predictive Back (`enableOnBackInvokedCallback="true"`).
+- **Version**: `7.5.0` (`versionCode = 24`) — signed Cloud CI release via GitHub Actions (`YoussefRIsmail/wateera-neo`)
+- **Database**: Room `v4` (`wateera_lifeos_v3.db`) — 100% non-destructive compatibility with `v3.0.0`–`v7.4.0`; no `@Entity` column changes.
+- **ECC Audit & Security Hardening (`v7.5.0`)**:
+  - Installed curated ECC rules (`kotlin-coding-style`, `kotlin-patterns`, `kotlin-security`, `kotlin-testing`, `wateera-guardrails`) and 10 Android/Kotlin/Compose/Security/TDD skills in `.agents/`.
+  - Removed the last `!!` force-unwrap (`SettingsScreen.kt`).
+  - Added `res/xml/network_security_config.xml` (`cleartextTrafficPermitted="false"`) referenced in `AndroidManifest.xml`.
+  - Added `SupervisorJob()` to `WateeraWidgetProvider`, `WateeraAlarmReceiver`, and `WateeraBootReceiver` scopes and removed unused variable warnings.
+  - Verified `0` force-unwraps (`!!`), `0` `GlobalScope` usages, `0` pure-black `#000000` violations, and `587/587` EN/AR string parity.
+- **Fantasy Motion & Transition System (`WateeraMotion.kt`)**:
+  - Route-aware RTL/LTR-mirrored transitions (`WateeraTransitions`): parallax+scale glide for primary tabs, elastic rising sheet reveal for modals (`search`, `trash`, `notifications`, `quick_capture`), and cinematic depth zoom-push for `detail`/`edit` screens.
+  - GPU-deferred `wateeraStaggeredReveal`, magnetic `wateeraPressBounce`, ethereal `WateeraAuroraBackdrop` radial aura orbs, rolling `WateeraAnimatedCounter`, and `WateeraCelebrationBurst` particle overlay.
+  - Upgraded `WateeraNavHost` with spring-animated bottom bar active pills & icon bounce, animated floating `More` popover with dimmed scrim, and elastic Quick Capture FAB.
+  - Enhanced `WateeraSplashScreen`, `TodayScreen` (prayer arc + animated progress ring + aurora glow), `FocusScreen` (breathing aurora studio + rolling timer digits), and `WateeraComponents` (tactile press bounce).
+- **Previous Foundations (`v7.4.0`)**:
+  - Orphan-safe FK filtering for `subtasks` and `habitLogs` on both export and restore inside `db.withTransaction { ... }`, plus `preferences` backup/restore.
+  - Complete `SyncOperationEntity` queue coverage and universal 9-entity Trash & Archive (`TrashUndoCoordinator` + `TrashArchiveScreen`).
+  - 11-entity `WateeraExportEngine` (PDF, HTML, TXT, Markdown, CSV, JSON) and deduplicated Google Calendar sync (`HTTP 401` token refresh, normalized `gcal_primary_` keys).
+  - Opt-in per-prayer notifications (OFF by default, auto-paused in Excuse Mode), 27 Egyptian governorates + world cities, 6 official authorities, and persistent daily Adhkar counters.
 - **CI Guardrails**: `scripts/check_strings.py` runs inside `.github/workflows/android-build.yml`, and KVM acceleration is enabled in `.github/workflows/emulator-qa.yml`.

@@ -106,6 +106,7 @@ fun WateeraAppTheme(
     appLook: String = WateeraAppLook.CALM_DOT_GRID.id,
     isRtl: Boolean = true,
     fontScaleStep: Int = 1,
+    fontStyle: String = "SANS",
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -160,7 +161,7 @@ fun WateeraAppTheme(
             else -> WateeraResponsiveMetrics(horizontalPadding = 16.dp, sectionSpacing = 14.dp, maxContentWidth = 680.dp, isCompact = false, isExpanded = false)
         }
     }
-    val typography = remember { wateeraTypography() }
+    val typography = remember(fontStyle) { wateeraTypography(fontStyle) }
     val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
     val baseDensity = LocalDensity.current
     val scaleFactor = when (fontScaleStep.coerceIn(0, 3)) {

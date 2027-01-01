@@ -1,8 +1,16 @@
-# Wateera (وَتيرة) — v7.6.0 Implementation Status
+# Wateera (وَتيرة) — v7.7.0 Implementation Status
 
-- **Version**: `7.6.0` (`versionCode = 25`) — signed Cloud CI release via GitHub Actions (`YoussefRIsmail/wateera-neo`)
-- **Database**: Room `v4` (`wateera_lifeos_v3.db`) — 100% non-destructive compatibility with `v3.0.0`–`v7.5.0`; no `@Entity` column changes.
-- **Video-Audit Polish & UX Fixes (`v7.6.0`, based on live 6-minute walkthrough recording)**:
+- **Version**: `7.7.0` (`versionCode = 26`) — signed Cloud CI release via GitHub Actions (`YoussefRIsmail/wateera-neo`)
+- **Database**: Room `v4` (`wateera_lifeos_v3.db`) — 100% non-destructive compatibility with `v3.0.0`–`v7.6.0`; no `@Entity` column changes.
+- **Voice-Audit Complete Implementation (`v7.7.0`, transcribed from full 6-minute audio track)**:
+  - **Solar Prayer Arc RTL Direction Fix (`TodayScreen`):** Mirrored `startX`/`endX` when Arabic RTL is active so the sun path flows **RIGHT → LEFT** (`الفجر → العشاء`) in exact alignment with the labels.
+  - **Calendar Vertical Scroll Fix (`CalendarScreen`):** Replaced blocking `detectTransformGestures` with two-finger-only pinch detection (`awaitPointerEventScope`) so single-finger vertical scrolling works smoothly.
+  - **Focus Timer Calm Seconds & Optional Tick Sound (`FocusScreen`):** Kept minutes steady and animated only the changing seconds digits, plus added an opt-in **Timer Tick Sound** toggle (`ToneGenerator`, OFF by default, safely released in `DisposableEffect`).
+  - **Daily Adhkar Circular Progress Rings (`PrayerScreen`):** Replaced flat text counters with animated `Canvas` circular progress rings containing LTR-isolated `\u2066$count/$target\u2069` readouts.
+  - **Notifications Swipe-to-Dismiss & History (`SearchAndAlertsScreens`):** Added `SwipeToDismissBox`, persistent `SharedPreferences` dismissed history, **Active | History** filter tabs, **Restore**, and **Clear history**.
+  - **Multi-Font Typography Foundation (`WateeraTypography` + `WateeraTheme`):** Added `resolveWateeraFontFamily` supporting `SANS`, `SERIF`, `MONO`, and `CURSIVE`.
+  - **Notebook Ruled Line Alignment (`NotebookScreen`):** Matched note body `lineHeight = 26.sp` to ruled paper texture spacing.
+- **Video-Audit Polish & UX Fixes (`v7.6.0`)**:
   - **Bottom Bar & FAB Overlap Fixed:** Added concise `prayer_nav_label` (`الصلاة` / `Prayer`) so no bottom tab truncates with `...`, and restricted the global Quick-Add FAB to `today` and `calendar` (stopping overlap on `focus`, `notebook`, `prayer`, `insights`, `life_hub`, and `notifications`). Increased `TodayScreen` bottom padding to `124.dp`.
   - **BiDi & Localization Polish:** Fixed Adhkar counter inversion (`3 / 1` → `\u2066$count / $target\u2069` in `PrayerScreen`), localized running Focus badge (`25 د` vs `25m`), replaced raw `"Work"` text field in `CalendarScreen` Add-Event dialog with localized life-area `FilterChip`s, polished `cal_all_day_label` (`حدث طوال اليوم`), and localized seeded event durations (`90 د`, `60 د`, `45 د`).
   - **Card & Typography Hygiene:** Replaced clipping `LazyRow` backlinks in `NotebookScreen` with wrapping `FlowRow` (`↗ target`), un-jammed `TodayScreen` progress card badges into crisp vertical hierarchy, and prevented awkward heading wrapping on `InsightsScreen` heatmap.

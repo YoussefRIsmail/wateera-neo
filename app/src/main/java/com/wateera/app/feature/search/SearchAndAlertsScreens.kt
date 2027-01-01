@@ -2,6 +2,7 @@ package com.wateera.app.feature.search
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -194,6 +195,7 @@ fun GlobalSearchScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsScreen(
     onBack: () -> Unit,
@@ -205,6 +207,19 @@ fun NotificationsScreen(
     val context = LocalContext.current
     val today = rememberCurrentLocalDate().toEpochDay()
     val adminMessages = remember { AdminBroadcastManager.getInboxMessages(context) }
+    val histPrefs = remember { context.getSharedPreferences("wateera_alert_history", android.content.Context.MODE_PRIVATE) }
+    var dismissedIds by remember {
+        mutableStateOf(histPrefs.getStringSet("dismissed_ids", emptySet())?.toSet() ?: emptySet())
+    }
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Active, 1 = History
+
+    fun updateDismissed(next: Set<String>) {
+        dismissedIds = next
+        histPrefs.edit().putStringSet("dismissed_ids", next).apply()
+    }
+
+    val activeAlerts = remember(alerts, dismissedIds) { alerts.filter { it.id !in dismissedIds } }
+    val historyAlerts = remember(alerts, dismissedIds) { alerts.filter { it.id in dismissedIds } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -212,51 +227,124 @@ fun NotificationsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { WateeraDetailTopBar(stringResource(R.string.notifications_title), onBack, showActions = false) }
-        if (adminMessages.isNotEmpty()) {
-            item { WateeraSectionHeader(stringResource(R.string.official_admin_messages), adminMessages.size) }
-            items(adminMessages, key = { "msg_${it.id}" }) { msg ->
-                val hasUrl = msg.actionUrl.startsWith("https://")
-                WateeraOutlinedCard(
-                    containerColor = colors.surfaceMintTint,
-                    cornerRadius = 16.dp,
-                    shadowOffset = 2.dp,
-                    onClick = if (hasUrl) ({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(msg.actionUrl))) } }) else null
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(msg.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                            WateeraPillBadge(stringResource(R.string.admin_sender_badge), colors.primaryEmerald, colors.onPrimaryEmerald)
-                        }
-                        Text(msg.body, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        if (hasUrl) {
-                            Text(msg.actionUrl, style = MaterialTheme.typography.labelSmall, color = colors.primaryEmerald)
-                        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        label = { Text("${stringResource(R.string.alerts_tab_active)} (${activeAlerts.size})") }
+                    )
+                    FilterChip(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        label = { Text("${stringResource(R.string.alerts_tab_history)} (${historyAlerts.size})") }
+                    )
+                }
+                if (selectedTab == 1 && historyAlerts.isNotEmpty()) {
+                    TextButton(onClick = { updateDismissed(emptySet()) }) {
+                        Text(stringResource(R.string.alerts_clear_history), color = colors.dangerMuted, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
         }
-        if (alerts.isEmpty() && adminMessages.isEmpty()) {
-            item {
-                WateeraOutlinedCard(cornerRadius = 18.dp) {
-                    Text(stringResource(R.string.notifications_empty), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary, modifier = Modifier.padding(16.dp))
+        if (selectedTab == 0) {
+            if (adminMessages.isNotEmpty()) {
+                item { WateeraSectionHeader(stringResource(R.string.official_admin_messages), adminMessages.size) }
+                items(adminMessages, key = { "msg_${it.id}" }) { msg ->
+                    val hasUrl = msg.actionUrl.startsWith("https://")
+                    WateeraOutlinedCard(
+                        containerColor = colors.surfaceMintTint,
+                        cornerRadius = 16.dp,
+                        shadowOffset = 2.dp,
+                        onClick = if (hasUrl) ({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(msg.actionUrl))) } }) else null
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(msg.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                                WateeraPillBadge(stringResource(R.string.admin_sender_badge), colors.primaryEmerald, colors.onPrimaryEmerald)
+                            }
+                            Text(msg.body, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            if (hasUrl) {
+                                Text(msg.actionUrl, style = MaterialTheme.typography.labelSmall, color = colors.primaryEmerald)
+                            }
+                        }
+                    }
+                }
+            }
+            if (activeAlerts.isEmpty() && adminMessages.isEmpty()) {
+                item {
+                    WateeraOutlinedCard(cornerRadius = 18.dp) {
+                        Text(stringResource(R.string.notifications_empty), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary, modifier = Modifier.padding(16.dp))
+                    }
+                }
+            } else {
+                items(activeAlerts, key = { it.id }) { task ->
+                    val isOverdue = task.dueEpochDay != null && task.dueEpochDay < today
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { value ->
+                            if (value == SwipeToDismissBoxValue.StartToEnd || value == SwipeToDismissBoxValue.EndToStart) {
+                                updateDismissed(dismissedIds + task.id)
+                                true
+                            } else false
+                        }
+                    )
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        backgroundContent = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(colors.secondaryLilac.copy(alpha = 0.35f), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 18.dp),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                Icon(Icons.Rounded.DoneAll, contentDescription = null, tint = colors.primaryEmerald)
+                            }
+                        }
+                    ) {
+                        WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onTaskClick(task.id) }) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                                    WateeraPillBadge(
+                                        text = if (isOverdue) stringResource(R.string.task_view_overdue) else stringResource(R.string.task_view_today),
+                                        containerColor = if (isOverdue) colors.dangerMuted else colors.surfaceMintTint,
+                                        contentColor = if (isOverdue) colors.onPrimaryEmerald else colors.primaryEmerald
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    WateeraPillButton(stringResource(R.string.action_mark_done), { viewModel.completeTask(task) }, filled = true)
+                                    WateeraPillButton(stringResource(R.string.action_snooze_tomorrow), { viewModel.snoozeToTomorrow(task.id) }, filled = false)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         } else {
-            items(alerts, key = { it.id }) { task ->
-                val isOverdue = task.dueEpochDay != null && task.dueEpochDay < today
-                WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onTaskClick(task.id) }) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                            WateeraPillBadge(
-                                text = if (isOverdue) stringResource(R.string.task_view_overdue) else stringResource(R.string.task_view_today),
-                                containerColor = if (isOverdue) colors.dangerMuted else colors.surfaceMintTint,
-                                contentColor = if (isOverdue) colors.onPrimaryEmerald else colors.primaryEmerald
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            WateeraPillButton(stringResource(R.string.action_mark_done), { viewModel.completeTask(task) }, filled = true)
-                            WateeraPillButton(stringResource(R.string.action_snooze_tomorrow), { viewModel.snoozeToTomorrow(task.id) }, filled = false)
+            if (historyAlerts.isEmpty()) {
+                item {
+                    WateeraOutlinedCard(cornerRadius = 18.dp) {
+                        Text(stringResource(R.string.alerts_dismissed_empty), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary, modifier = Modifier.padding(16.dp))
+                    }
+                }
+            } else {
+                items(historyAlerts, key = { "hist_${it.id}" }) { task ->
+                    WateeraOutlinedCard(cornerRadius = 16.dp, containerColor = colors.surfaceCard, onClick = { onTaskClick(task.id) }) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textSecondary, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { updateDismissed(dismissedIds - task.id) }) {
+                                Text(stringResource(R.string.alerts_restore), color = colors.primaryEmerald, style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }

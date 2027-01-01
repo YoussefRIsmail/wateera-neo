@@ -611,4 +611,10 @@
     <string name="share_no_app">No app available to share</string>
     <string name="task_completed_undo">Task completed</string>
     <string name="task_snoozed_tomorrow">Moved to tomorrow</string>
+    <string name="alerts_tab_active">Active</string>
+    <string name="alerts_tab_history">History</string>
+    <string name="alerts_dismissed_empty">No dismissed alerts yet</string>
+    <string name="alerts_clear_history">Clear history</string>
+    <string name="alerts_restore">Restore</string>
+    <string name="focus_tick_sound">Timer tick sound</string>
 </resources>

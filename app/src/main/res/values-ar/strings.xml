@@ -611,4 +611,10 @@
     <string name="share_no_app">لا يوجد تطبيق متاح للمشاركة</string>
     <string name="task_completed_undo">تم إكمال المهمة</string>
     <string name="task_snoozed_tomorrow">تم التأجيل للغد</string>
+    <string name="alerts_tab_active">النشطة</string>
+    <string name="alerts_tab_history">السجل</string>
+    <string name="alerts_dismissed_empty">لا توجد تنبيهات مؤرشفة بعد</string>
+    <string name="alerts_clear_history">مسح السجل</string>
+    <string name="alerts_restore">استعادة</string>
+    <string name="focus_tick_sound">صوت الثواني للمؤقت</string>
 </resources>

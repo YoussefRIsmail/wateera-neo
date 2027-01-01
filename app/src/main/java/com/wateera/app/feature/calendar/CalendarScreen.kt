@@ -675,8 +675,27 @@ fun CalendarScreen(
                 WateeraOutlinedCard(
                     cornerRadius = 18.dp,
                     modifier = Modifier.pointerInput(Unit) {
-                        detectTransformGestures { _, _, zoom, _ ->
-                            if (zoom != 1f) viewModel.adjustZoom(zoom)
+                        awaitPointerEventScope {
+                            var prevDist = 0f
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.size >= 2) {
+                                    val dx = pressed[0].position.x - pressed[1].position.x
+                                    val dy = pressed[0].position.y - pressed[1].position.y
+                                    val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                                    if (prevDist > 10f && dist > 10f) {
+                                        val zoom = dist / prevDist
+                                        if (kotlin.math.abs(zoom - 1f) > 0.015f) {
+                                            viewModel.adjustZoom(zoom)
+                                        }
+                                    }
+                                    prevDist = dist
+                                    pressed.forEach { it.consume() }
+                                } else {
+                                    prevDist = 0f
+                                }
+                            }
                         }
                     }
                 ) {

@@ -399,41 +399,68 @@ fun PrayerScreen(
         itemsIndexed(adhkar, key = { idx, item -> "adhkar_$idx" }) { idx, (title, body, target) ->
             val count = adhkarCounts[idx] ?: 0
             val completed = count >= target
+            val ringProgress by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = (count.toFloat() / target.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
+                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 280f),
+                label = "adhkarRing_$idx"
+            )
             WateeraOutlinedCard(
                 containerColor = if (completed) colors.surfaceMintTint else colors.surfaceCard,
-                cornerRadius = 16.dp,
+                cornerRadius = 18.dp,
                 onClick = {
                     val next = if (count >= target) 0 else count + 1
                     haptic.performHapticFeedback(if (next >= target) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
                     onUpdateAdhkarCount(idx, next)
                 }
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.primaryEmerald, modifier = Modifier.weight(1f))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            WateeraPillBadge(
-                                text = "\u2066$count / $target\u2069",
-                                containerColor = if (completed) colors.primaryEmerald else colors.secondaryLilac,
-                                contentColor = if (completed) colors.onPrimaryEmerald else colors.onSecondaryLilac,
-                                bordered = false
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(modifier = Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokeW = 4.5.dp.toPx()
+                            drawArc(
+                                color = colors.dividerSubtle,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(strokeW, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                             )
-                            if (count > 0) {
-                                IconButton(
-                                    onClick = { onResetAdhkarCount(idx) },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Refresh,
-                                        contentDescription = stringResource(R.string.focus_reset),
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
+                            drawArc(
+                                color = if (completed) colors.primaryEmerald else colors.brandGold,
+                                startAngle = -90f,
+                                sweepAngle = ringProgress * 360f,
+                                useCenter = false,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(strokeW, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            )
+                        }
+                        Text(
+                            text = "\u2066$count/$target\u2069",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (completed) colors.primaryEmerald else colors.textPrimary,
+                            maxLines = 1
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.primaryEmerald)
+                        Text(body, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                    if (count > 0) {
+                        IconButton(
+                            onClick = { onResetAdhkarCount(idx) },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Refresh,
+                                contentDescription = stringResource(R.string.focus_reset),
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
-                    Text(body, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
             }
         }

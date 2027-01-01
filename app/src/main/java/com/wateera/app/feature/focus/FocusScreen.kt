@@ -139,12 +139,23 @@ fun FocusScreen(
                                     style = Stroke(width = strokeW, cap = StrokeCap.Round)
                                 )
                             }
-                            WateeraAnimatedCounter(
-                                text = DomainCalculators.formatTimerMmSs(session.remainingSeconds),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = colors.primaryEmerald
-                            )
+                            val formatted = DomainCalculators.formatTimerMmSs(session.remainingSeconds)
+                            val minsPart = formatted.substringBefore(":")
+                            val secsPart = formatted.substringAfter(":", "00")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "$minsPart:",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = colors.primaryEmerald
+                                )
+                                WateeraAnimatedCounter(
+                                    text = secsPart,
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = colors.primaryEmerald
+                                )
+                            }
                         }
 
                     // Linked Task Banner
@@ -201,6 +212,26 @@ fun FocusScreen(
                             modifier = Modifier.weight(1f)
                         )
                         WateeraIconCircleButton(Icons.Rounded.Refresh, stringResource(R.string.focus_reset), viewModel::resetFocusTimer, size = 44.dp)
+                        var tickSoundOn by remember { mutableStateOf(false) }
+                        val toneGen = remember {
+                            runCatching { android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 22) }.getOrNull()
+                        }
+                        DisposableEffect(toneGen) {
+                            onDispose { runCatching { toneGen?.release() } }
+                        }
+                        LaunchedEffect(session.remainingSeconds, session.isRunning, tickSoundOn) {
+                            if (session.isRunning && tickSoundOn && session.remainingSeconds > 0) {
+                                runCatching { toneGen?.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 28) }
+                            }
+                        }
+                        WateeraIconCircleButton(
+                            icon = if (tickSoundOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                            contentDescription = stringResource(R.string.focus_tick_sound),
+                            onClick = { tickSoundOn = !tickSoundOn },
+                            containerColor = if (tickSoundOn) colors.primaryEmerald else colors.surfaceCard,
+                            iconTint = if (tickSoundOn) colors.onPrimaryEmerald else colors.textSecondary,
+                            size = 44.dp
+                        )
                     }
                 }
                 }

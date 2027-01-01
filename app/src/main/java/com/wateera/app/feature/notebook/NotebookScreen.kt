@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wateera.app.R
@@ -290,7 +291,7 @@ fun NotebookScreen(
                                         IconButton(onClick = { viewModel.deleteNote(note) }) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.action_delete), tint = colors.dangerMuted) }
                                     }
                                 }
-                                Text(note.content, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                                Text(note.content, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 26.sp), color = colors.textSecondary)
                                 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),

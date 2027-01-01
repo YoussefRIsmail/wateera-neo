@@ -397,8 +397,8 @@ fun TodayScreen(
                             val w = size.width
                             val h = size.height
                             val padX = 16.dp.toPx()
-                            val startX = padX
-                            val endX = w - padX
+                            val startX = if (isArabic) w - padX else padX
+                            val endX = if (isArabic) padX else w - padX
                             val baseY = h - 8.dp.toPx()
                             val peakY = 10.dp.toPx()
                             val bgPath = Path().apply {

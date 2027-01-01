@@ -239,10 +239,10 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     navController = navController,
                     startDestination = "today?manageHabits={manageHabits}",
                     modifier = Modifier.fillMaxHeight().widthIn(max = WateeraTheme.metrics.maxContentWidth).fillMaxWidth(),
-                    enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { rtlSign * (it / 10) } },
-                    exitTransition = { fadeOut(tween(180)) },
-                    popEnterTransition = { fadeIn(tween(200)) + slideInHorizontally(tween(220)) { -rtlSign * (it / 10) } },
-                    popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { rtlSign * (it / 10) } }
+                    enterTransition = { WateeraTransitions.tabEnter(rtlSign) },
+                    exitTransition = { WateeraTransitions.tabExit(rtlSign) },
+                    popEnterTransition = { WateeraTransitions.tabPopEnter(rtlSign) },
+                    popExitTransition = { WateeraTransitions.tabPopExit(rtlSign) }
                 ) {
                     composable(
                         route = "today?manageHabits={manageHabits}",

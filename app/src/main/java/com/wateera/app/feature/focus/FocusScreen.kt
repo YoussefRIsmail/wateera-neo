@@ -114,7 +114,7 @@ fun FocusScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.focus_timer_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                             WateeraPillBadge(
-                                text = if (session.isRunning) "${session.presetMinutes}m" else stringResource(R.string.focus_open_projects_goals),
+                                text = if (session.isRunning) (if (isArabic) "${session.presetMinutes} د" else "${session.presetMinutes}m") else stringResource(R.string.focus_open_projects_goals),
                                 containerColor = if (session.isRunning) colors.primaryEmerald else colors.surfaceCard,
                                 contentColor = if (session.isRunning) colors.onPrimaryEmerald else colors.primaryEmerald,
                                 modifier = Modifier.clickable { if (!session.isRunning) onOpenLifeHub(0) }

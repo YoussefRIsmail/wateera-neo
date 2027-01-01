@@ -382,6 +382,7 @@
     <string name="pref_comp_profile_desc">الديانة والنوع (لتخصيص أدوات الصلاة والعذر الشرعي عند الحاجة)</string>
 
     <string name="prayer_screen_title">تنظيم الصلاة والأذكار</string>
+    <string name="prayer_nav_label">الصلاة</string>
     <string name="prayer_row_title">شاشة الصلاة للمسلم</string>
     <string name="prayer_row_desc">مواقيت الصلاة أوفلاين، عدّاد الصلاة القادمة، متابعة الصلوات والأذكار</string>
     <string name="prayer_next_label">الصلاة القادمة</string>
@@ -448,7 +449,7 @@
     <string name="cal_today_btn">اليوم</string>
     <string name="cal_zoom_in">تكبير</string>
     <string name="cal_zoom_out">تصغير</string>
-    <string name="cal_all_day_label">مواعيد طوال اليوم</string>
+    <string name="cal_all_day_label">حدث طوال اليوم</string>
     <string name="cal_all_day_short">طوال اليوم</string>
     <string name="cal_jump_to_day">فتح اليوم</string>
 <string name="action_delete">حذف</string>

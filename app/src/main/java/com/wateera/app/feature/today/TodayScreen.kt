@@ -273,7 +273,7 @@ fun TodayScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Unified Calm Editorial Top Bar
@@ -458,12 +458,13 @@ fun TodayScreen(
                 Box(modifier = Modifier.fillMaxWidth()) {
                     WateeraAuroraBackdrop(modifier = Modifier.matchParentSize(), intensity = 0.65f)
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.today_progress_title), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
-                                if (state.bestStreak > 0) WateeraPillBadge(stringResource(R.string.streak_active, state.bestStreak), colors.tertiaryLime, colors.onTertiaryLime, bordered = false)
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(stringResource(R.string.today_progress_title), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
                             Text(stringResource(R.string.today_progress_of, doneCount, totalCount), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                            if (state.bestStreak > 0) {
+                                Spacer(Modifier.height(2.dp))
+                                WateeraPillBadge(stringResource(R.string.streak_active, state.bestStreak), colors.tertiaryLime, colors.onTertiaryLime, bordered = false)
+                            }
                         }
                         Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                             Canvas(modifier = Modifier.fillMaxSize()) {

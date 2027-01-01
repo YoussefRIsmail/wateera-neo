@@ -382,6 +382,7 @@
     <string name="pref_comp_profile_desc">Faith &amp; gender preferences (used only to personalize prayer tools)</string>
 
     <string name="prayer_screen_title">Prayer &amp; Adhkar</string>
+    <string name="prayer_nav_label">Prayer</string>
     <string name="prayer_row_title">Muslim Prayer Organizer</string>
     <string name="prayer_row_desc">Offline prayer times, next-prayer countdown, daily checklist &amp; Adhkar</string>
     <string name="prayer_next_label">Next Prayer</string>

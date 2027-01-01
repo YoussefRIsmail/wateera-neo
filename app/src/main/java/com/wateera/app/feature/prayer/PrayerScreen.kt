@@ -413,7 +413,7 @@ fun PrayerScreen(
                         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.primaryEmerald, modifier = Modifier.weight(1f))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             WateeraPillBadge(
-                                text = "$count / $target",
+                                text = "\u2066$count / $target\u2069",
                                 containerColor = if (completed) colors.primaryEmerald else colors.secondaryLilac,
                                 contentColor = if (completed) colors.onPrimaryEmerald else colors.onSecondaryLilac,
                                 bordered = false

@@ -275,9 +275,9 @@ class TaskRepositoryImpl @Inject constructor(
             )
             calendarDao.upsertAll(
                 listOf(
-                    CalendarEventEntity(title = if (isArabic) "تخطيط الأسبوع الهادئ" else "Weekly Planning Sync", moduleLabel = "Work", location = if (isArabic) "المكتب · محلي" else "Home Desk · Local", epochDay = today, startHour = 9, durationMinutes = 90, timeDisplay = "09:00 · 90m", toneIndex = 0),
-                    CalendarEventEntity(title = if (isArabic) "جلسة عمل عميق بدون مقاطعة" else "Deep Work Block", moduleLabel = "Focus", location = if (isArabic) "منطقة هادئة" else "Quiet Zone", epochDay = today, startHour = 11, durationMinutes = 60, timeDisplay = "11:00 · 60m", toneIndex = 1),
-                    CalendarEventEntity(title = if (isArabic) "مشي مسائي وتجديد نشاط" else "Evening Walk & Reset", moduleLabel = "Health", location = if (isArabic) "ممشى الحديقة" else "Park Track", epochDay = today, startHour = 17, durationMinutes = 45, timeDisplay = "17:00 · 45m", toneIndex = 2)
+                    CalendarEventEntity(title = if (isArabic) "تخطيط الأسبوع الهادئ" else "Weekly Planning Sync", moduleLabel = "Work", location = if (isArabic) "المكتب · محلي" else "Home Desk · Local", epochDay = today, startHour = 9, durationMinutes = 90, timeDisplay = if (isArabic) "09:00 · 90 د" else "09:00 · 90m", toneIndex = 0),
+                    CalendarEventEntity(title = if (isArabic) "جلسة عمل عميق بدون مقاطعة" else "Deep Work Block", moduleLabel = "Focus", location = if (isArabic) "منطقة هادئة" else "Quiet Zone", epochDay = today, startHour = 11, durationMinutes = 60, timeDisplay = if (isArabic) "11:00 · 60 د" else "11:00 · 60m", toneIndex = 1),
+                    CalendarEventEntity(title = if (isArabic) "مشي مسائي وتجديد نشاط" else "Evening Walk & Reset", moduleLabel = "Health", location = if (isArabic) "ممشى الحديقة" else "Park Track", epochDay = today, startHour = 17, durationMinutes = 45, timeDisplay = if (isArabic) "17:00 · 45 د" else "17:00 · 45m", toneIndex = 2)
                 )
             )
             planningDao.upsertGoal(GoalEntity(title = if (isArabic) "إتمام 12 كتاباً أو دورة هذا العام" else "Complete 12 Deep Learning Milestones", lifeArea = "Learning", currentValue = 5, targetValue = 12, unitLabel = if (isArabic) "إنجازات" else "milestones"))

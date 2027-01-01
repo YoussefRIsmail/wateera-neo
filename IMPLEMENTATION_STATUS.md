@@ -1,7 +1,11 @@
-# Wateera (وَتيرة) — v7.5.0 Implementation Status
+# Wateera (وَتيرة) — v7.6.0 Implementation Status
 
-- **Version**: `7.5.0` (`versionCode = 24`) — signed Cloud CI release via GitHub Actions (`YoussefRIsmail/wateera-neo`)
-- **Database**: Room `v4` (`wateera_lifeos_v3.db`) — 100% non-destructive compatibility with `v3.0.0`–`v7.4.0`; no `@Entity` column changes.
+- **Version**: `7.6.0` (`versionCode = 25`) — signed Cloud CI release via GitHub Actions (`YoussefRIsmail/wateera-neo`)
+- **Database**: Room `v4` (`wateera_lifeos_v3.db`) — 100% non-destructive compatibility with `v3.0.0`–`v7.5.0`; no `@Entity` column changes.
+- **Video-Audit Polish & UX Fixes (`v7.6.0`, based on live 6-minute walkthrough recording)**:
+  - **Bottom Bar & FAB Overlap Fixed:** Added concise `prayer_nav_label` (`الصلاة` / `Prayer`) so no bottom tab truncates with `...`, and restricted the global Quick-Add FAB to `today` and `calendar` (stopping overlap on `focus`, `notebook`, `prayer`, `insights`, `life_hub`, and `notifications`). Increased `TodayScreen` bottom padding to `124.dp`.
+  - **BiDi & Localization Polish:** Fixed Adhkar counter inversion (`3 / 1` → `\u2066$count / $target\u2069` in `PrayerScreen`), localized running Focus badge (`25 د` vs `25m`), replaced raw `"Work"` text field in `CalendarScreen` Add-Event dialog with localized life-area `FilterChip`s, polished `cal_all_day_label` (`حدث طوال اليوم`), and localized seeded event durations (`90 د`, `60 د`, `45 د`).
+  - **Card & Typography Hygiene:** Replaced clipping `LazyRow` backlinks in `NotebookScreen` with wrapping `FlowRow` (`↗ target`), un-jammed `TodayScreen` progress card badges into crisp vertical hierarchy, and prevented awkward heading wrapping on `InsightsScreen` heatmap.
 - **ECC Audit & Security Hardening (`v7.5.0`)**:
   - Installed curated ECC rules (`kotlin-coding-style`, `kotlin-patterns`, `kotlin-security`, `kotlin-testing`, `wateera-guardrails`) and 10 Android/Kotlin/Compose/Security/TDD skills in `.agents/`.
   - Removed the last `!!` force-unwrap (`SettingsScreen.kt`).

@@ -184,7 +184,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
             PrimaryTab("insights", R.string.nav_insights, Icons.Rounded.BarChart),
             PrimaryTab("life_hub", R.string.life_hub, Icons.Rounded.Flag),
             PrimaryTab("focus", R.string.focus_title, Icons.Rounded.Timer),
-            PrimaryTab("prayer", R.string.prayer_screen_title, Icons.Rounded.NightsStay),
+            PrimaryTab("prayer", R.string.prayer_nav_label, Icons.Rounded.NightsStay),
             PrimaryTab("settings", R.string.nav_settings, Icons.Rounded.Settings)
         )
     }
@@ -470,9 +470,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         allNavItems.filter { it.route !in pinnedRoutes }
                     }
                     val showFab = !showMorePopover &&
-                        currentRoute !in listOf("quick_capture", "search", "trash", "admin_broadcast", "settings") &&
-                        !currentRoute.startsWith("detail/") &&
-                        !currentRoute.startsWith("edit/")
+                        (currentRoute == "today" || currentRoute == "calendar")
 
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showFab,

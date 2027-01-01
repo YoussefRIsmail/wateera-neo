@@ -291,13 +291,15 @@ fun NotebookScreen(
                                     }
                                 }
                                 Text(note.content, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    item {
-                                        WateeraPillBadge("${WateeraLabelFormatter.formatLifeArea(note.lifeArea, isArabic)} · ${stringResource(R.string.revisions_badge, note.revisionCount)}", colors.surfaceMintTint, colors.primaryEmerald)
-                                    }
-                                    items(outgoingLinks) { target ->
+                                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    WateeraPillBadge("${WateeraLabelFormatter.formatLifeArea(note.lifeArea, isArabic)} · ${stringResource(R.string.revisions_badge, note.revisionCount)}", colors.surfaceMintTint, colors.primaryEmerald)
+                                    outgoingLinks.forEach { target ->
                                         WateeraPillBadge(
-                                            text = "[[$target]]",
+                                            text = "↗ $target",
                                             containerColor = colors.secondaryLilac,
                                             contentColor = colors.onSecondaryLilac,
                                             modifier = Modifier.clickable {

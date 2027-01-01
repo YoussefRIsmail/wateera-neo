@@ -117,7 +117,16 @@ fun CalendarScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(evTitle, { evTitle = it }, label = { Text(stringResource(R.string.field_item_title)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(evLoc, { evLoc = it }, label = { Text(stringResource(R.string.field_location)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(evArea, { evArea = it }, label = { Text(stringResource(R.string.field_life_area)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.field_life_area), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf("Work", "Personal", "Health", "Learning", "Focus", "Finance")) { area ->
+                            FilterChip(
+                                selected = evArea.equals(area, ignoreCase = true),
+                                onClick = { evArea = area },
+                                label = { Text(WateeraLabelFormatter.formatLifeArea(area, isArabic)) }
+                            )
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.cal_all_day_label), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = evAllDay, onCheckedChange = { evAllDay = it })

@@ -73,6 +73,7 @@ object WateeraLabelFormatter {
         "HABIT" -> if (isArabic) "عادة" else "Habit"
         "PROJECT" -> if (isArabic) "مشروع" else "Project"
         "GOAL" -> if (isArabic) "هدف" else "Goal"
+        "ROUTINE" -> if (isArabic) "روتين" else "Routine"
         "NOTE" -> if (isArabic) "ملاحظة" else "Note"
         "RESOURCE" -> if (isArabic) "مرجع" else "Resource"
         "FINANCE" -> if (isArabic) "مالية" else "Finance"
@@ -86,6 +87,7 @@ object WateeraLabelFormatter {
         "NOTE" -> if (isArabic) "ملاحظة" else "Note"
         "PROJECT" -> if (isArabic) "مشروع" else "Project"
         "GOAL" -> if (isArabic) "هدف" else "Goal"
+        "ROUTINE" -> if (isArabic) "روتين" else "Routine"
         "RESOURCE" -> if (isArabic) "مرجع" else "Resource"
         else -> code
     }

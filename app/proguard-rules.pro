@@ -26,3 +26,4 @@
 -keep class * extends androidx.work.CoroutineWorker { *; }
 -keep class * extends androidx.work.ListenableWorker { *; }
 -keep class com.wateera.app.data.repository.WateeraBackupV3 { *; }
+-keep class com.wateera.app.core.notifications.** { *; }

@@ -1,29 +1,31 @@
 package com.wateera.app.feature.today
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.wateera.app.R
+import com.wateera.app.core.focus.FocusSessionManager
+import com.wateera.app.core.notifications.WateeraAlarmScheduler
 import com.wateera.app.core.widget.WateeraWidgetProvider
 import com.wateera.app.data.local.*
-import com.wateera.app.data.work.WateeraReminderWorker
+import com.wateera.app.data.repository.TrashUndoCoordinator
 import com.wateera.app.domain.engine.StreakAndAnalyticsEngine
 import com.wateera.app.domain.repository.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
+@Immutable
 data class HabitItemUi(
     val habit: HabitEntity,
     val doneToday: Boolean,
     val currentStreak: Int
 )
 
+@Immutable
 data class TodayUiState(
     val selectedDayOffset: Int = 0,
     val tasks: List<TaskEntity> = emptyList(),
@@ -39,7 +41,8 @@ data class TodayUiState(
     val showAreaFilters: Boolean = false,
     val focusSecondsRemaining: Int = 25 * 60,
     val focusPresetMinutes: Int = 25,
-    val focusRunning: Boolean = false
+    val focusRunning: Boolean = false,
+    val focusLinkedTaskTitle: String = ""
 )
 
 @HiltViewModel
@@ -50,16 +53,14 @@ class TodayViewModel @Inject constructor(
     private val habitRepo: HabitRepository,
     private val calendarRepo: CalendarRepository,
     private val planningRepo: PlanningRepository,
-    private val knowledgeRepo: KnowledgeRepository
+    private val knowledgeRepo: KnowledgeRepository,
+    private val focusManager: FocusSessionManager,
+    private val trashCoordinator: TrashUndoCoordinator
 ) : ViewModel() {
     private val _selectedDayOffset = MutableStateFlow(0)
     private val _search = MutableStateFlow("")
     private val _area = MutableStateFlow("ALL")
     private val _showAreaFilters = MutableStateFlow(false)
-    private val _focusSeconds = MutableStateFlow(25 * 60)
-    private val _focusPreset = MutableStateFlow(25)
-    private val _focusRunning = MutableStateFlow(false)
-    private var timerJob: Job? = null
 
     private val coreDataFlow = combine(
         taskRepo.observeActive(),
@@ -75,10 +76,6 @@ class TodayViewModel @Inject constructor(
         FilterBundle(off, q, a, show)
     }
 
-    private val timerFlow = combine(_focusSeconds, _focusPreset, _focusRunning) { sec, preset, run ->
-        Triple(sec, preset, run)
-    }
-
     private val metaFlow = combine(knowledgeRepo.observeNotes(), prefsStore.prefsFlow) { notes, prefs ->
         Pair(notes, prefs)
     }
@@ -87,8 +84,8 @@ class TodayViewModel @Inject constructor(
         coreDataFlow,
         metaFlow,
         filterFlow,
-        timerFlow
-    ) { core, meta, filt, timer ->
+        focusManager.state
+    ) { core, meta, filt, focus ->
         val notes = meta.first
         val prefs = meta.second
         val todayEpoch = LocalDate.now().toEpochDay()
@@ -98,9 +95,9 @@ class TodayViewModel @Inject constructor(
         val habitItems = core.habits.map { h ->
             val days = core.logs.filter { it.habitId == h.id }.map { it.epochDay }.toSet()
             HabitItemUi(
-                h,
-                days.contains(todayEpoch),
-                StreakAndAnalyticsEngine.computeCurrentStreak(
+                habit = h,
+                doneToday = days.contains(selectedEpoch),
+                currentStreak = StreakAndAnalyticsEngine.computeCurrentStreak(
                     days,
                     todayEpoch,
                     prefs.streakFreezeActive,
@@ -138,9 +135,10 @@ class TodayViewModel @Inject constructor(
             searchQuery = filt.search,
             selectedArea = filt.area,
             showAreaFilters = filt.showFilters,
-            focusSecondsRemaining = timer.first,
-            focusPresetMinutes = timer.second,
-            focusRunning = timer.third
+            focusSecondsRemaining = focus.remainingSeconds,
+            focusPresetMinutes = focus.presetMinutes,
+            focusRunning = focus.isRunning,
+            focusLinkedTaskTitle = focus.linkedTaskTitle
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
 
@@ -152,11 +150,69 @@ class TodayViewModel @Inject constructor(
 
     fun toggleTask(task: TaskEntity) = viewModelScope.launch {
         taskRepo.toggleCompleteWithRecurrence(task)
+        if (!task.isCompleted) {
+            WateeraAlarmScheduler.cancelTaskAlarm(appContext, task.id)
+        } else {
+            WateeraAlarmScheduler.scheduleTaskAlarm(appContext, task.copy(isCompleted = false))
+        }
+        WateeraWidgetProvider.requestUpdate(appContext)
+    }
+
+    fun snoozeTaskToTomorrow(task: TaskEntity) = viewModelScope.launch {
+        taskRepo.rescheduleToTomorrow(task.id)
+        WateeraAlarmScheduler.scheduleTaskAlarm(appContext, task.copy(dueEpochDay = LocalDate.now().plusDays(1).toEpochDay()))
         WateeraWidgetProvider.requestUpdate(appContext)
     }
 
     fun toggleHabit(habitId: String) = viewModelScope.launch {
-        habitRepo.toggleToday(habitId)
+        val targetEpoch = LocalDate.now().toEpochDay() + _selectedDayOffset.value
+        habitRepo.toggleOnDate(habitId, targetEpoch)
+        WateeraWidgetProvider.requestUpdate(appContext)
+    }
+
+    fun saveHabit(existing: HabitEntity?, title: String, category: String, weeklyTargetDays: Int, targetDays: Int) = viewModelScope.launch {
+        if (title.isBlank()) return@launch
+        val entity = existing?.copy(
+            title = title.trim(),
+            category = category.ifBlank { "Personal" },
+            weeklyTargetDays = weeklyTargetDays.coerceIn(1, 7),
+            targetDays = targetDays.coerceIn(7, 365),
+            updatedAtUtc = System.currentTimeMillis()
+        ) ?: HabitEntity(
+            title = title.trim(),
+            category = category.ifBlank { "Personal" },
+            weeklyTargetDays = weeklyTargetDays.coerceIn(1, 7),
+            targetDays = targetDays.coerceIn(7, 365),
+            toneIndex = (title.length % 3)
+        )
+        habitRepo.saveHabit(entity)
+        WateeraWidgetProvider.requestUpdate(appContext)
+    }
+
+    fun deleteHabit(habit: HabitEntity) = viewModelScope.launch {
+        habitRepo.deleteHabit(habit.id)
+        trashCoordinator.notifyDeleted("HABIT", habit.id, habit.title, habit.category)
+        WateeraWidgetProvider.requestUpdate(appContext)
+    }
+
+    fun commitMorningRitual(selectedTaskIds: Set<String>, quickNewTitle: String) = viewModelScope.launch {
+        val today = LocalDate.now().toEpochDay()
+        if (quickNewTitle.isNotBlank()) {
+            taskRepo.save(
+                TaskEntity(
+                    title = quickNewTitle.trim(),
+                    lifeArea = "Work",
+                    priority = PriorityLevel.HIGH.name,
+                    status = ItemStatus.NEXT.name,
+                    dueEpochDay = today
+                )
+            )
+        }
+        val active = taskRepo.observeActive().first()
+        active.filter { it.id in selectedTaskIds }.forEach { t ->
+            taskRepo.save(t.copy(priority = PriorityLevel.HIGH.name, dueEpochDay = today, status = ItemStatus.NEXT.name))
+        }
+        prefsStore.markMorningRitualDone()
         WateeraWidgetProvider.requestUpdate(appContext)
     }
 
@@ -170,43 +226,10 @@ class TodayViewModel @Inject constructor(
         onDone(moved)
     }
 
-    fun setFocusPreset(minutes: Int) {
-        timerJob?.cancel()
-        _focusRunning.value = false
-        _focusPreset.value = minutes
-        _focusSeconds.value = minutes * 60
-    }
-
-    fun toggleFocusTimer() {
-        if (_focusRunning.value) {
-            _focusRunning.value = false
-            timerJob?.cancel()
-        } else {
-            if (_focusSeconds.value <= 0) _focusSeconds.value = _focusPreset.value * 60
-            _focusRunning.value = true
-            timerJob?.cancel()
-            timerJob = viewModelScope.launch {
-                while (_focusRunning.value && _focusSeconds.value > 0) {
-                    delay(1_000)
-                    _focusSeconds.value = (_focusSeconds.value - 1).coerceAtLeast(0)
-                }
-                if (_focusSeconds.value == 0 && _focusRunning.value) {
-                    WateeraReminderWorker.showImmediateNotification(
-                        appContext,
-                        appContext.getString(R.string.focus_done_notif_title),
-                        appContext.getString(R.string.focus_done_notif_body, _focusPreset.value)
-                    )
-                }
-                _focusRunning.value = false
-            }
-        }
-    }
-
-    fun resetFocusTimer() {
-        timerJob?.cancel()
-        _focusRunning.value = false
-        _focusSeconds.value = _focusPreset.value * 60
-    }
+    fun setFocusPreset(minutes: Int) = focusManager.setPreset(minutes)
+    fun toggleFocusTimer() = focusManager.toggleStartPause()
+    fun resetFocusTimer() = focusManager.reset()
+    fun startFocusOnTask(task: TaskEntity, minutes: Int = 25) = focusManager.startForTask(task.id, task.title, minutes)
 
     private data class CoreBundle(
         val tasks: List<TaskEntity>,

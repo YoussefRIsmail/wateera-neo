@@ -59,10 +59,10 @@ private data class PrimaryTab(val route: String, val labelRes: Int, val icon: Im
 fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: String = "", onSharedConsumed: () -> Unit = {}, openQuickCapture: Boolean = false, onQuickCaptureConsumed: () -> Unit = {}) {
     val navController = rememberNavController()
     val prefs by shellViewModel.prefs.collectAsStateWithLifecycle()
-    val lastDeleted by shellViewModel.lastDeletedTaskId.collectAsStateWithLifecycle()
+    val lastDeleted by shellViewModel.lastDeletedItem.collectAsStateWithLifecycle()
     val pendingTodayCount by shellViewModel.pendingTodayCount.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: "today"
+    val currentRoute = backStackEntry?.destination?.route?.substringBefore("?") ?: "today"
     val snackbarHostState = remember { SnackbarHostState() }
     val activity = LocalContext.current as? Activity
     var showSmartExitDialog by remember { mutableStateOf(false) }
@@ -178,9 +178,10 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
     }
 
     fun navigateTab(route: String) {
+        val target = if (route == "today") "today?manageHabits=false" else route
         if (currentRoute != route) {
-            navController.navigate(route) {
-                popUpTo("today") { saveState = true }
+            navController.navigate(target) {
+                popUpTo(navController.graph.startDestinationId) { saveState = true }
                 launchSingleTop = true
                 restoreState = true
             }
@@ -224,23 +225,27 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
             Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 NavHost(
                     navController = navController,
-                    startDestination = "today",
+                    startDestination = "today?manageHabits={manageHabits}",
                     modifier = Modifier.fillMaxHeight().widthIn(max = WateeraTheme.metrics.maxContentWidth).fillMaxWidth(),
                     enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { rtlSign * (it / 10) } },
                     exitTransition = { fadeOut(tween(180)) },
                     popEnterTransition = { fadeIn(tween(200)) + slideInHorizontally(tween(220)) { -rtlSign * (it / 10) } },
                     popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { rtlSign * (it / 10) } }
                 ) {
-                    composable("today") {
+                    composable(
+                        route = "today?manageHabits={manageHabits}",
+                        arguments = listOf(navArgument("manageHabits") { type = NavType.BoolType; defaultValue = false })
+                    ) { entry ->
                         TodayScreen(
                             prefs = prefs,
+                            initialManageHabits = entry.arguments?.getBoolean("manageHabits") ?: false,
                             onTaskClick = { navController.navigate("detail/$it") },
                             onOpenQuickCapture = { navController.navigate("quick_capture") },
                             onOpenInsights = { navigateTab("insights") },
-                            onOpenFocus = { navController.navigate("focus") },
+                            onOpenFocus = { tab -> navController.navigate("focus?tab=$tab") },
                             onOpenPlan = { navigateTab("calendar") },
-                            onOpenNotebook = { navController.navigate("notebook") },
-                            onOpenLifeHub = { navController.navigate("life_hub") },
+                            onOpenNotebook = { tab, noteId -> navController.navigate("notebook?tab=$tab&noteId=$noteId") },
+                            onOpenLifeHub = { tab -> navController.navigate("life_hub?tab=$tab") },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") },
                             onOpenPrayer = { navController.navigate("prayer") },
@@ -272,7 +277,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onToggleAutoUpdate = shellViewModel::setAutoCheckUpdates,
                             onCheckForUpdates = { shellViewModel.checkForUpdates(manual = true) },
                             onOpenTrash = { navController.navigate("trash") },
-                            onOpenLifeHub = { navController.navigate("life_hub") },
+                            onOpenLifeHub = { navController.navigate("life_hub?tab=0") },
                             onOpenPrayer = { navController.navigate("prayer") },
                             onOpenAdminBroadcast = { navController.navigate("admin_broadcast") },
                             onOpenSearch = { navController.navigate("search") },
@@ -288,49 +293,71 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onSelectAuthority = shellViewModel::setPrayerAuthority,
                             onToggleHanafiAsr = shellViewModel::setHanafiAsr,
                             onToggleExcuseMode = shellViewModel::setExcuseMode,
+                            onTogglePrayerNotify = { key, cb -> shellViewModel.togglePrayerNotification(key, cb) },
+                            onUpdateAdhkarCount = shellViewModel::setAdhkarCount,
+                            onResetAdhkarCount = shellViewModel::resetAdhkarCount,
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
-                    composable("focus") {
+                    composable(
+                        route = "focus?tab={tab}",
+                        arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })
+                    ) { entry ->
                         FocusScreen(
                             isArabic = prefs.languageCode == "ar",
+                            initialTab = entry.arguments?.getInt("tab") ?: 0,
                             onBack = { navController.popBackStack() },
                             onTaskClick = { navController.navigate("detail/$it") },
                             onOpenQuickCapture = { navController.navigate("quick_capture") },
+                            onOpenLifeHub = { tab -> navController.navigate("life_hub?tab=$tab") },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
-                    composable("notebook") {
+                    composable(
+                        route = "notebook?tab={tab}&noteId={noteId}",
+                        arguments = listOf(
+                            navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("noteId") { type = NavType.StringType; defaultValue = "" }
+                        )
+                    ) { entry ->
                         NotebookScreen(
                             isArabic = prefs.languageCode == "ar",
+                            initialTab = entry.arguments?.getInt("tab") ?: 0,
+                            initialNoteId = entry.arguments?.getString("noteId").orEmpty(),
                             onBack = { navController.popBackStack() },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
-                    composable("life_hub") {
+                    composable(
+                        route = "life_hub?tab={tab}",
+                        arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })
+                    ) { entry ->
                         LifeHubScreen(
                             financeEnabled = prefs.financeModuleEnabled,
                             isArabic = prefs.languageCode == "ar",
+                            initialTab = entry.arguments?.getInt("tab") ?: 0,
+                            onEnableFinance = { shellViewModel.setFinanceEnabled(true) },
                             onBack = { navController.popBackStack() },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
-                    composable("trash") { TrashArchiveScreen(onBack = { navController.popBackStack() }) }
+                    composable("trash") { TrashArchiveScreen(isArabic = prefs.languageCode == "ar", onBack = { navController.popBackStack() }) }
                     composable("admin_broadcast") { AdminBroadcastScreen(onBack = { navController.popBackStack() }) }
                     composable("search") {
                         GlobalSearchScreen(
                             isArabic = prefs.languageCode == "ar",
                             onBack = { navController.popBackStack() },
                             onTaskClick = { navController.navigate("detail/$it") },
-                            onOpenFocus = { navController.navigate("focus") },
+                            onOpenFocus = { tab -> navController.navigate("focus?tab=$tab") },
                             onOpenPlan = { navigateTab("calendar") },
-                            onOpenNotebook = { navController.navigate("notebook") },
+                            onOpenNotebook = { tab, noteId -> navController.navigate("notebook?tab=$tab&noteId=$noteId") },
                             onOpenPrayer = { navController.navigate("prayer") },
-                            onOpenLifeHub = { navController.navigate("life_hub") },
+                            onOpenLifeHub = { tab -> navController.navigate("life_hub?tab=$tab") },
+                            onOpenHabits = { navController.navigate("today?manageHabits=true") },
                             onOpenSettings = { navigateTab("settings") }
                         )
                     }
@@ -356,6 +383,8 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onBack = { navController.popBackStack() },
                             onEdit = { navController.navigate("edit/$it") },
                             onDeleted = shellViewModel::notifyTaskDeleted,
+                            onStartFocus = { navController.navigate("focus?tab=0") },
+                            onOpenLifeHub = { tab -> navController.navigate("life_hub?tab=$tab") },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )

@@ -1,10 +1,12 @@
 package com.wateera.app.core.prayer
 
+import androidx.compose.runtime.Immutable
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.*
 
+@Immutable
 data class PrayerAuthority(
     val id: String,
     val nameEn: String,
@@ -14,6 +16,7 @@ data class PrayerAuthority(
     val ishaIntervalMinutes: Int = 0 // non-zero for Umm al-Qura (+90m after Maghrib)
 )
 
+@Immutable
 data class PrayerCity(
     val id: String,
     val nameEn: String,
@@ -24,6 +27,7 @@ data class PrayerCity(
     val defaultAuthorityId: String = "EGYPT"
 )
 
+@Immutable
 data class DailyPrayerSchedule(
     val city: PrayerCity,
     val authority: PrayerAuthority,
@@ -46,13 +50,22 @@ data class DailyPrayerSchedule(
         return list.firstOrNull { it.second.isAfter(now) } ?: ("FAJR" to fajr)
     }
 
-    fun formatMinutesUntil(now: LocalTime = LocalTime.now()): String {
+    fun minutesUntilNext(now: LocalTime = LocalTime.now()): Int {
         val (_, target) = nextPrayer(now)
         var mins = (target.toSecondOfDay() - now.toSecondOfDay()) / 60
         if (mins < 0) mins += 24 * 60
+        return mins
+    }
+
+    fun formatMinutesUntil(now: LocalTime = LocalTime.now(), isArabic: Boolean = false): String {
+        val mins = minutesUntilNext(now)
         val h = mins / 60
         val m = mins % 60
-        return if (h > 0) "${h}h ${m}m" else "${m}m"
+        return if (isArabic) {
+            if (h > 0) "${h} س ${m} د" else "${m} د"
+        } else {
+            if (h > 0) "${h}h ${m}m" else "${m}m"
+        }
     }
 }
 

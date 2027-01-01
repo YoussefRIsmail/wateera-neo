@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,12 +48,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
 import com.wateera.app.data.local.UserPrefs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 @Composable
 fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolean) -> Unit = {}, onOpenSearch: () -> Unit = {}, onOpenNotifications: () -> Unit = {}, viewModel: InsightsViewModel = hiltViewModel()) {
     var showAnnualGrid by remember { mutableStateOf(false) }
     var showAchievementCard by remember { mutableStateOf(false) }
+    var exportingPoster by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
@@ -367,43 +373,58 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    runCatching {
-                        val posterUri = renderAchievementPosterPng(
-                            context = context,
-                            appName = appNameStr,
-                            userName = prefs.userName.ifBlank { appNameStr },
-                            periodTitle = periodTitle,
-                            completionPct = pct,
-                            bestStreak = state.bestStreak,
-                            completionLabel = completionLabel,
-                            streakLabel = streakLabel,
-                            bgArgb = colors.canvasBg.toArgb(),
-                            cardArgb = colors.surfaceCard.toArgb(),
-                            primaryArgb = colors.primaryEmerald.toArgb(),
-                            goldArgb = colors.brandGold.toArgb(),
-                            textArgb = colors.textPrimary.toArgb(),
-                            subTextArgb = colors.textSecondary.toArgb(),
-                            dividerArgb = colors.dividerSubtle.toArgb()
-                        )
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "image/png"
-                            putExtra(Intent.EXTRA_STREAM, posterUri)
-                            putExtra(Intent.EXTRA_TEXT, shareText)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                Button(
+                    enabled = !exportingPoster,
+                    onClick = {
+                        exportingPoster = true
+                        scope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.Default) {
+                                    renderAchievementPosterPng(
+                                        context = context,
+                                        appName = appNameStr,
+                                        userName = prefs.userName.ifBlank { appNameStr },
+                                        periodTitle = periodTitle,
+                                        completionPct = pct,
+                                        bestStreak = state.bestStreak,
+                                        completionLabel = completionLabel,
+                                        streakLabel = streakLabel,
+                                        bgArgb = colors.canvasBg.toArgb(),
+                                        cardArgb = colors.surfaceCard.toArgb(),
+                                        primaryArgb = colors.primaryEmerald.toArgb(),
+                                        goldArgb = colors.brandGold.toArgb(),
+                                        textArgb = colors.textPrimary.toArgb(),
+                                        subTextArgb = colors.textSecondary.toArgb(),
+                                        dividerArgb = colors.dividerSubtle.toArgb()
+                                    )
+                                }
+                            }
+                            exportingPoster = false
+                            result.onSuccess { posterUri ->
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "image/png"
+                                    putExtra(Intent.EXTRA_STREAM, posterUri)
+                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                                    .onFailure { android.widget.Toast.makeText(context, context.getString(R.string.share_no_app), android.widget.Toast.LENGTH_SHORT).show() }
+                            }.onFailure {
+                                val fallback = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                }
+                                runCatching { context.startActivity(Intent.createChooser(fallback, null)) }
+                            }
+                            showAchievementCard = false
                         }
-                        runCatching { context.startActivity(Intent.createChooser(intent, null)) }
-                            .onFailure { android.widget.Toast.makeText(context, it.localizedMessage ?: "No app available to share", android.widget.Toast.LENGTH_SHORT).show() }
-                    }.onFailure {
-                        val fallback = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, shareText)
-                        }
-                        runCatching { context.startActivity(Intent.createChooser(fallback, null)) }
                     }
-                    showAchievementCard = false
-                }) {
-                    Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
+                ) {
+                    if (exportingPoster) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
+                    }
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.action_share))
                 }

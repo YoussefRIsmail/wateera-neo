@@ -1,11 +1,17 @@
 package com.wateera.app.feature.prayer
 
+import android.Manifest
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,16 +21,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.core.permissions.WateeraPermissionManager
 import com.wateera.app.core.prayer.PrayerTimeCalculator
+import com.wateera.app.data.local.UserPreferencesStore
 import com.wateera.app.data.local.UserPrefs
 import kotlinx.coroutines.delay
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -37,10 +46,15 @@ fun PrayerScreen(
     onSelectAuthority: (String) -> Unit,
     onToggleHanafiAsr: (Boolean) -> Unit,
     onToggleExcuseMode: (Boolean) -> Unit,
+    onTogglePrayerNotify: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
+    onUpdateAdhkarCount: (Int, Int) -> Unit = { _, _ -> },
+    onResetAdhkarCount: (Int) -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onOpenNotifications: () -> Unit = {}
 ) {
     val colors = WateeraTheme.colors
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val isArabic = prefs.languageCode == "ar"
     val today = rememberCurrentLocalDate()
     val city = remember(prefs.prayerCityId) { PrayerTimeCalculator.cityById(prefs.prayerCityId) }
@@ -48,7 +62,9 @@ fun PrayerScreen(
     val schedule = remember(today, city, authority, prefs.hanafiAsr) {
         PrayerTimeCalculator.calculate(today, city, authority, prefs.hanafiAsr)
     }
-    var cityFilter by remember { mutableStateOf("EGYPT") } // "EGYPT" or "WORLD"
+    var cityFilter by remember(city.tzId) {
+        mutableStateOf(if (city.tzId == "Africa/Cairo") "EGYPT" else "WORLD")
+    }
     val displayedCities = remember(cityFilter) {
         if (cityFilter == "EGYPT") {
             PrayerTimeCalculator.cities.filter { it.tzId == "Africa/Cairo" }
@@ -64,23 +80,66 @@ fun PrayerScreen(
     }
     val timeFmt = remember { DateTimeFormatter.ofPattern("hh:mm a") }
     val (nextKey, nextTime) = remember(schedule, liveNow) { schedule.nextPrayer(liveNow) }
-    val remaining = remember(schedule, liveNow) { schedule.formatMinutesUntil(liveNow) }
-    val doneSet = remember(prefs.completedPrayersDate, prefs.completedPrayersCsv) {
+    val remaining = remember(schedule, liveNow, isArabic) { schedule.formatMinutesUntil(liveNow, isArabic) }
+    val doneSet = remember(prefs.completedPrayersDate, prefs.completedPrayersCsv, today) {
         if (prefs.completedPrayersDate == today.toString()) {
             prefs.completedPrayersCsv.split(",").filter { it.isNotBlank() }.toSet()
         } else emptySet()
     }
+    val notifySet = remember(prefs.prayerNotifyCsv) {
+        prefs.prayerNotifyCsv.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.toSet()
+    }
+    val adhkarCounts = remember(prefs.adhkarCountsDate, prefs.adhkarCountsCsv, today) {
+        if (prefs.adhkarCountsDate == today.toString()) {
+            UserPreferencesStore.parseAdhkarCounts(prefs.adhkarCountsCsv)
+        } else emptyMap()
+    }
     val canShowExcuse = prefs.religion == "MUSLIM" && prefs.gender == "FEMALE"
 
+    val fajrLbl = stringResource(R.string.prayer_fajr)
+    val sunriseLbl = stringResource(R.string.prayer_sunrise)
+    val dhuhrLbl = stringResource(R.string.prayer_dhuhr)
+    val asrLbl = stringResource(R.string.prayer_asr)
+    val maghribLbl = stringResource(R.string.prayer_maghrib)
+    val ishaLbl = stringResource(R.string.prayer_isha)
+
     fun prayerLabel(key: String): String = when (key) {
-        "FAJR" -> if (isArabic) "الفجر" else "Fajr"
-        "SUNRISE" -> if (isArabic) "الشروق" else "Sunrise"
-        "DHUHR" -> if (isArabic) "الظهر" else "Dhuhr"
-        "ASR" -> if (isArabic) "العصر" else "Asr"
-        "MAGHRIB" -> if (isArabic) "المغرب" else "Maghrib"
-        "ISHA" -> if (isArabic) "العشاء" else "Isha"
+        "FAJR" -> fajrLbl
+        "SUNRISE" -> sunriseLbl
+        "DHUHR" -> dhuhrLbl
+        "ASR" -> asrLbl
+        "MAGHRIB" -> maghribLbl
+        "ISHA" -> ishaLbl
         else -> key
     }
+
+    var pendingNotifyKey by remember { mutableStateOf<String?>(null) }
+    val notifEnabledFmt = stringResource(R.string.prayer_notif_enabled_toast)
+    val notifDisabledFmt = stringResource(R.string.prayer_notif_disabled_toast)
+
+    fun toggleNotifyWithFeedback(key: String) {
+        val lbl = prayerLabel(key)
+        onTogglePrayerNotify(key) { enabled ->
+            val msg = String.format(if (enabled) notifEnabledFmt else notifDisabledFmt, lbl)
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val key = pendingNotifyKey
+        pendingNotifyKey = null
+        if (granted && key != null) {
+            toggleNotifyWithFeedback(key)
+        }
+    }
+
+    val adhkar = listOf(
+        Triple(stringResource(R.string.adhkar_morning_title), stringResource(R.string.adhkar_morning_body), 3),
+        Triple(stringResource(R.string.adhkar_evening_title), stringResource(R.string.adhkar_evening_body), 3),
+        Triple(stringResource(R.string.adhkar_tasbih_title), stringResource(R.string.adhkar_tasbih_body), 33),
+        Triple(stringResource(R.string.adhkar_istighfar_title), stringResource(R.string.adhkar_istighfar_body), 33),
+        Triple(stringResource(R.string.adhkar_sleep_title), stringResource(R.string.adhkar_sleep_body), 3)
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -129,7 +188,7 @@ fun PrayerScreen(
                             val days = (today.toEpochDay() - prefs.excuseStartEpochDay).coerceAtLeast(0L) + 1L
                             stringResource(R.string.prayer_excuse_banner_desc, days)
                         } else {
-                            "${nextTime.format(timeFmt)} · $remaining · ${if (isArabic) authority.nameAr else authority.nameEn}"
+                            "${nextTime.format(timeFmt)} · ${stringResource(R.string.prayer_in_prefix, remaining)} · ${if (isArabic) authority.nameAr else authority.nameEn}"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onPrimaryEmerald.copy(alpha = 0.9f)
@@ -216,12 +275,12 @@ fun PrayerScreen(
                         FilterChip(
                             selected = cityFilter == "EGYPT",
                             onClick = { cityFilter = "EGYPT" },
-                            label = { Text(if (isArabic) "مصر (27)" else "Egypt (27)") }
+                            label = { Text(stringResource(R.string.prayer_filter_egypt)) }
                         )
                         FilterChip(
                             selected = cityFilter == "WORLD",
                             onClick = { cityFilter = "WORLD" },
-                            label = { Text(if (isArabic) "خارج مصر" else "World") }
+                            label = { Text(stringResource(R.string.prayer_filter_world)) }
                         )
                     }
                 }
@@ -244,7 +303,16 @@ fun PrayerScreen(
             }
         }
 
-        // Today's 5 Prayers + Sunrise
+        // Opt-In Notification Hint
+        item {
+            Text(
+                text = stringResource(R.string.prayer_notif_opt_in_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+        }
+
+        // Today's 5 Prayers + Sunrise with Opt-In Notification Bell
         val rows = listOf(
             Triple("FAJR", schedule.fajr, true),
             Triple("SUNRISE", schedule.sunrise, false),
@@ -256,6 +324,7 @@ fun PrayerScreen(
         items(rows, key = { it.first }) { (key, time, checkable) ->
             val isNext = key == nextKey && !(prefs.excuseActive && canShowExcuse)
             val checked = doneSet.contains(key)
+            val notifyOn = notifySet.contains(key)
             val bg = when {
                 isNext -> colors.surfaceMintTint
                 checked -> colors.tertiaryLime
@@ -264,21 +333,27 @@ fun PrayerScreen(
             WateeraOutlinedCard(
                 containerColor = bg,
                 cornerRadius = 16.dp,
-                onClick = if (checkable && !(prefs.excuseActive && canShowExcuse)) ({ onTogglePrayer(key) }) else null
+                onClick = if (checkable && !(prefs.excuseActive && canShowExcuse)) ({
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onTogglePrayer(key)
+                }) else null
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                         if (checkable && !(prefs.excuseActive && canShowExcuse)) {
                             Box(
                                 modifier = Modifier
                                     .size(26.dp)
                                     .clip(CircleShape)
                                     .background(if (checked) colors.onTertiaryLime else colors.canvasBg)
-                                    .clickable { onTogglePrayer(key) },
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onTogglePrayer(key)
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (checked) Icon(Icons.Rounded.Check, null, tint = colors.tertiaryLime, modifier = Modifier.size(16.dp))
@@ -288,44 +363,54 @@ fun PrayerScreen(
                         }
                         Text(prayerLabel(key), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     }
-                    Text(time.format(timeFmt), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (isNext) colors.primaryEmerald else colors.textSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(time.format(timeFmt), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (isNext) colors.primaryEmerald else colors.textSecondary)
+                        if (checkable) {
+                            IconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (!notifyOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !WateeraPermissionManager.isNotificationPermissionGranted(context)) {
+                                        pendingNotifyKey = key
+                                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        toggleNotifyWithFeedback(key)
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (notifyOn) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                                    contentDescription = prayerLabel(key),
+                                    tint = if (notifyOn) colors.primaryEmerald else colors.textSecondary
+                                )
+                            }
+                        } else {
+                            Spacer(Modifier.width(12.dp))
+                        }
+                    }
                 }
             }
         }
 
-        // Daily Adhkar Section
+        // Daily Adhkar Section (Persisted in DataStore with Haptics)
         item {
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.prayer_adhkar_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
         }
-        val adhkar = if (isArabic) {
-            listOf(
-                Triple("أذكار الصباح", "أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له.", 3),
-                Triple("أذكار المساء", "أمسينا وأمسى الملك لله، والحمد لله، رب أسألك خير ما في هذه الليلة.", 3),
-                Triple("التسبيح بعد الصلاة", "سبحان الله · الحمد لله · الله أكبر", 33),
-                Triple("الاستغفار", "أستغفر الله العظيم وأتوب إليه", 33),
-                Triple("أذكار النوم", "باسمك ربي وضعت جنبي وبك أرفعه، فإن أمسكت نفسي فارحمها.", 3)
-            )
-        } else {
-            listOf(
-                Triple("Morning Adhkar", "We have reached the morning and at this very time all sovereignty belongs to Allah.", 3),
-                Triple("Evening Adhkar", "We have reached the evening and at this very time all sovereignty belongs to Allah.", 3),
-                Triple("Post-Prayer Tasbih", "SubhanAllah · Alhamdulillah · Allahu Akbar", 33),
-                Triple("Istighfar", "Astaghfirullah al-Azim wa atubu ilayh", 33),
-                Triple("Before Sleep", "In Your name my Lord, I lie down and in Your name I rise.", 3)
-            )
-        }
-        items(adhkar, key = { it.first }) { (title, body, target) ->
-            var count by remember(title) { mutableIntStateOf(0) }
+        itemsIndexed(adhkar, key = { idx, item -> "adhkar_$idx" }) { idx, (title, body, target) ->
+            val count = adhkarCounts[idx] ?: 0
             val completed = count >= target
             WateeraOutlinedCard(
                 containerColor = if (completed) colors.surfaceMintTint else colors.surfaceCard,
                 cornerRadius = 16.dp,
-                onClick = { count = if (count >= target) 0 else count + 1 }
+                onClick = {
+                    val next = if (count >= target) 0 else count + 1
+                    haptic.performHapticFeedback(if (next >= target) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+                    onUpdateAdhkarCount(idx, next)
+                }
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.primaryEmerald)
+                        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.primaryEmerald, modifier = Modifier.weight(1f))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             WateeraPillBadge(
                                 text = "$count / $target",
@@ -334,12 +419,17 @@ fun PrayerScreen(
                                 bordered = false
                             )
                             if (count > 0) {
-                                Icon(
-                                    Icons.Rounded.Refresh,
-                                    contentDescription = null,
-                                    tint = colors.textSecondary,
-                                    modifier = Modifier.size(18.dp).clickable { count = 0 }
-                                )
+                                IconButton(
+                                    onClick = { onResetAdhkarCount(idx) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Refresh,
+                                        contentDescription = stringResource(R.string.focus_reset),
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }

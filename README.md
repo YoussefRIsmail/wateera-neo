@@ -1,4 +1,4 @@
-# Wateera · وَتيرة (v5.7.0)
+# Wateera · وَتيرة (v7.4.0)
 ### Personal Life OS for Android — Calm, Private, Tactile & Offline-First
 
 > **⚠️ PROPRIETARY SOFTWARE — ALL RIGHTS RESERVED © 2026 ENG. YOUSSEF REDA**

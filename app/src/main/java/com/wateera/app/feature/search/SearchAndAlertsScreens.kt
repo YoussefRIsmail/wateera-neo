@@ -1,6 +1,7 @@
 package com.wateera.app.feature.search
 
-import androidx.compose.foundation.background
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -12,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -20,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.core.notifications.AdminBroadcastManager
 import com.wateera.app.data.local.*
 import com.wateera.app.domain.repository.*
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,6 +31,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
+@Immutable
 data class SearchHit(val id: String, val type: String, val title: String, val subtitle: String, val taskId: String? = null)
 
 @HiltViewModel
@@ -45,8 +49,8 @@ class GlobalSearchViewModel @Inject constructor(
     val typeFilter: StateFlow<String> = _typeFilter.asStateFlow()
 
     private val coreA = combine(taskRepo.observeActive(), habitRepo.observeHabits(), calendarRepo.observeEvents()) { t, h, e -> Triple(t, h, e) }
-    private val coreB = combine(planningRepo.observeProjects(), planningRepo.observeGoals(), knowledgeRepo.observeNotes(), knowledgeRepo.observeResources()) { p, g, n, r ->
-        Quad(p, g, n, r)
+    private val coreB = combine(planningRepo.observeProjects(), planningRepo.observeGoals(), planningRepo.observeRoutines(), knowledgeRepo.observeNotes(), knowledgeRepo.observeResources()) { p, g, rt, n, r ->
+        Quint(p, g, rt, n, r)
     }
 
     val results: StateFlow<List<SearchHit>> = combine(coreA, coreB, financeRepo.observeTransactions(), _query, _typeFilter) { a, b, fin, q, type ->
@@ -57,6 +61,7 @@ class GlobalSearchViewModel @Inject constructor(
             a.third.forEach { add(SearchHit(it.id, "EVENT", it.title, "${it.timeDisplay} · ${it.location}")) }
             b.p.forEach { add(SearchHit(it.id, "PROJECT", it.name, "${it.lifeArea} · ${it.manualProgressPercent}%")) }
             b.g.forEach { add(SearchHit(it.id, "GOAL", it.title, "${it.currentValue}/${it.targetValue} ${it.unitLabel}")) }
+            b.rt.forEach { add(SearchHit(it.id, "ROUTINE", it.title, it.scheduleHint)) }
             b.n.forEach { add(SearchHit(it.id, "NOTE", it.title, it.lifeArea)) }
             b.r.forEach { add(SearchHit(it.id, "RESOURCE", it.title, "${it.type} · ${it.status}")) }
             fin.forEach { add(SearchHit(it.id, "FINANCE", it.title, it.category)) }
@@ -78,7 +83,13 @@ class GlobalSearchViewModel @Inject constructor(
     fun completeTask(task: TaskEntity) = viewModelScope.launch { taskRepo.toggleCompleteWithRecurrence(task) }
     fun snoozeToTomorrow(taskId: String) = viewModelScope.launch { taskRepo.rescheduleToTomorrow(taskId) }
 
-    private data class Quad(val p: List<ProjectEntity>, val g: List<GoalEntity>, val n: List<NoteEntity>, val r: List<ResourceEntity>)
+    private data class Quint(
+        val p: List<ProjectEntity>,
+        val g: List<GoalEntity>,
+        val rt: List<RoutineEntity>,
+        val n: List<NoteEntity>,
+        val r: List<ResourceEntity>
+    )
 }
 
 @Composable
@@ -86,11 +97,12 @@ fun GlobalSearchScreen(
     isArabic: Boolean = false,
     onBack: () -> Unit,
     onTaskClick: (String) -> Unit,
-    onOpenFocus: () -> Unit,
+    onOpenFocus: (Int) -> Unit,
     onOpenPlan: () -> Unit,
-    onOpenNotebook: () -> Unit,
+    onOpenNotebook: (Int, String) -> Unit,
     onOpenPrayer: () -> Unit = {},
-    onOpenLifeHub: () -> Unit = {},
+    onOpenLifeHub: (Int) -> Unit = {},
+    onOpenHabits: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     viewModel: GlobalSearchViewModel = hiltViewModel()
 ) {
@@ -98,7 +110,7 @@ fun GlobalSearchScreen(
     val type by viewModel.typeFilter.collectAsStateWithLifecycle()
     val hits by viewModel.results.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
-    val types = listOf("ALL", "TASK", "EVENT", "HABIT", "PROJECT", "GOAL", "NOTE", "RESOURCE")
+    val types = listOf("ALL", "TASK", "EVENT", "HABIT", "PROJECT", "GOAL", "ROUTINE", "NOTE", "RESOURCE", "FINANCE")
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -130,7 +142,7 @@ fun GlobalSearchScreen(
                 item {
                     FilterChip(
                         selected = false,
-                        onClick = onOpenLifeHub,
+                        onClick = { onOpenLifeHub(0) },
                         label = { Text(stringResource(R.string.life_hub)) }
                     )
                 }
@@ -157,11 +169,17 @@ fun GlobalSearchScreen(
         }
         items(hits, key = { "${it.type}_${it.id}" }) { hit ->
             WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = {
-                when {
-                    hit.taskId != null -> onTaskClick(hit.taskId)
-                    hit.type == "EVENT" -> onOpenPlan()
-                    hit.type == "NOTE" || hit.type == "RESOURCE" -> onOpenNotebook()
-                    else -> onOpenFocus()
+                when (hit.type) {
+                    "TASK" -> onTaskClick(hit.taskId ?: hit.id)
+                    "EVENT" -> onOpenPlan()
+                    "HABIT" -> onOpenHabits()
+                    "PROJECT" -> onOpenLifeHub(0)
+                    "GOAL" -> onOpenLifeHub(1)
+                    "FINANCE" -> onOpenLifeHub(2)
+                    "ROUTINE" -> onOpenFocus(1)
+                    "NOTE" -> onOpenNotebook(0, hit.id)
+                    "RESOURCE" -> onOpenNotebook(1, "")
+                    else -> onOpenFocus(0)
                 }
             }) {
                 Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -184,9 +202,9 @@ fun NotificationsScreen(
 ) {
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val today = rememberCurrentLocalDate().toEpochDay()
-    val adminMessages = remember { com.wateera.app.core.notifications.AdminBroadcastManager.getInboxMessages(context) }
+    val adminMessages = remember { AdminBroadcastManager.getInboxMessages(context) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -197,13 +215,22 @@ fun NotificationsScreen(
         if (adminMessages.isNotEmpty()) {
             item { WateeraSectionHeader(stringResource(R.string.official_admin_messages), adminMessages.size) }
             items(adminMessages, key = { "msg_${it.id}" }) { msg ->
-                WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 16.dp, shadowOffset = 2.dp) {
+                val hasUrl = msg.actionUrl.startsWith("https://")
+                WateeraOutlinedCard(
+                    containerColor = colors.surfaceMintTint,
+                    cornerRadius = 16.dp,
+                    shadowOffset = 2.dp,
+                    onClick = if (hasUrl) ({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(msg.actionUrl))) } }) else null
+                ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(msg.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
                             WateeraPillBadge(stringResource(R.string.admin_sender_badge), colors.primaryEmerald, colors.onPrimaryEmerald)
                         }
                         Text(msg.body, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        if (hasUrl) {
+                            Text(msg.actionUrl, style = MaterialTheme.typography.labelSmall, color = colors.primaryEmerald)
+                        }
                     }
                 }
             }

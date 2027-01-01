@@ -1,10 +1,12 @@
 package com.wateera.app.data.local
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import javax.inject.Inject
@@ -12,6 +14,7 @@ import javax.inject.Singleton
 
 private val Context.wateeraDataStore by preferencesDataStore(name = "wateera_prefs")
 
+@Immutable
 data class UserPrefs(
     val userName: String = "",
     val userEmail: String = "",
@@ -45,6 +48,9 @@ data class UserPrefs(
     val excuseStartEpochDay: Long = 0L,
     val completedPrayersDate: String = "",
     val completedPrayersCsv: String = "",
+    val prayerNotifyCsv: String = "", // Opt-in per-prayer alerts (OFF by default)
+    val adhkarCountsDate: String = "",
+    val adhkarCountsCsv: String = "", // format: "0:2,1:3,2:15"
     val calendarSyncIntervalHours: Int = 24, // 1, 7, 24, 168 (weekly), or 0 (manual)
     val prayerAuthorityId: String = "EGYPT",
     val hanafiAsr: Boolean = false
@@ -82,6 +88,9 @@ class UserPreferencesStore @Inject constructor(
         val EXCUSE_START = longPreferencesKey("prayer_excuse_start")
         val PRAYERS_DATE = stringPreferencesKey("prayers_completed_date")
         val PRAYERS_CSV = stringPreferencesKey("prayers_completed_csv")
+        val PRAYER_NOTIFY_CSV = stringPreferencesKey("prayer_notify_csv")
+        val ADHKAR_DATE = stringPreferencesKey("adhkar_counts_date")
+        val ADHKAR_CSV = stringPreferencesKey("adhkar_counts_csv")
         val CAL_SYNC_HOURS = intPreferencesKey("calendar_sync_interval_hours")
         val PRAYER_AUTHORITY = stringPreferencesKey("prayer_authority_id")
         val HANAFI_ASR = booleanPreferencesKey("prayer_hanafi_asr")
@@ -120,6 +129,9 @@ class UserPreferencesStore @Inject constructor(
             excuseStartEpochDay = p[Keys.EXCUSE_START] ?: 0L,
             completedPrayersDate = p[Keys.PRAYERS_DATE] ?: "",
             completedPrayersCsv = p[Keys.PRAYERS_CSV] ?: "",
+            prayerNotifyCsv = p[Keys.PRAYER_NOTIFY_CSV] ?: "",
+            adhkarCountsDate = p[Keys.ADHKAR_DATE] ?: "",
+            adhkarCountsCsv = p[Keys.ADHKAR_CSV] ?: "",
             calendarSyncIntervalHours = p[Keys.CAL_SYNC_HOURS] ?: 24,
             prayerAuthorityId = p[Keys.PRAYER_AUTHORITY] ?: "EGYPT",
             hanafiAsr = p[Keys.HANAFI_ASR] ?: false
@@ -196,6 +208,82 @@ class UserPreferencesStore @Inject constructor(
         }
     }
 
+    suspend fun togglePrayerNotification(prayerKey: String): Boolean {
+        var nowEnabled = false
+        context.wateeraDataStore.edit { prefs ->
+            val set = prefs[Keys.PRAYER_NOTIFY_CSV].orEmpty()
+                .split(",")
+                .map { it.trim().uppercase() }
+                .filter { it.isNotBlank() }
+                .toMutableSet()
+            val normalized = prayerKey.trim().uppercase()
+            if (set.contains(normalized)) {
+                set.remove(normalized)
+                nowEnabled = false
+            } else {
+                set.add(normalized)
+                nowEnabled = true
+            }
+            prefs[Keys.PRAYER_NOTIFY_CSV] = set.joinToString(",")
+        }
+        return nowEnabled
+    }
+
+    suspend fun setAdhkarCount(index: Int, count: Int) {
+        val today = LocalDate.now().toString()
+        context.wateeraDataStore.edit { prefs ->
+            val existing = if (prefs[Keys.ADHKAR_DATE] == today) prefs[Keys.ADHKAR_CSV].orEmpty() else ""
+            val map = parseAdhkarCounts(existing).toMutableMap()
+            if (count <= 0) map.remove(index) else map[index] = count
+            prefs[Keys.ADHKAR_DATE] = today
+            prefs[Keys.ADHKAR_CSV] = map.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
+        }
+    }
+
+    suspend fun resetAdhkarCount(index: Int) = setAdhkarCount(index, 0)
+
+    suspend fun exportBackupPrefsMap(): Map<String, String> {
+        val p = prefsFlow.first()
+        return mapOf(
+            "languageCode" to p.languageCode,
+            "themeMode" to p.themeMode,
+            "accentPreset" to p.accentPreset,
+            "appLook" to p.appLook,
+            "fontScaleStep" to p.fontScaleStep.toString(),
+            "navBarOrderCsv" to p.navBarOrderCsv,
+            "dualHijriCalendar" to p.dualHijriCalendar.toString(),
+            "financeModuleEnabled" to p.financeModuleEnabled.toString(),
+            "religion" to p.religion,
+            "gender" to p.gender,
+            "prayerCityId" to p.prayerCityId,
+            "prayerAuthorityId" to p.prayerAuthorityId,
+            "hanafiAsr" to p.hanafiAsr.toString(),
+            "prayerNotifyCsv" to p.prayerNotifyCsv,
+            "calendarSyncIntervalHours" to p.calendarSyncIntervalHours.toString()
+        )
+    }
+
+    suspend fun restoreBackupPrefsMap(map: Map<String, String>) {
+        if (map.isEmpty()) return
+        context.wateeraDataStore.edit { prefs ->
+            map["languageCode"]?.takeIf { it == "ar" || it == "en" }?.let { prefs[Keys.LANGUAGE] = it }
+            map["themeMode"]?.takeIf { it in setOf("SYSTEM", "LIGHT", "DARK") }?.let { prefs[Keys.THEME] = it }
+            map["accentPreset"]?.takeIf { it.isNotBlank() }?.let { prefs[Keys.ACCENT] = it }
+            map["appLook"]?.takeIf { it.isNotBlank() }?.let { prefs[Keys.APP_LOOK] = it }
+            map["fontScaleStep"]?.toIntOrNull()?.let { prefs[Keys.FONT_SCALE_STEP] = it.coerceIn(0, 3) }
+            map["navBarOrderCsv"]?.takeIf { it.isNotBlank() }?.let { prefs[Keys.NAV_BAR_ORDER] = it }
+            map["dualHijriCalendar"]?.toBooleanStrictOrNull()?.let { prefs[Keys.HIJRI] = it }
+            map["financeModuleEnabled"]?.toBooleanStrictOrNull()?.let { prefs[Keys.FINANCE] = it }
+            map["religion"]?.let { prefs[Keys.RELIGION] = it }
+            map["gender"]?.let { prefs[Keys.GENDER] = it }
+            map["prayerCityId"]?.takeIf { it.isNotBlank() }?.let { prefs[Keys.PRAYER_CITY] = it }
+            map["prayerAuthorityId"]?.takeIf { it.isNotBlank() }?.let { prefs[Keys.PRAYER_AUTHORITY] = it }
+            map["hanafiAsr"]?.toBooleanStrictOrNull()?.let { prefs[Keys.HANAFI_ASR] = it }
+            map["prayerNotifyCsv"]?.let { prefs[Keys.PRAYER_NOTIFY_CSV] = it }
+            map["calendarSyncIntervalHours"]?.toIntOrNull()?.let { prefs[Keys.CAL_SYNC_HOURS] = it }
+        }
+    }
+
     suspend fun setThemeMode(mode: String) {
         context.wateeraDataStore.edit { it[Keys.THEME] = mode }
     }
@@ -210,5 +298,19 @@ class UserPreferencesStore @Inject constructor(
 
     suspend fun setNavBarOrderCsv(csv: String) {
         context.wateeraDataStore.edit { it[Keys.NAV_BAR_ORDER] = csv }
+    }
+
+    companion object {
+        fun parseAdhkarCounts(csv: String): Map<Int, Int> = csv
+            .split(",")
+            .mapNotNull { entry ->
+                val parts = entry.split(":")
+                if (parts.size == 2) {
+                    val k = parts[0].trim().toIntOrNull()
+                    val v = parts[1].trim().toIntOrNull()
+                    if (k != null && v != null && v > 0) k to v else null
+                } else null
+            }
+            .toMap()
     }
 }

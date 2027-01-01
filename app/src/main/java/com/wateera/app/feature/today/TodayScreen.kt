@@ -2,12 +2,6 @@ package com.wateera.app.feature.today
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import com.wateera.app.core.prayer.PrayerTimeCalculator
-import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,21 +9,25 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import kotlinx.coroutines.delay
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -39,21 +37,27 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.core.prayer.PrayerTimeCalculator
+import com.wateera.app.data.local.HabitEntity
 import com.wateera.app.data.local.UserPrefs
 import com.wateera.app.domain.engine.DomainCalculators
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
     prefs: UserPrefs,
+    initialManageHabits: Boolean = false,
     onTaskClick: (String) -> Unit,
     onOpenQuickCapture: () -> Unit,
     onOpenInsights: () -> Unit,
-    onOpenFocus: () -> Unit,
+    onOpenFocus: (Int) -> Unit,
     onOpenPlan: () -> Unit,
-    onOpenNotebook: () -> Unit,
-    onOpenLifeHub: () -> Unit,
+    onOpenNotebook: (Int, String) -> Unit,
+    onOpenLifeHub: (Int) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenPrayer: () -> Unit = {},
@@ -62,6 +66,7 @@ fun TodayScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
+    val haptic = LocalHapticFeedback.current
     val isArabic = prefs.languageCode == "ar"
     val liveNow by produceState(initialValue = LocalTime.now()) {
         while (true) {
@@ -75,13 +80,203 @@ fun TodayScreen(
         DomainCalculators.formatDualDate(selectedDate, isArabic, prefs.dualHijriCalendar)
     }
     val areas = listOf("ALL", "Work", "Personal", "Health", "Learning", "Home", "Finance", "Relationships")
+    val habitCats = listOf("Personal", "Health", "Work", "Learning", "Home", "Finance")
+
+    var showHabitsManager by remember(initialManageHabits) { mutableStateOf(initialManageHabits) }
+    var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
+    var hTitle by remember { mutableStateOf("") }
+    var hCategory by remember { mutableStateOf("Personal") }
+    var hWeekly by remember { mutableIntStateOf(5) }
+    var hGoalDays by remember { mutableIntStateOf(21) }
+
+    var showMorningRitualSheet by remember { mutableStateOf(false) }
+    var ritualSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var ritualQuickTitle by remember { mutableStateOf("") }
+
+    // Full Interactive Habits Manager Bottom Sheet (Add / Edit / Delete)
+    if (showHabitsManager) {
+        ModalBottomSheet(
+            onDismissRequest = { showHabitsManager = false; editingHabit = null },
+            containerColor = colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(stringResource(R.string.habits_manager_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+
+                // Add / Edit Form Card
+                WateeraOutlinedCard(containerColor = colors.surfaceMintTint, cornerRadius = 16.dp) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(if (editingHabit == null) R.string.habit_add_title else R.string.habit_edit_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primaryEmerald
+                        )
+                        OutlinedTextField(
+                            value = hTitle,
+                            onValueChange = { hTitle = it },
+                            label = { Text(stringResource(R.string.field_item_title)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(habitCats) { cat ->
+                                FilterChip(
+                                    selected = hCategory == cat,
+                                    onClick = { hCategory = cat },
+                                    label = { Text(WateeraLabelFormatter.formatLifeArea(cat, isArabic)) }
+                                )
+                            }
+                        }
+                        Text("${stringResource(R.string.habit_weekly_target)}: $hWeekly", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items((1..7).toList()) { d ->
+                                FilterChip(selected = hWeekly == d, onClick = { hWeekly = d }, label = { Text("$d") })
+                            }
+                        }
+                        Text("${stringResource(R.string.habit_streak_goal)}: $hGoalDays", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(listOf(14, 21, 30, 66)) { g ->
+                                FilterChip(selected = hGoalDays == g, onClick = { hGoalDays = g }, label = { Text("$g") })
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (editingHabit != null) {
+                                WateeraPillButton(stringResource(R.string.action_cancel), {
+                                    editingHabit = null; hTitle = ""; hCategory = "Personal"; hWeekly = 5; hGoalDays = 21
+                                }, filled = false, modifier = Modifier.weight(1f))
+                            }
+                            WateeraPillButton(
+                                text = stringResource(if (editingHabit == null) R.string.habit_add_title else R.string.action_save_changes),
+                                onClick = {
+                                    if (hTitle.isNotBlank()) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        viewModel.saveHabit(editingHabit, hTitle, hCategory, hWeekly, hGoalDays)
+                                        editingHabit = null; hTitle = ""; hCategory = "Personal"; hWeekly = 5; hGoalDays = 21
+                                    }
+                                },
+                                filled = true,
+                                modifier = Modifier.weight(1.2f)
+                            )
+                        }
+                    }
+                }
+
+                // Existing Habits List with Edit & Delete
+                if (state.habits.isEmpty()) {
+                    Text(stringResource(R.string.habits_empty_hint), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                } else {
+                    state.habits.forEach { hi ->
+                        WateeraOutlinedCard(cornerRadius = 14.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(hi.habit.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${WateeraLabelFormatter.formatLifeArea(hi.habit.category, isArabic)} · ${stringResource(R.string.habit_meta_format, hi.habit.weeklyTargetDays, hi.currentStreak)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                }
+                                Row {
+                                    IconButton(onClick = {
+                                        editingHabit = hi.habit
+                                        hTitle = hi.habit.title
+                                        hCategory = hi.habit.category
+                                        hWeekly = hi.habit.weeklyTargetDays
+                                        hGoalDays = hi.habit.targetDays
+                                    }) { Icon(Icons.Rounded.Edit, stringResource(R.string.action_edit), tint = colors.primaryEmerald) }
+                                    IconButton(onClick = {
+                                        viewModel.deleteHabit(hi.habit)
+                                        if (editingHabit?.id == hi.habit.id) { editingHabit = null; hTitle = "" }
+                                    }) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.action_delete), tint = colors.dangerMuted) }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    // Interactive 2-Minute Morning Ritual Sheet
+    if (showMorningRitualSheet) {
+        val pendingTasks = state.tasks.filter { !it.isCompleted }
+        ModalBottomSheet(
+            onDismissRequest = { showMorningRitualSheet = false },
+            containerColor = colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(stringResource(R.string.morning_ritual_sheet_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                Text(stringResource(R.string.morning_ritual_sheet_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                OutlinedTextField(
+                    value = ritualQuickTitle,
+                    onValueChange = { ritualQuickTitle = it },
+                    placeholder = { Text(stringResource(R.string.morning_ritual_quick_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                pendingTasks.take(8).forEach { task ->
+                    val selected = task.id in ritualSelectedIds
+                    WateeraOutlinedCard(
+                        containerColor = if (selected) colors.surfaceMintTint else colors.surfaceCard,
+                        cornerRadius = 14.dp,
+                        onClick = {
+                            ritualSelectedIds = when {
+                                selected -> ritualSelectedIds - task.id
+                                ritualSelectedIds.size < 3 -> ritualSelectedIds + task.id
+                                else -> ritualSelectedIds
+                            }
+                        }
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Checkbox(checked = selected, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = colors.primaryEmerald))
+                            Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                WateeraPillButton(
+                    text = stringResource(R.string.morning_ritual_commit),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.commitMorningRitual(ritualSelectedIds, ritualQuickTitle)
+                        ritualSelectedIds = emptySet()
+                        ritualQuickTitle = ""
+                        showMorningRitualSheet = false
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    filled = true
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    val fajrLbl = stringResource(R.string.prayer_fajr)
+    val dhuhrLbl = stringResource(R.string.prayer_dhuhr)
+    val asrLbl = stringResource(R.string.prayer_asr)
+    val maghribLbl = stringResource(R.string.prayer_maghrib)
+    val ishaLbl = stringResource(R.string.prayer_isha)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Unified Calm Editorial Top Bar (• Wateera | Pill Search | Notifications | Avatar)
+        // Unified Calm Editorial Top Bar
         item {
             val hourNow = liveNow.hour
             val greetingRes = when (hourNow) {
@@ -134,19 +329,17 @@ fun TodayScreen(
                         modifier = Modifier.minimumInteractiveComponentSize().clip(CircleShape).clickable(onClick = onOpenProfileSettings)
                     )
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "${stringResource(greetingRes)}${if (isArabic) "، " else ", "}${prefs.userName.ifBlank { stringResource(R.string.guest_display_name) }}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = "${stringResource(greetingRes)}${if (isArabic) "، " else ", "}${prefs.userName.ifBlank { stringResource(R.string.guest_display_name) }}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
-        // Date Switcher Bar (Gregorian + Optional Hijri)
+        // Date Switcher Bar
         item {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 WateeraIconCircleButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.prev_day), { viewModel.shiftDay(-1) }, size = 34.dp)
@@ -160,9 +353,8 @@ fun TodayScreen(
             }
         }
 
-
-        // Wateera Calm Solar Prayer Arc Card (inspired by editorial calm rhythm)
-        if (prefs.religion != "OTHER") {
+        // Calm Solar Prayer Arc Card (unified condition: != OTHER && != SKIPPED)
+        if (prefs.religion != "OTHER" && prefs.religion != "SKIPPED") {
             item {
                 val schedule = remember(selectedDate, prefs.prayerCityId, prefs.prayerAuthorityId, prefs.hanafiAsr) {
                     val city = PrayerTimeCalculator.cityById(prefs.prayerCityId)
@@ -171,20 +363,24 @@ fun TodayScreen(
                 }
                 val nowTime = liveNow
                 val nextPair = remember(schedule, nowTime) { schedule.nextPrayer(nowTime) }
-                val countdown = remember(schedule, nowTime) { schedule.formatMinutesUntil(nowTime) }
+                val countdown = remember(schedule, nowTime, isArabic) { schedule.formatMinutesUntil(nowTime, isArabic) }
                 val timeFmt = remember { DateTimeFormatter.ofPattern("h:mm") }
                 val completedPrayers = remember(prefs.completedPrayersDate, prefs.completedPrayersCsv, selectedDate) {
                     if (prefs.completedPrayersDate == selectedDate.toString()) {
                         prefs.completedPrayersCsv.split(",").filter { it.isNotBlank() }.toSet()
                     } else emptySet()
                 }
-                fun fmtPrayer(t: LocalTime): String { val base = t.format(timeFmt); val suf = if (t.hour < 12) (if (isArabic) " ص" else " AM") else (if (isArabic) " م" else " PM"); return base + suf }
+                fun fmtPrayer(t: LocalTime): String {
+                    val base = t.format(timeFmt)
+                    val suf = if (t.hour < 12) (if (isArabic) " ص" else " AM") else (if (isArabic) " م" else " PM")
+                    return base + suf
+                }
                 val prayerRows = listOf(
-                    Triple("FAJR", if (isArabic) "الفجر" else "Fajr", schedule.fajr),
-                    Triple("DHUHR", if (isArabic) "الظهر" else "Dhuhr", schedule.dhuhr),
-                    Triple("ASR", if (isArabic) "العصر" else "Asr", schedule.asr),
-                    Triple("MAGHRIB", if (isArabic) "المغرب" else "Maghrib", schedule.maghrib),
-                    Triple("ISHA", if (isArabic) "العشاء" else "Isha", schedule.isha)
+                    Triple("FAJR", fajrLbl, schedule.fajr),
+                    Triple("DHUHR", dhuhrLbl, schedule.dhuhr),
+                    Triple("ASR", asrLbl, schedule.asr),
+                    Triple("MAGHRIB", maghribLbl, schedule.maghrib),
+                    Triple("ISHA", ishaLbl, schedule.isha)
                 )
                 val nextLabel = prayerRows.firstOrNull { it.first == nextPair.first }?.second ?: nextPair.first
                 val fajrSec = schedule.fajr.toSecondOfDay().toFloat()
@@ -193,23 +389,9 @@ fun TodayScreen(
 
                 WateeraOutlinedCard(cornerRadius = 20.dp, onClick = onOpenPrayer) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "$nextLabel  ${fmtPrayer(nextPair.second)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = if (isArabic) "بعد $countdown" else "in $countdown",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.brandGold,
-                                fontWeight = FontWeight.Bold
-                            )
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("$nextLabel  ${fmtPrayer(nextPair.second)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                            Text(stringResource(R.string.prayer_in_prefix, countdown), style = MaterialTheme.typography.labelMedium, color = colors.brandGold, fontWeight = FontWeight.Bold)
                         }
                         Canvas(modifier = Modifier.fillMaxWidth().height(54.dp)) {
                             val w = size.width
@@ -219,26 +401,19 @@ fun TodayScreen(
                             val endX = w - padX
                             val baseY = h - 8.dp.toPx()
                             val peakY = 10.dp.toPx()
-
                             val bgPath = Path().apply {
                                 moveTo(startX, baseY)
                                 quadraticTo(w / 2f, peakY - 12.dp.toPx(), endX, baseY)
                             }
-                            drawPath(
-                                path = bgPath,
-                                color = colors.dividerSubtle,
-                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                            )
+                            drawPath(path = bgPath, color = colors.dividerSubtle, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
                             val t = sunProgress
                             val oneMinusT = 1f - t
                             val cx = w / 2f
                             val cy = peakY - 12.dp.toPx()
                             val sunX = oneMinusT * oneMinusT * startX + 2f * oneMinusT * t * cx + t * t * endX
                             val sunY = oneMinusT * oneMinusT * baseY + 2f * oneMinusT * t * cy + t * t * baseY
-
-                            val steps = 18
-                            for (s in 0..steps) {
-                                val st = (s.toFloat() / steps) * t
+                            for (s in 0..18) {
+                                val st = (s.toFloat() / 18f) * t
                                 val omt = 1f - st
                                 val px = omt * omt * startX + 2f * omt * st * cx + st * st * endX
                                 val py = omt * omt * baseY + 2f * omt * st * cy + st * st * baseY
@@ -253,22 +428,10 @@ fun TodayScreen(
                                 val isDone = completedPrayers.contains(key)
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        if (isDone) {
-                                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colors.primaryEmerald, modifier = Modifier.size(11.dp))
-                                        }
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isNext || isDone) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isNext || isDone) colors.primaryEmerald else colors.textSecondary
-                                        )
+                                        if (isDone) Icon(Icons.Rounded.CheckCircle, null, tint = colors.primaryEmerald, modifier = Modifier.size(11.dp))
+                                        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = if (isNext || isDone) FontWeight.Bold else FontWeight.Normal, color = if (isNext || isDone) colors.primaryEmerald else colors.textSecondary)
                                     }
-                                    Text(
-                                        text = time.format(timeFmt),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.Medium,
-                                        color = if (isNext) colors.primaryEmerald else colors.textPrimary
-                                    )
+                                    Text(time.format(timeFmt), style = MaterialTheme.typography.labelMedium, fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.Medium, color = if (isNext) colors.primaryEmerald else colors.textPrimary)
                                 }
                             }
                         }
@@ -277,68 +440,36 @@ fun TodayScreen(
             }
         }
 
-        // Calm Daily Progress Ring Card ("إنجاز اليوم") with Streak Badge
+        // Daily Progress Ring Card
         item {
             val doneCount = state.completedDaily
             val totalCount = state.totalDaily.coerceAtLeast(1)
             val pct = ((doneCount.toFloat() / totalCount.toFloat()) * 100f).toInt().coerceIn(0, 100)
             WateeraOutlinedCard(cornerRadius = 18.dp, onClick = onOpenInsights) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = stringResource(R.string.today_progress_title),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.textSecondary
-                            )
-                            if (state.bestStreak > 0) {
-                                WateeraPillBadge(stringResource(R.string.streak_active, state.bestStreak), colors.tertiaryLime, colors.onTertiaryLime, bordered = false)
-                            }
+                            Text(stringResource(R.string.today_progress_title), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+                            if (state.bestStreak > 0) WateeraPillBadge(stringResource(R.string.streak_active, state.bestStreak), colors.tertiaryLime, colors.onTertiaryLime, bordered = false)
                         }
-                        Text(
-                            text = stringResource(R.string.today_progress_of, doneCount, totalCount),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.textPrimary
-                        )
+                        Text(stringResource(R.string.today_progress_of, doneCount, totalCount), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     }
                     Box(modifier = Modifier.size(54.dp), contentAlignment = Alignment.Center) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val strokeW = 5.dp.toPx()
-                            drawArc(
-                                color = colors.dividerSubtle,
-                                startAngle = 0f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                            )
-                            drawArc(
-                                color = colors.primaryEmerald,
-                                startAngle = -90f,
-                                sweepAngle = (pct / 100f) * 360f,
-                                useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                            )
+                            drawArc(colors.dividerSubtle, 0f, 360f, false, style = Stroke(strokeW, cap = StrokeCap.Round))
+                            drawArc(colors.primaryEmerald, -90f, (pct / 100f) * 360f, false, style = Stroke(strokeW, cap = StrokeCap.Round))
                         }
-                        Text(
-                            text = "$pct%",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = colors.primaryEmerald
-                        )
+                        Text("$pct%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = colors.primaryEmerald)
                     }
                 }
             }
         }
 
-        // 2-Minute Calm Daily Ritual Card (Morning Priorities / Evening Carry-Over)
+        // 2-Minute Calm Daily Ritual Card
         if (state.selectedDayOffset == 0) {
-            val todayIso = LocalDate.now().toString()
-            val hourNow = LocalTime.now().hour
+            val todayIso = today.toString()
+            val hourNow = liveNow.hour
             val showMorning = hourNow in 5..11 && prefs.lastMorningRitualDate != todayIso
             val showEvening = hourNow >= 18 && prefs.lastEveningRitualDate != todayIso
             if (showMorning || showEvening) {
@@ -351,18 +482,8 @@ fun TodayScreen(
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(
-                                        if (showMorning) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay,
-                                        contentDescription = null,
-                                        tint = colors.primaryEmerald,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Text(
-                                        stringResource(if (showMorning) R.string.ritual_morning_title else R.string.ritual_evening_title),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.textPrimary
-                                    )
+                                    Icon(if (showMorning) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay, null, tint = colors.primaryEmerald, modifier = Modifier.size(20.dp))
+                                    Text(stringResource(if (showMorning) R.string.ritual_morning_title else R.string.ritual_evening_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                                 }
                                 WateeraPillBadge(stringResource(R.string.ritual_badge_2min), colors.tertiaryLime, colors.onTertiaryLime)
                             }
@@ -375,19 +496,16 @@ fun TodayScreen(
                                     color = colors.textSecondary
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    WateeraPillButton(stringResource(R.string.ritual_morning_start), { viewModel.dismissMorningRitual() }, filled = true)
+                                    WateeraPillButton(stringResource(R.string.ritual_morning_start), {
+                                        ritualSelectedIds = top3.map { it.id }.toSet()
+                                        showMorningRitualSheet = true
+                                    }, filled = true)
                                     WateeraPillButton(stringResource(R.string.ritual_dismiss), { viewModel.dismissMorningRitual() }, filled = false)
                                 }
                             } else {
-                                Text(
-                                    stringResource(R.string.ritual_evening_summary, state.completedDaily, unfinished.size),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
+                                Text(stringResource(R.string.ritual_evening_summary, state.completedDaily, unfinished.size), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (unfinished.isNotEmpty()) {
-                                        WateeraPillButton(stringResource(R.string.ritual_evening_carryover), { viewModel.carryOverUnfinishedToTomorrow() }, filled = true)
-                                    }
+                                    if (unfinished.isNotEmpty()) WateeraPillButton(stringResource(R.string.ritual_evening_carryover), { viewModel.carryOverUnfinishedToTomorrow() }, filled = true)
                                     WateeraPillButton(stringResource(R.string.ritual_dismiss), { viewModel.dismissEveningRitual() }, filled = false)
                                 }
                             }
@@ -397,25 +515,15 @@ fun TodayScreen(
             }
         }
 
-        // Hybrid Stitch V2 Hero Action Cards: Violet New Note + Warm Amber New Task
+        // Hero Action Cards
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(
-                    onClick = onOpenNotebook,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(22.dp),
-                    color = colors.primaryEmerald,
-                    shadowElevation = 4.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                Surface(onClick = { onOpenNotebook(0, "") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(22.dp), color = colors.primaryEmerald, shadowElevation = 4.dp) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.onPrimaryEmerald),
-                                contentAlignment = Alignment.Center
-                            ) { Icon(Icons.Rounded.Add, null, tint = colors.primaryEmerald, modifier = Modifier.size(22.dp)) }
+                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.onPrimaryEmerald), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Add, null, tint = colors.primaryEmerald, modifier = Modifier.size(22.dp))
+                            }
                             Text(stringResource(R.string.hero_create_badge), style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryEmerald.copy(alpha = 0.88f))
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -424,22 +532,12 @@ fun TodayScreen(
                         }
                     }
                 }
-                Surface(
-                    onClick = onOpenQuickCapture,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(22.dp),
-                    color = colors.brandGold,
-                    shadowElevation = 4.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                Surface(onClick = onOpenQuickCapture, modifier = Modifier.weight(1f), shape = RoundedCornerShape(22.dp), color = colors.brandGold, shadowElevation = 4.dp) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.surfaceCard),
-                                contentAlignment = Alignment.Center
-                            ) { Icon(Icons.Rounded.AddTask, null, tint = colors.textPrimary, modifier = Modifier.size(20.dp)) }
+                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.surfaceCard), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.AddTask, null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                            }
                             Text(stringResource(R.string.hero_create_badge), style = MaterialTheme.typography.labelMedium, color = colors.onBrandGold.copy(alpha = 0.8f))
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -451,52 +549,28 @@ fun TodayScreen(
             }
         }
 
-        // 4 Theme-Aware Quick-Action Tiles (Focus, Notebook, Life Hub, Calendar)
+        // 4 Quick-Action Tiles
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    onClick = onOpenFocus,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colors.surfaceMintTint,
-                    border = BorderStroke(1.dp, colors.dividerSubtle)
-                ) {
+                Surface(onClick = { onOpenFocus(0) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = colors.surfaceMintTint, border = BorderStroke(1.dp, colors.dividerSubtle)) {
                     Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Icon(Icons.Rounded.Timer, null, tint = colors.primaryEmerald, modifier = Modifier.size(20.dp))
                         Text(stringResource(R.string.nav_focus), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Surface(
-                    onClick = onOpenNotebook,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colors.surfaceCard,
-                    border = BorderStroke(1.dp, colors.dividerSubtle)
-                ) {
+                Surface(onClick = { onOpenNotebook(0, "") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = colors.surfaceCard, border = BorderStroke(1.dp, colors.dividerSubtle)) {
                     Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Icon(Icons.Rounded.MenuBook, null, tint = colors.primaryEmerald, modifier = Modifier.size(20.dp))
                         Text(stringResource(R.string.nav_notebook), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Surface(
-                    onClick = onOpenLifeHub,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colors.secondaryLilac,
-                    border = BorderStroke(1.dp, colors.dividerSubtle)
-                ) {
+                Surface(onClick = { onOpenLifeHub(0) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = colors.secondaryLilac, border = BorderStroke(1.dp, colors.dividerSubtle)) {
                     Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Icon(Icons.Rounded.GridView, null, tint = colors.onSecondaryLilac, modifier = Modifier.size(20.dp))
                         Text(stringResource(R.string.life_hub), style = MaterialTheme.typography.labelMedium, color = colors.onSecondaryLilac, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Surface(
-                    onClick = onOpenPlan,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colors.tertiaryLime,
-                    border = BorderStroke(1.dp, colors.dividerSubtle)
-                ) {
+                Surface(onClick = onOpenPlan, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = colors.tertiaryLime, border = BorderStroke(1.dp, colors.dividerSubtle)) {
                     Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Icon(Icons.Rounded.Event, null, tint = colors.onTertiaryLime, modifier = Modifier.size(20.dp))
                         Text(stringResource(R.string.nav_calendar), style = MaterialTheme.typography.labelMedium, color = colors.onTertiaryLime, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -505,49 +579,27 @@ fun TodayScreen(
             }
         }
 
-        // Compact Life Area Filter Trigger (zero duplicate search bar clutter)
+        // Life Area Filter Strip
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    onClick = viewModel::toggleAreaFilters,
-                    shape = CircleShape,
-                    color = if (state.selectedArea != "ALL") colors.primaryEmerald else colors.surfaceCard,
-                    border = BorderStroke(1.dp, colors.dividerSubtle)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Tune,
-                            contentDescription = stringResource(R.string.filter_areas),
-                            tint = if (state.selectedArea != "ALL") colors.onPrimaryEmerald else colors.primaryEmerald,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = if (state.selectedArea == "ALL") stringResource(R.string.filter_areas) else WateeraLabelFormatter.formatLifeArea(state.selectedArea, isArabic),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (state.selectedArea != "ALL") colors.onPrimaryEmerald else colors.textPrimary
-                        )
+                Surface(onClick = viewModel::toggleAreaFilters, shape = CircleShape, color = if (state.selectedArea != "ALL") colors.primaryEmerald else colors.surfaceCard, border = BorderStroke(1.dp, colors.dividerSubtle)) {
+                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Tune, stringResource(R.string.filter_areas), tint = if (state.selectedArea != "ALL") colors.onPrimaryEmerald else colors.primaryEmerald, modifier = Modifier.size(16.dp))
+                        Text(if (state.selectedArea == "ALL") stringResource(R.string.filter_areas) else WateeraLabelFormatter.formatLifeArea(state.selectedArea, isArabic), style = MaterialTheme.typography.labelMedium, color = if (state.selectedArea != "ALL") colors.onPrimaryEmerald else colors.textPrimary)
                     }
                 }
                 if (state.selectedArea != "ALL") {
-                    TextButton(onClick = { viewModel.selectArea("ALL") }) {
-                        Text(stringResource(R.string.cal_filter_all), style = MaterialTheme.typography.labelMedium, color = colors.primaryEmerald)
-                    }
+                    TextButton(onClick = { viewModel.selectArea("ALL") }) { Text(stringResource(R.string.cal_filter_all), style = MaterialTheme.typography.labelMedium, color = colors.primaryEmerald) }
                 }
             }
         }
 
-        // Collapsible Life Area Filter Strip
         if (state.showAreaFilters || state.selectedArea != "ALL") {
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(areas) { area ->
-                        val active = state.selectedArea == area
                         FilterChip(
-                            selected = active,
+                            selected = state.selectedArea == area,
                             onClick = { viewModel.selectArea(area) },
                             label = { Text(WateeraLabelFormatter.formatLifeArea(area, isArabic), style = MaterialTheme.typography.labelMedium) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
@@ -557,8 +609,8 @@ fun TodayScreen(
             }
         }
 
-        // Today Priorities Section (matching Screenshot 1)
-        item { WateeraSectionHeader(stringResource(R.string.today_priorities), state.tasks.size, stringResource(R.string.see_all), onOpenFocus) }
+        // Today Priorities with SwipeToDismissBox & 1-Tap Focus Timer Link
+        item { WateeraSectionHeader(stringResource(R.string.today_priorities), state.tasks.size, stringResource(R.string.see_all), { onOpenFocus(0) }) }
 
         if (state.tasks.isEmpty()) {
             item {
@@ -571,27 +623,90 @@ fun TodayScreen(
             }
         } else {
             items(state.tasks.take(6), key = { it.id }) { task ->
-                WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onTaskClick(task.id) }) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Checkbox(checked = task.isCompleted, onCheckedChange = { viewModel.toggleTask(task) }, colors = CheckboxDefaults.colors(checkedColor = colors.primaryEmerald))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
-                            val meta = buildString {
-                                append(WateeraLabelFormatter.formatLifeArea(task.lifeArea, isArabic))
-                                append(" · ")
-                                append(if (task.dueTimeLabel.isNotBlank()) task.dueTimeLabel else WateeraLabelFormatter.formatPriority(task.priority, isArabic))
+                val dismissState = rememberSwipeToDismissBoxState(
+                    positionalThreshold = { it * 0.42f },
+                    confirmValueChange = { value ->
+                        when (value) {
+                            SwipeToDismissBoxValue.StartToEnd -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.toggleTask(task)
                             }
-                            Text(meta, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            SwipeToDismissBoxValue.EndToStart -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.snoozeTaskToTomorrow(task)
+                            }
+                            SwipeToDismissBoxValue.Settled -> Unit
                         }
-                        Box(modifier = Modifier.size(28.dp).clip(CircleShape).border(1.1.dp, colors.inkOutline, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                        false
+                    }
+                )
+                SwipeToDismissBox(
+                    state = dismissState,
+                    backgroundContent = {
+                        val dir = dismissState.dismissDirection
+                        val bg = when (dir) {
+                            SwipeToDismissBoxValue.StartToEnd -> colors.surfaceMintTint
+                            SwipeToDismissBoxValue.EndToStart -> colors.brandGold.copy(alpha = 0.25f)
+                            else -> colors.canvasBg
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxSize().background(bg, RoundedCornerShape(16.dp)).padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = if (dir == SwipeToDismissBoxValue.EndToStart) Arrangement.End else Arrangement.Start
+                        ) {
+                            if (dir == SwipeToDismissBoxValue.StartToEnd) {
+                                Icon(Icons.Rounded.Check, null, tint = colors.primaryEmerald)
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.swipe_complete), color = colors.primaryEmerald, fontWeight = FontWeight.Bold)
+                            } else if (dir == SwipeToDismissBoxValue.EndToStart) {
+                                Text(stringResource(R.string.swipe_tomorrow), color = colors.onBrandGold, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.Rounded.Schedule, null, tint = colors.onBrandGold)
+                            }
+                        }
+                    }
+                ) {
+                    WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onTaskClick(task.id) }) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Checkbox(
+                                checked = task.isCompleted,
+                                onCheckedChange = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.toggleTask(task)
+                                },
+                                colors = CheckboxDefaults.colors(checkedColor = colors.primaryEmerald)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(task.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
+                                val meta = buildString {
+                                    append(WateeraLabelFormatter.formatLifeArea(task.lifeArea, isArabic))
+                                    append(" · ")
+                                    append(if (task.dueTimeLabel.isNotBlank()) task.dueTimeLabel else WateeraLabelFormatter.formatPriority(task.priority, isArabic))
+                                }
+                                Text(meta, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (!task.isCompleted) {
+                                IconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.startFocusOnTask(task)
+                                        onOpenFocus(0)
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Timer, stringResource(R.string.focus_start_for_task), tint = colors.primaryEmerald, modifier = Modifier.size(19.dp))
+                                }
+                            }
+                            Box(modifier = Modifier.size(28.dp).clip(CircleShape).border(1.1.dp, colors.inkOutline, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Today's Scheduled Events Strip (Section 6.1)
+        // Today's Scheduled Events Strip
         if (state.todayEvents.isNotEmpty()) {
             item { WateeraSectionHeader(stringResource(R.string.today_schedule_section), state.todayEvents.size, stringResource(R.string.nav_plan), onOpenPlan) }
             item {
@@ -610,17 +725,16 @@ fun TodayScreen(
             }
         }
 
-        // Active Habits Section (matching Screenshot 1)
+        // Active Habits Section (Manage opens full CRUD Habits Manager Bottom Sheet)
         if (prefs.streakFreezeActive) {
-            item {
-                WateeraPillBadge(
-                    text = stringResource(R.string.streak_freeze_active_badge),
-                    containerColor = colors.secondaryLilac,
-                    contentColor = colors.onSecondaryLilac
-                )
-            }
+            item { WateeraPillBadge(stringResource(R.string.streak_freeze_active_badge), colors.secondaryLilac, colors.onSecondaryLilac) }
         }
-        item { WateeraSectionHeader(stringResource(R.string.active_habits), state.habits.size, stringResource(R.string.manage), onOpenInsights) }
+        item {
+            WateeraSectionHeader(stringResource(R.string.active_habits), state.habits.size, stringResource(R.string.manage), {
+                editingHabit = null; hTitle = ""; hCategory = "Personal"; hWeekly = 5; hGoalDays = 21
+                showHabitsManager = true
+            })
+        }
 
         items(state.habits, key = { it.habit.id }) { item ->
             val (tileBg, tileTint, tileIcon) = when (item.habit.toneIndex % 3) {
@@ -628,7 +742,10 @@ fun TodayScreen(
                 1 -> Triple(colors.secondaryLilac, colors.onSecondaryLilac, Icons.Rounded.MenuBook)
                 else -> Triple(colors.tertiaryLime, colors.onTertiaryLime, Icons.Rounded.DirectionsWalk)
             }
-            WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, containerColor = if (item.doneToday) colors.surfaceMintTint else colors.surfaceCard, onClick = { viewModel.toggleHabit(item.habit.id) }) {
+            WateeraOutlinedCard(cornerRadius = 16.dp, shadowOffset = 2.dp, containerColor = if (item.doneToday) colors.surfaceMintTint else colors.surfaceCard, onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                viewModel.toggleHabit(item.habit.id)
+            }) {
                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     WateeraColoredIconTile(tileIcon, tileBg, tileTint)
                     Column(modifier = Modifier.weight(1f)) {
@@ -640,15 +757,21 @@ fun TodayScreen(
             }
         }
 
-        // Built-in Pomodoro Focus Timer Card
+        // Compact Shared Monotonic Focus Timer Shortcut Card
         item {
-            WateeraOutlinedCard(containerColor = colors.surfaceCard, cornerRadius = 16.dp, shadowOffset = 2.dp) {
+            WateeraOutlinedCard(containerColor = colors.surfaceCard, cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onOpenFocus(0) }) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             WateeraColoredIconTile(Icons.Rounded.Timer, colors.secondaryLilac, colors.onSecondaryLilac, 36.dp)
                             Column {
-                                Text(stringResource(R.string.focus_timer_title), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                Text(
+                                    text = state.focusLinkedTaskTitle.ifBlank { stringResource(R.string.focus_timer_title) },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Text(DomainCalculators.formatTimerMmSs(state.focusSecondsRemaining), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                             }
                         }
@@ -662,7 +785,7 @@ fun TodayScreen(
                             FilterChip(
                                 selected = state.focusPresetMinutes == mins,
                                 onClick = { viewModel.setFocusPreset(mins) },
-                                label = { Text(if (isArabic) "${mins} د" else "${mins}m") },
+                                label = { Text(if (isArabic) "$mins د" else "${mins}m") },
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
                             )
                         }
@@ -671,13 +794,13 @@ fun TodayScreen(
             }
         }
 
-        // "Continue where you left off" (Section 6.1)
+        // "Continue where you left off" — links straight to Project tab & exact Note ID
         if (state.continueProject != null || state.continueNote != null) {
             item { WateeraSectionHeader(stringResource(R.string.continue_where_left_off)) }
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.continueProject?.let { proj ->
-                        WateeraOutlinedCard(modifier = Modifier.weight(1f), cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = onOpenFocus) {
+                        WateeraOutlinedCard(modifier = Modifier.weight(1f), cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onOpenLifeHub(0) }) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 WateeraPillBadge(stringResource(R.string.hub_projects), colors.surfaceMintTint, colors.primaryEmerald)
                                 Text(proj.name, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -686,7 +809,7 @@ fun TodayScreen(
                         }
                     }
                     state.continueNote?.let { note ->
-                        WateeraOutlinedCard(modifier = Modifier.weight(1f), cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = onOpenNotebook) {
+                        WateeraOutlinedCard(modifier = Modifier.weight(1f), cornerRadius = 16.dp, shadowOffset = 2.dp, onClick = { onOpenNotebook(0, note.id) }) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 WateeraPillBadge(stringResource(R.string.hub_notes), colors.secondaryLilac, colors.onSecondaryLilac)
                                 Text(note.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)

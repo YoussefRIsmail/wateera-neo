@@ -4,7 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun NotebookScreen(
     isArabic: Boolean = false,
+    initialTab: Int = 0,
+    initialNoteId: String = "",
     onBack: () -> Unit = {},
     onOpenSearch: () -> Unit,
     onOpenNotifications: () -> Unit,
@@ -44,9 +46,10 @@ fun NotebookScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var selectedPaper by remember { mutableStateOf(WateeraPaperStyle.RULED) }
     var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
+    var consumedInitialNote by remember(initialNoteId) { mutableStateOf(false) }
     var exportingNote by remember { mutableStateOf<NoteEntity?>(null) }
     var exportBusy by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -54,10 +57,18 @@ fun NotebookScreen(
     var f2 by remember { mutableStateOf("") }
     var f3 by remember { mutableStateOf("Learning") }
 
+    LaunchedEffect(initialNoteId, state.notes) {
+        if (!consumedInitialNote && initialNoteId.isNotBlank() && state.notes.isNotEmpty()) {
+            state.notes.firstOrNull { it.id == initialNoteId }?.let {
+                editingNote = it
+                consumedInitialNote = true
+            }
+        }
+    }
+
     val exportFailMsg = stringResource(R.string.export_failed_toast)
     val shareTitle = stringResource(R.string.export_studio_title)
 
-    // Multi-Format Note Export Dialog (PDF, Markdown, HTML, TXT)
     exportingNote?.let { note ->
         AlertDialog(
             onDismissRequest = { exportingNote = null },
@@ -91,10 +102,19 @@ fun NotebookScreen(
         )
     }
 
-    // Paper-Look Note Editor Dialog
     editingNote?.let { current ->
         var nTitle by remember(current.id) { mutableStateOf(current.title) }
         var nBody by remember(current.id) { mutableStateOf(current.content) }
+        val incomingMentions = remember(state.notes, current.id, current.title) {
+            state.notes.filter { other ->
+                other.id != current.id && other.backlinksCsv
+                    .split(",")
+                    .any { link -> link.trim().equals(current.title, ignoreCase = true) }
+            }
+        }
+        val outgoingLinks = remember(current.backlinksCsv) {
+            current.backlinksCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        }
         AlertDialog(
             onDismissRequest = { editingNote = null },
             title = { Text("${stringResource(R.string.edit_item_title)} (${stringResource(R.string.revisions_badge, current.revisionCount)})") },
@@ -115,7 +135,7 @@ fun NotebookScreen(
                         OutlinedTextField(
                             value = nBody,
                             onValueChange = { nBody = it },
-                            minLines = 6,
+                            minLines = 5,
                             modifier = Modifier.fillMaxWidth().padding(4.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
@@ -124,6 +144,33 @@ fun NotebookScreen(
                                 unfocusedBorderColor = Color.Transparent
                             )
                         )
+                    }
+                    if (outgoingLinks.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(outgoingLinks) { target ->
+                                WateeraPillBadge(
+                                    text = "[[$target]]",
+                                    containerColor = colors.secondaryLilac,
+                                    contentColor = colors.onSecondaryLilac,
+                                    modifier = Modifier.clickable {
+                                        viewModel.openOrCreateLinkedNote(target) { linked -> editingNote = linked }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (incomingMentions.isNotEmpty()) {
+                        Text(stringResource(R.string.backlinks_incoming_title), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(incomingMentions, key = { it.id }) { src ->
+                                WateeraPillBadge(
+                                    text = src.title,
+                                    containerColor = colors.surfaceMintTint,
+                                    contentColor = colors.primaryEmerald,
+                                    modifier = Modifier.clickable { editingNote = src }
+                                )
+                            }
+                        }
                     }
                 }
             },
@@ -202,7 +249,6 @@ fun NotebookScreen(
             }
 
             if (selectedTab == 0) {
-                // Paper Style Selector Strip
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(R.string.paper_style_title), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
@@ -222,6 +268,9 @@ fun NotebookScreen(
                 item { WateeraPillButton("+ ${stringResource(R.string.hub_notes)}", { showAddDialog = true }, modifier = Modifier.fillMaxWidth()) }
 
                 items(state.notes, key = { it.id }) { note ->
+                    val outgoingLinks = remember(note.backlinksCsv) {
+                        note.backlinksCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                    }
                     WateeraPaperSurface(paperStyle = selectedPaper, modifier = Modifier.fillMaxWidth()) {
                         Surface(
                             onClick = { editingNote = note },
@@ -238,14 +287,23 @@ fun NotebookScreen(
                                         IconButton(onClick = { viewModel.togglePinNote(note) }) {
                                             Icon(Icons.Rounded.PushPin, null, tint = if (note.isPinned) colors.primaryEmerald else colors.textSecondary)
                                         }
-                                        IconButton(onClick = { viewModel.deleteNote(note.id) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = colors.dangerMuted) }
+                                        IconButton(onClick = { viewModel.deleteNote(note) }) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.action_delete), tint = colors.dangerMuted) }
                                     }
                                 }
                                 Text(note.content, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    WateeraPillBadge("${WateeraLabelFormatter.formatLifeArea(note.lifeArea, isArabic)} · ${stringResource(R.string.revisions_badge, note.revisionCount)}", colors.surfaceMintTint, colors.primaryEmerald)
-                                    if (note.backlinksCsv.isNotBlank()) {
-                                        WateeraPillBadge("[[${note.backlinksCsv}]]", colors.secondaryLilac, colors.onSecondaryLilac)
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    item {
+                                        WateeraPillBadge("${WateeraLabelFormatter.formatLifeArea(note.lifeArea, isArabic)} · ${stringResource(R.string.revisions_badge, note.revisionCount)}", colors.surfaceMintTint, colors.primaryEmerald)
+                                    }
+                                    items(outgoingLinks) { target ->
+                                        WateeraPillBadge(
+                                            text = "[[$target]]",
+                                            containerColor = colors.secondaryLilac,
+                                            contentColor = colors.onSecondaryLilac,
+                                            modifier = Modifier.clickable {
+                                                viewModel.openOrCreateLinkedNote(target) { linked -> editingNote = linked }
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -280,7 +338,7 @@ fun NotebookScreen(
                                         Icon(Icons.Rounded.OpenInNew, null, tint = colors.primaryEmerald)
                                     }
                                 }
-                                IconButton(onClick = { viewModel.deleteResource(res.id) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = colors.dangerMuted) }
+                                IconButton(onClick = { viewModel.deleteResource(res) }) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.action_delete), tint = colors.dangerMuted) }
                             }
                         }
                     }

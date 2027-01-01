@@ -616,8 +616,8 @@ fun SettingsScreen(
                             Icons.Rounded.Widgets,
                             colors.surfaceMintTint,
                             colors.primaryEmerald,
-                            stringResource(R.string.set_sub_prayer),
-                            stringResource(R.string.set_sub_prayer_desc),
+                            stringResource(R.string.set_sub_modules_data),
+                            stringResource(R.string.set_sub_modules_data_desc),
                             ""
                         ) { selectedCategory = SettingsCategory.MODULES }
                         HorizontalDivider(color = colors.dividerSubtle)
@@ -635,7 +635,7 @@ fun SettingsScreen(
                             colors.tertiaryLime,
                             colors.onTertiaryLime,
                             stringResource(R.string.set_sub_archive),
-                            stringResource(R.string.trash_archive_desc, stats.archivedTasks.size, stats.deletedTasks.size),
+                            stringResource(R.string.trash_all_count, stats.archivedTasks.size, stats.allDeletedItems.size),
                             ""
                         ) { onOpenTrash() }
                     }
@@ -647,7 +647,7 @@ fun SettingsScreen(
                     SettingsCategory.APPEARANCE -> stringResource(R.string.set_sub_appearance) to stringResource(R.string.set_sub_appearance_desc)
                     SettingsCategory.CLOUD -> stringResource(R.string.set_sub_data) to stringResource(R.string.set_sub_data_desc)
                     SettingsCategory.ALERTS -> stringResource(R.string.set_sub_tasks) to stringResource(R.string.set_sub_tasks_desc)
-                    SettingsCategory.MODULES -> stringResource(R.string.set_sub_prayer) to stringResource(R.string.set_sub_prayer_desc)
+                    SettingsCategory.MODULES -> stringResource(R.string.set_sub_modules_data) to stringResource(R.string.set_sub_modules_data_desc)
                     SettingsCategory.SYSTEM -> stringResource(R.string.set_sub_system) to stringResource(R.string.set_sub_system_desc)
                     else -> stringResource(R.string.nav_settings) to ""
                 }
@@ -877,10 +877,16 @@ fun SettingsScreen(
                                     scope.launch {
                                         var pushed = 0
                                         localEvents.take(20).forEach { ev ->
+                                            val startMin = Regex(""":(\d{2})""").find(ev.timeDisplay)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+                                            val isAllDay = ev.timeDisplay.equals("All day", ignoreCase = true)
                                             val r = GoogleAccountSyncManager.pushEventToGoogleCalendar(
-                                                context, ev.title, ev.location, ev.epochDay, ev.startHour, ev.durationMinutes
+                                                context, ev.title, ev.location, ev.epochDay, ev.startHour, ev.durationMinutes, startMinute = startMin, isAllDay = isAllDay
                                             )
-                                            if (r.isSuccess) pushed++
+                                            val googleId = r.getOrNull()
+                                            if (r.isSuccess && !googleId.isNullOrBlank()) {
+                                                viewModel.markLocalEventSynced(ev, googleId)
+                                                pushed++
+                                            }
                                         }
                                         driveBusy = false
                                         Toast.makeText(context, String.format(gcalPushFmt, pushed), Toast.LENGTH_LONG).show()
@@ -1035,7 +1041,7 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.dividerSubtle)
                     SetRow(Icons.Rounded.PersonOutline, colors.primaryEmerald, colors.onPrimaryEmerald, stringResource(R.string.pref_comp_profile_row), stringResource(R.string.pref_comp_profile_desc), prefs.religion.ifBlank { "—" }) { showProfileDialog = true }
                     HorizontalDivider(color = colors.dividerSubtle)
-                    SetRow(Icons.Rounded.DeleteOutline, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_trash), stringResource(R.string.pref_trash_desc, stats.archivedTasks.size, stats.deletedTasks.size), "${stats.archivedTasks.size + stats.deletedTasks.size}", onClick = onOpenTrash)
+                    SetRow(Icons.Rounded.DeleteOutline, colors.secondaryLilac, colors.onSecondaryLilac, stringResource(R.string.pref_trash), stringResource(R.string.trash_all_count, stats.archivedTasks.size, stats.allDeletedItems.size), "${stats.archivedTasks.size + stats.allDeletedItems.size}", onClick = onOpenTrash)
                 }
             }
         }

@@ -39,6 +39,7 @@ interface CalendarRepository {
     fun observeEvents(): Flow<List<CalendarEventEntity>>
     suspend fun saveEvent(event: CalendarEventEntity)
     suspend fun savePulledEvents(events: List<CalendarEventEntity>)
+    suspend fun markLocalEventSyncedToGoogle(localEvent: CalendarEventEntity, googleRawId: String)
     suspend fun deleteEvent(eventId: String)
 }
 
@@ -47,12 +48,15 @@ interface PlanningRepository {
     fun observeGoals(): Flow<List<GoalEntity>>
     fun observeRoutines(): Flow<List<RoutineEntity>>
     suspend fun saveProject(name: String, description: String, lifeArea: String)
+    suspend fun updateProject(project: ProjectEntity, name: String, description: String, lifeArea: String, progressPercent: Int)
     suspend fun advanceProject(project: ProjectEntity)
     suspend fun deleteProject(id: String)
     suspend fun saveGoal(title: String, targetValue: Int, unit: String)
+    suspend fun updateGoal(goal: GoalEntity, title: String, targetValue: Int, unit: String, lifeArea: String)
     suspend fun adjustGoal(goal: GoalEntity, delta: Int)
     suspend fun deleteGoal(id: String)
-    suspend fun saveRoutine(title: String, stepsPipeSeparated: String)
+    suspend fun saveRoutine(title: String, stepsPipeSeparated: String, scheduleHint: String = "Daily")
+    suspend fun updateRoutine(routine: RoutineEntity, title: String, stepsPipeSeparated: String, scheduleHint: String)
     suspend fun toggleRoutineStep(routine: RoutineEntity, stepIndex: Int)
     suspend fun resetRoutine(routine: RoutineEntity)
     suspend fun deleteRoutine(id: String)

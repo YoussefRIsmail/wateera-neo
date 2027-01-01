@@ -29,7 +29,7 @@ enum class ExportFormat(val ext: String, val mime: String, val labelEn: String, 
     JSON("json", "application/json", "Full Backup (.json)", "نسخة استرجاع (.json)")
 }
 
-private data class ExportItem(
+internal data class ExportItem(
     val category: String,
     val title: String,
     val status: String,
@@ -39,7 +39,7 @@ private data class ExportItem(
     val done: Boolean = false
 )
 
-private data class ParsedBackup(
+internal data class ParsedBackup(
     val tasks: List<ExportItem> = emptyList(),
     val subtasks: List<ExportItem> = emptyList(),
     val habits: List<ExportItem> = emptyList(),
@@ -66,22 +66,27 @@ object WateeraExportEngine {
         return "${clean}_${System.currentTimeMillis() % 10000}.$ext"
     }
 
-    private fun parseBackup(jsonContent: String?): ParsedBackup {
+    internal fun parseBackup(jsonContent: String?): ParsedBackup {
         if (jsonContent.isNullOrBlank()) return ParsedBackup()
         return runCatching {
             val root = JSONObject(jsonContent)
             fun arr(key: String) = root.optJSONArray(key) ?: JSONArray()
+            val taskTitleById = mutableMapOf<String, String>()
+            val habitTitleById = mutableMapOf<String, String>()
             val tasks = buildList {
                 val a = arr("tasks")
                 for (i in 0 until a.length()) {
                     val o = a.optJSONObject(i) ?: continue
+                    val id = o.optString("id", "")
+                    val title = o.optString("title", "Untitled")
+                    if (id.isNotBlank()) taskTitleById[id] = title
                     val done = o.optBoolean("isCompleted", false)
                     val due = o.optLong("dueEpochDay", -1L)
                     val dateStr = if (due > 0) runCatching { LocalDate.ofEpochDay(due).toString() }.getOrDefault("") else ""
                     add(
                         ExportItem(
                             category = "Task",
-                            title = o.optString("title", "Untitled"),
+                            title = title,
                             status = if (done) "Completed" else o.optString("status", "NEXT"),
                             priority = o.optString("priority", "MEDIUM"),
                             meta = listOf(o.optString("lifeArea", ""), dateStr).filter { it.isNotBlank() }.joinToString(" · "),
@@ -95,10 +100,13 @@ object WateeraExportEngine {
                 val a = arr("habits")
                 for (i in 0 until a.length()) {
                     val o = a.optJSONObject(i) ?: continue
+                    val id = o.optString("id", "")
+                    val title = o.optString("title", "Habit")
+                    if (id.isNotBlank()) habitTitleById[id] = title
                     add(
                         ExportItem(
                             category = "Habit",
-                            title = o.optString("title", "Habit"),
+                            title = title,
                             status = "Active",
                             priority = "${o.optInt("weeklyTargetDays", 5)}d/wk",
                             meta = o.optString("category", ""),
@@ -116,7 +124,7 @@ object WateeraExportEngine {
                             category = "Note",
                             title = o.optString("title", "Note"),
                             status = o.optString("folder", o.optString("lifeArea", "General")),
-                            meta = o.optString("tags", ""),
+                            meta = o.optString("backlinksCsv", o.optString("tags", "")),
                             details = o.optString("content", "").replace("\n", " ").take(320)
                         )
                     )
@@ -143,11 +151,12 @@ object WateeraExportEngine {
                 val a = arr("projects")
                 for (i in 0 until a.length()) {
                     val o = a.optJSONObject(i) ?: continue
+                    val pct = o.optInt("manualProgressPercent", 0)
                     add(
                         ExportItem(
                             category = "Project",
                             title = o.optString("name", o.optString("title", "Project")),
-                            status = o.optString("status", "ACTIVE"),
+                            status = "$pct%",
                             meta = o.optString("lifeArea", ""),
                             details = o.optString("description", "").take(200)
                         )
@@ -162,7 +171,8 @@ object WateeraExportEngine {
                         ExportItem(
                             category = "Goal",
                             title = o.optString("title", "Goal"),
-                            status = "${o.optInt("currentValue", 0)}/${o.optInt("targetValue", 100)} ${o.optString("unitLabel", o.optString("unit", ""))}".trim()
+                            status = "${o.optInt("currentValue", 0)}/${o.optInt("targetValue", 100)} ${o.optString("unitLabel", o.optString("unit", ""))}".trim(),
+                            meta = o.optString("lifeArea", "")
                         )
                     )
                 }
@@ -172,12 +182,14 @@ object WateeraExportEngine {
                 for (i in 0 until a.length()) {
                     val o = a.optJSONObject(i) ?: continue
                     val done = o.optBoolean("isCompleted", false)
+                    val parentId = o.optString("parentTaskId", o.optString("taskId", ""))
                     add(
                         ExportItem(
                             category = "Subtask",
                             title = o.optString("title", "Subtask"),
                             status = if (done) "Completed" else "Pending",
-                            meta = o.optString("taskId", ""),
+                            meta = taskTitleById[parentId] ?: parentId,
+                            details = o.optString("subtitle", ""),
                             done = done
                         )
                     )
@@ -189,13 +201,15 @@ object WateeraExportEngine {
                     val o = a.optJSONObject(i) ?: continue
                     val day = o.optLong("epochDay", -1L)
                     val dateStr = if (day > 0) runCatching { LocalDate.ofEpochDay(day).toString() }.getOrDefault("") else ""
-                    val done = o.optBoolean("isCompleted", true)
+                    val habId = o.optString("habitId", "")
+                    val done = if (o.has("isCompleted")) o.optBoolean("isCompleted", true) else true
                     add(
                         ExportItem(
                             category = "HabitLog",
-                            title = o.optString("habitId", "Habit"),
+                            title = habitTitleById[habId] ?: habId.ifBlank { "Habit" },
                             status = if (done) "Done" else "Skipped",
                             meta = dateStr,
+                            details = o.optString("note", ""),
                             done = done
                         )
                     )
@@ -205,13 +219,15 @@ object WateeraExportEngine {
                 val a = arr("routines")
                 for (i in 0 until a.length()) {
                     val o = a.optJSONObject(i) ?: continue
+                    val rawSteps = o.optString("stepsJson", o.optString("stepsCsv", ""))
+                    val cleanSteps = rawSteps.replace("|", " · ").replace(",", " · ").take(240)
                     add(
                         ExportItem(
                             category = "Routine",
                             title = o.optString("title", "Routine"),
-                            status = o.optString("windowLabel", o.optString("timeOfDay", "")),
+                            status = o.optString("scheduleHint", o.optString("windowLabel", o.optString("timeOfDay", "Daily"))),
                             meta = o.optString("lifeArea", ""),
-                            details = o.optString("stepsCsv", "").replace(",", " · ").take(200)
+                            details = cleanSteps
                         )
                     )
                 }
@@ -224,8 +240,8 @@ object WateeraExportEngine {
                         ExportItem(
                             category = "Resource",
                             title = o.optString("title", "Resource"),
-                            status = o.optString("type", "LINK"),
-                            meta = o.optString("topic", o.optString("lifeArea", "")),
+                            status = o.optString("status", "TO_READ"),
+                            meta = o.optString("type", "ARTICLE"),
                             details = o.optString("url", "")
                         )
                     )
@@ -235,16 +251,20 @@ object WateeraExportEngine {
                 val a = arr("finance")
                 for (i in 0 until a.length()) {
                     val o = a.optJSONObject(i) ?: continue
-                    val minor = o.optLong("amountMinor", 0L)
-                    val isIncome = o.optString("type", "EXPENSE").equals("INCOME", ignoreCase = true)
-                    val amountStr = String.format(java.util.Locale.US, "%.2f %s", minor / 100.0, o.optString("currency", "EGP"))
+                    val minor = if (o.has("amountMinorUnits")) o.optLong("amountMinorUnits", 0L) else o.optLong("amountMinor", 0L)
+                    val isIncome = if (o.has("isIncome")) o.optBoolean("isIncome", false) else o.optString("type", "EXPENSE").equals("INCOME", ignoreCase = true)
+                    val currency = o.optString("currencyCode", o.optString("currency", "EGP"))
+                    val sign = if (isIncome) "+" else "-"
+                    val amountStr = String.format(java.util.Locale.US, "%s%.2f %s", sign, minor / 100.0, currency)
+                    val day = o.optLong("epochDay", -1L)
+                    val dateStr = if (day > 0) runCatching { LocalDate.ofEpochDay(day).toString() }.getOrDefault("") else ""
                     add(
                         ExportItem(
                             category = "Finance",
                             title = o.optString("title", "Transaction"),
                             status = if (isIncome) "INCOME" else "EXPENSE",
                             priority = amountStr,
-                            meta = o.optString("category", ""),
+                            meta = listOf(o.optString("category", ""), dateStr).filter { it.isNotBlank() }.joinToString(" · "),
                             details = o.optString("notes", "").take(160)
                         )
                     )
@@ -405,13 +425,33 @@ object WateeraExportEngine {
                 appendLine("\nTASKS\n$sep")
                 p.tasks.forEach { t -> appendLine("[${if (t.done) "✓" else " "}] ${t.title}  (${t.priority} · ${t.meta})") }
             }
+            if (p.subtasks.isNotEmpty()) {
+                appendLine("\nSUBTASKS\n$sep")
+                p.subtasks.forEach { s -> appendLine("[${if (s.done) "✓" else " "}] ${s.title}  (${s.meta})") }
+            }
             if (p.habits.isNotEmpty()) {
                 appendLine("\nHABITS\n$sep")
                 p.habits.forEach { h -> appendLine("• ${h.title} — ${h.priority} (${h.meta})") }
             }
+            if (p.habitLogs.isNotEmpty()) {
+                appendLine("\nHABIT LOGS\n$sep")
+                p.habitLogs.forEach { l -> appendLine("• ${l.title} — ${l.meta} ${l.details}".trim()) }
+            }
             if (p.events.isNotEmpty()) {
                 appendLine("\nCALENDAR EVENTS\n$sep")
                 p.events.forEach { e -> appendLine("• ${e.title} — ${e.status} · ${e.meta}") }
+            }
+            if (p.projects.isNotEmpty()) {
+                appendLine("\nPROJECTS\n$sep")
+                p.projects.forEach { pr -> appendLine("• ${pr.title} [${pr.status}] (${pr.meta}) ${pr.details}".trim()) }
+            }
+            if (p.goals.isNotEmpty()) {
+                appendLine("\nGOALS\n$sep")
+                p.goals.forEach { g -> appendLine("• ${g.title} — ${g.status}") }
+            }
+            if (p.routines.isNotEmpty()) {
+                appendLine("\nROUTINES\n$sep")
+                p.routines.forEach { r -> appendLine("• ${r.title} (${r.status}): ${r.details}") }
             }
             if (p.notes.isNotEmpty()) {
                 appendLine("\nNOTES\n$sep")
@@ -419,6 +459,14 @@ object WateeraExportEngine {
                     appendLine("▸ ${n.title} [${n.status}]")
                     if (n.details.isNotBlank()) appendLine("  ${n.details}")
                 }
+            }
+            if (p.resources.isNotEmpty()) {
+                appendLine("\nRESOURCES\n$sep")
+                p.resources.forEach { res -> appendLine("• ${res.title} [${res.status} · ${res.meta}] ${res.details}".trim()) }
+            }
+            if (p.finance.isNotEmpty()) {
+                appendLine("\nFINANCE\n$sep")
+                p.finance.forEach { f -> appendLine("• ${f.title} — ${f.priority} [${f.status}] (${f.meta})") }
             }
         }
         appendLine("\n$bar\nEnd of Report — Wateera Personal Life OS")
@@ -433,7 +481,7 @@ object WateeraExportEngine {
         appendLine(".wrap{max-width:860px;margin:0 auto;}")
         appendLine(".hero{background:linear-gradient(135deg,#633DF0,#7C5CFA);color:#fff;border-radius:22px;padding:28px 32px;margin-bottom:20px;}")
         appendLine(".hero h1{margin:6px 0 4px;font-size:26px;}.hero p{margin:0;opacity:.88;font-size:13px;}")
-        appendLine(".kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:22px;}")
+        appendLine(".kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:22px;}")
         appendLine(".kpi{background:#fff;border:1px solid #E5E3F1;border-radius:16px;padding:14px 16px;text-align:center;}")
         appendLine(".kpi .n{font-size:24px;font-weight:800;color:#633DF0;}.kpi .l{font-size:12px;color:#64617A;}")
         appendLine(".sec{background:#fff;border:1px solid #E5E3F1;border-radius:18px;padding:18px 22px;margin-bottom:16px;}")
@@ -450,7 +498,14 @@ object WateeraExportEngine {
             appendLine("<div class=\"sec\">${escapeHtml(body).replace("\n", "<br/>")}</div>")
         } else {
             appendLine("<div class=\"kpis\">")
-            listOf("Tasks" to p.tasks.size, "Habits" to p.habits.size, "Notes" to p.notes.size, "Events" to p.events.size).forEach { (l, c) ->
+            listOf(
+                "Tasks" to p.tasks.size,
+                "Habits" to p.habits.size,
+                "Events" to p.events.size,
+                "Projects" to p.projects.size,
+                "Notes" to p.notes.size,
+                "Finance" to p.finance.size
+            ).forEach { (l, c) ->
                 appendLine("<div class=\"kpi\"><div class=\"n\">$c</div><div class=\"l\">$l</div></div>")
             }
             appendLine("</div>")
@@ -461,14 +516,39 @@ object WateeraExportEngine {
                 }
                 appendLine("</table></div>")
             }
+            if (p.subtasks.isNotEmpty()) {
+                appendLine("<div class=\"sec\"><h2>Subtasks</h2><table><tr><th>Status</th><th>Subtask</th><th>Parent Task</th></tr>")
+                p.subtasks.forEach { s -> appendLine("<tr><td><span class=\"badge\">${escapeHtml(s.status)}</span></td><td>${escapeHtml(s.title)}</td><td>${escapeHtml(s.meta)}</td></tr>") }
+                appendLine("</table></div>")
+            }
             if (p.habits.isNotEmpty()) {
                 appendLine("<div class=\"sec\"><h2>Habits</h2><table><tr><th>Habit</th><th>Goal</th><th>Area</th></tr>")
                 p.habits.forEach { h -> appendLine("<tr><td>${escapeHtml(h.title)}</td><td>${escapeHtml(h.priority)}</td><td>${escapeHtml(h.meta)}</td></tr>") }
                 appendLine("</table></div>")
             }
+            if (p.habitLogs.isNotEmpty()) {
+                appendLine("<div class=\"sec\"><h2>Habit Logs</h2><table><tr><th>Habit</th><th>Date</th><th>Note</th></tr>")
+                p.habitLogs.forEach { l -> appendLine("<tr><td>${escapeHtml(l.title)}</td><td>${escapeHtml(l.meta)}</td><td>${escapeHtml(l.details)}</td></tr>") }
+                appendLine("</table></div>")
+            }
             if (p.events.isNotEmpty()) {
                 appendLine("<div class=\"sec\"><h2>Calendar Events</h2><table><tr><th>Event</th><th>Time</th><th>Date / Location</th></tr>")
                 p.events.forEach { e -> appendLine("<tr><td>${escapeHtml(e.title)}</td><td>${escapeHtml(e.status)}</td><td>${escapeHtml(e.meta)}</td></tr>") }
+                appendLine("</table></div>")
+            }
+            if (p.projects.isNotEmpty()) {
+                appendLine("<div class=\"sec\"><h2>Projects</h2><table><tr><th>Project</th><th>Progress</th><th>Area</th><th>Description</th></tr>")
+                p.projects.forEach { pr -> appendLine("<tr><td>${escapeHtml(pr.title)}</td><td><span class=\"badge\">${escapeHtml(pr.status)}</span></td><td>${escapeHtml(pr.meta)}</td><td>${escapeHtml(pr.details)}</td></tr>") }
+                appendLine("</table></div>")
+            }
+            if (p.goals.isNotEmpty()) {
+                appendLine("<div class=\"sec\"><h2>Goals</h2><table><tr><th>Goal</th><th>Progress</th><th>Area</th></tr>")
+                p.goals.forEach { g -> appendLine("<tr><td>${escapeHtml(g.title)}</td><td><span class=\"badge\">${escapeHtml(g.status)}</span></td><td>${escapeHtml(g.meta)}</td></tr>") }
+                appendLine("</table></div>")
+            }
+            if (p.routines.isNotEmpty()) {
+                appendLine("<div class=\"sec\"><h2>Routines</h2><table><tr><th>Routine</th><th>Schedule</th><th>Steps</th></tr>")
+                p.routines.forEach { r -> appendLine("<tr><td>${escapeHtml(r.title)}</td><td>${escapeHtml(r.status)}</td><td>${escapeHtml(r.details)}</td></tr>") }
                 appendLine("</table></div>")
             }
             if (p.notes.isNotEmpty()) {
@@ -477,6 +557,16 @@ object WateeraExportEngine {
                     appendLine("<div style=\"padding:10px 0;border-bottom:1px solid #F0EEF8;\"><strong>${escapeHtml(n.title)}</strong> <span class=\"badge\">${escapeHtml(n.status)}</span><p style=\"margin:6px 0 0;color:#64617A;font-size:13px;\">${escapeHtml(n.details)}</p></div>")
                 }
                 appendLine("</div>")
+            }
+            if (p.resources.isNotEmpty()) {
+                appendLine("<div class=\"sec\"><h2>Resources</h2><table><tr><th>Title</th><th>Status</th><th>Type</th><th>URL</th></tr>")
+                p.resources.forEach { res -> appendLine("<tr><td>${escapeHtml(res.title)}</td><td><span class=\"badge\">${escapeHtml(res.status)}</span></td><td>${escapeHtml(res.meta)}</td><td>${escapeHtml(res.details)}</td></tr>") }
+                appendLine("</table></div>")
+            }
+            if (p.finance.isNotEmpty()) {
+                appendLine("<div class=\"sec\"><h2>Finance</h2><table><tr><th>Title</th><th>Type</th><th>Amount</th><th>Category / Date</th></tr>")
+                p.finance.forEach { f -> appendLine("<tr><td>${escapeHtml(f.title)}</td><td><span class=\"badge\">${escapeHtml(f.status)}</span></td><td><strong>${escapeHtml(f.priority)}</strong></td><td>${escapeHtml(f.meta)}</td></tr>") }
+                appendLine("</table></div>")
             }
         }
         appendLine("<div class=\"foot\">Proprietary © 2026 Eng. Youssef Reda · Wateera (وَتيرة)</div></div></body></html>")
@@ -623,11 +713,16 @@ object WateeraExportEngine {
             drawTextBlock(body, bodyTp, padX = 14f, cardBg = true)
         } else {
             drawSection("Tasks · المهام", p.tasks)
+            drawSection("Subtasks · المهام الفرعية", p.subtasks)
             drawSection("Habits · العادات", p.habits)
+            drawSection("Habit Logs · سجل العادات", p.habitLogs)
             drawSection("Calendar Events · المواعيد", p.events)
-            drawSection("Notes · الملاحظات", p.notes)
             drawSection("Projects · المشاريع", p.projects)
             drawSection("Goals · الأهداف", p.goals)
+            drawSection("Routines · الروتين", p.routines)
+            drawSection("Notes · الملاحظات", p.notes)
+            drawSection("Resources · المصادر", p.resources)
+            drawSection("Finance · المالية", p.finance)
         }
 
         c.drawText("Wateera (وَتيرة) · Page $pageNum · Proprietary © 2026 Eng. Youssef Reda", m, ph - 20f, footTp)

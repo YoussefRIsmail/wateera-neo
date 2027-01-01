@@ -29,7 +29,8 @@ data class WateeraBackupV3(
     val routines: List<RoutineEntity> = emptyList(),
     val notes: List<NoteEntity> = emptyList(),
     val resources: List<ResourceEntity> = emptyList(),
-    val finance: List<FinanceTransactionEntity> = emptyList()
+    val finance: List<FinanceTransactionEntity> = emptyList(),
+    val preferences: Map<String, String> = emptyMap()
 )
 
 @Singleton
@@ -132,7 +133,10 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun toggleFavorite(taskId: String, current: Boolean) {
-        taskDao.setFavorite(taskId, !current, System.currentTimeMillis())
+        db.withTransaction {
+            taskDao.setFavorite(taskId, !current, System.currentTimeMillis())
+            syncDao.enqueue(SyncOperationEntity(entityType = "TASK", entityId = taskId, operation = "UPSERT"))
+        }
     }
 
     override suspend fun archive(taskId: String) {
@@ -160,12 +164,26 @@ class TaskRepositoryImpl @Inject constructor(
 
     override suspend fun addSubtask(taskId: String, title: String, subtitle: String, toneIndex: Int) {
         if (title.isBlank()) return
-        taskDao.upsertSubtask(SubtaskEntity(parentTaskId = taskId, title = title.trim(), subtitle = subtitle.trim(), toneIndex = toneIndex))
+        val sub = SubtaskEntity(parentTaskId = taskId, title = title.trim(), subtitle = subtitle.trim(), toneIndex = toneIndex)
+        db.withTransaction {
+            taskDao.upsertSubtask(sub)
+            syncDao.enqueue(SyncOperationEntity(entityType = "SUBTASK", entityId = sub.id, operation = "UPSERT"))
+        }
     }
 
-    override suspend fun toggleSubtask(subtaskId: String, current: Boolean) = taskDao.setSubtaskCompleted(subtaskId, !current)
+    override suspend fun toggleSubtask(subtaskId: String, current: Boolean) {
+        db.withTransaction {
+            taskDao.setSubtaskCompleted(subtaskId, !current)
+            syncDao.enqueue(SyncOperationEntity(entityType = "SUBTASK", entityId = subtaskId, operation = "UPSERT"))
+        }
+    }
 
-    override suspend fun deleteSubtask(subtaskId: String) = taskDao.deleteSubtask(subtaskId)
+    override suspend fun deleteSubtask(subtaskId: String) {
+        db.withTransaction {
+            taskDao.deleteSubtask(subtaskId)
+            syncDao.enqueue(SyncOperationEntity(entityType = "SUBTASK", entityId = subtaskId, operation = "DELETE"))
+        }
+    }
 
     override suspend fun carryOverUnfinishedTodayToTomorrow(): Int {
         val today = LocalDate.now().toEpochDay()
@@ -322,13 +340,62 @@ class CalendarRepositoryImpl @Inject constructor(
     }
 
     override suspend fun savePulledEvents(events: List<CalendarEventEntity>) {
-        if (events.isNotEmpty()) calendarDao.upsertAll(events)
+        if (events.isEmpty()) return
+        db.withTransaction {
+            val allExisting = calendarDao.getAllIncludingDeleted()
+            val deletedIds = mutableSetOf<String>()
+            val deletedRawIds = mutableSetOf<String>()
+            val activeIdByRawId = mutableMapOf<String, String>()
+            allExisting.forEach { row ->
+                if (row.id.startsWith("gcal_")) {
+                    val raw = extractGoogleRawId(row.id)
+                    if (row.deletedAtUtc != null) {
+                        deletedIds.add(row.id)
+                        if (raw.isNotBlank()) deletedRawIds.add(raw)
+                    } else if (raw.isNotBlank()) {
+                        activeIdByRawId[raw] = row.id
+                    }
+                }
+            }
+            val safeToUpsert = events.mapNotNull { ev ->
+                val raw = extractGoogleRawId(ev.id)
+                if (ev.id in deletedIds || (raw.isNotBlank() && raw in deletedRawIds)) {
+                    null
+                } else {
+                    val mappedId = if (raw.isNotBlank()) activeIdByRawId[raw] ?: ev.id else ev.id
+                    ev.copy(id = mappedId, deletedAtUtc = null)
+                }
+            }
+            if (safeToUpsert.isNotEmpty()) {
+                calendarDao.upsertAll(safeToUpsert)
+            }
+        }
+    }
+
+    override suspend fun markLocalEventSyncedToGoogle(localEvent: CalendarEventEntity, googleRawId: String) {
+        if (googleRawId.isBlank()) return
+        val syncedId = "gcal_primary_$googleRawId"
+        db.withTransaction {
+            if (localEvent.id != syncedId) {
+                calendarDao.purge(localEvent.id)
+            }
+            calendarDao.upsert(localEvent.copy(id = syncedId, moduleLabel = "Google Calendar", deletedAtUtc = null))
+            syncDao.enqueue(SyncOperationEntity(entityType = "EVENT", entityId = syncedId, operation = "UPSERT"))
+        }
     }
 
     override suspend fun deleteEvent(eventId: String) {
         db.withTransaction {
             calendarDao.softDelete(eventId, System.currentTimeMillis())
             syncDao.enqueue(SyncOperationEntity(entityType = "EVENT", entityId = eventId, operation = "DELETE"))
+        }
+    }
+
+    companion object {
+        fun extractGoogleRawId(id: String): String {
+            if (!id.startsWith("gcal_")) return ""
+            val sep = id.indexOf('_', startIndex = 5)
+            return if (sep > 5 && sep + 1 < id.length) id.substring(sep + 1) else id.removePrefix("gcal_")
         }
     }
 }
@@ -352,12 +419,35 @@ class PlanningRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun advanceProject(project: ProjectEntity) {
-        val next = if (project.manualProgressPercent >= 100) 0 else (project.manualProgressPercent + 20).coerceAtMost(100)
-        planningDao.upsertProject(project.copy(manualProgressPercent = next, updatedAtUtc = System.currentTimeMillis()))
+    override suspend fun updateProject(project: ProjectEntity, name: String, description: String, lifeArea: String, progressPercent: Int) {
+        if (name.isBlank()) return
+        val updated = project.copy(
+            name = name.trim(),
+            description = description.trim(),
+            lifeArea = lifeArea.ifBlank { project.lifeArea },
+            manualProgressPercent = progressPercent.coerceIn(0, 100),
+            updatedAtUtc = System.currentTimeMillis()
+        )
+        db.withTransaction {
+            planningDao.upsertProject(updated)
+            syncDao.enqueue(SyncOperationEntity(entityType = "PROJECT", entityId = updated.id, operation = "UPSERT"))
+        }
     }
 
-    override suspend fun deleteProject(id: String) = planningDao.softDeleteProject(id, System.currentTimeMillis())
+    override suspend fun advanceProject(project: ProjectEntity) {
+        val next = if (project.manualProgressPercent >= 100) 0 else (project.manualProgressPercent + 20).coerceAtMost(100)
+        db.withTransaction {
+            planningDao.upsertProject(project.copy(manualProgressPercent = next, updatedAtUtc = System.currentTimeMillis()))
+            syncDao.enqueue(SyncOperationEntity(entityType = "PROJECT", entityId = project.id, operation = "UPSERT"))
+        }
+    }
+
+    override suspend fun deleteProject(id: String) {
+        db.withTransaction {
+            planningDao.softDeleteProject(id, System.currentTimeMillis())
+            syncDao.enqueue(SyncOperationEntity(entityType = "PROJECT", entityId = id, operation = "DELETE"))
+        }
+    }
 
     override suspend fun saveGoal(title: String, targetValue: Int, unit: String) {
         if (title.isBlank()) return
@@ -368,29 +458,86 @@ class PlanningRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun adjustGoal(goal: GoalEntity, delta: Int) {
-        val next = (goal.currentValue + delta).coerceIn(0, goal.targetValue)
-        planningDao.upsertGoal(goal.copy(currentValue = next, updatedAtUtc = System.currentTimeMillis()))
+    override suspend fun updateGoal(goal: GoalEntity, title: String, targetValue: Int, unit: String, lifeArea: String) {
+        if (title.isBlank()) return
+        val safeTarget = targetValue.coerceAtLeast(1)
+        val updated = goal.copy(
+            title = title.trim(),
+            targetValue = safeTarget,
+            currentValue = goal.currentValue.coerceIn(0, safeTarget),
+            unitLabel = unit.ifBlank { goal.unitLabel },
+            lifeArea = lifeArea.ifBlank { goal.lifeArea },
+            updatedAtUtc = System.currentTimeMillis()
+        )
+        db.withTransaction {
+            planningDao.upsertGoal(updated)
+            syncDao.enqueue(SyncOperationEntity(entityType = "GOAL", entityId = updated.id, operation = "UPSERT"))
+        }
     }
 
-    override suspend fun deleteGoal(id: String) = planningDao.softDeleteGoal(id, System.currentTimeMillis())
+    override suspend fun adjustGoal(goal: GoalEntity, delta: Int) {
+        val next = (goal.currentValue + delta).coerceIn(0, goal.targetValue)
+        db.withTransaction {
+            planningDao.upsertGoal(goal.copy(currentValue = next, updatedAtUtc = System.currentTimeMillis()))
+            syncDao.enqueue(SyncOperationEntity(entityType = "GOAL", entityId = goal.id, operation = "UPSERT"))
+        }
+    }
 
-    override suspend fun saveRoutine(title: String, stepsPipeSeparated: String) {
+    override suspend fun deleteGoal(id: String) {
+        db.withTransaction {
+            planningDao.softDeleteGoal(id, System.currentTimeMillis())
+            syncDao.enqueue(SyncOperationEntity(entityType = "GOAL", entityId = id, operation = "DELETE"))
+        }
+    }
+
+    override suspend fun saveRoutine(title: String, stepsPipeSeparated: String, scheduleHint: String) {
         if (title.isBlank()) return
-        val r = RoutineEntity(title = title.trim(), stepsJson = stepsPipeSeparated.ifBlank { "Step 1|Step 2|Step 3" })
-        planningDao.upsertRoutine(r)
+        val r = RoutineEntity(
+            title = title.trim(),
+            scheduleHint = scheduleHint.trim().ifBlank { "Daily" },
+            stepsJson = stepsPipeSeparated.trim().ifBlank { "Step 1|Step 2|Step 3" }
+        )
+        db.withTransaction {
+            planningDao.upsertRoutine(r)
+            syncDao.enqueue(SyncOperationEntity(entityType = "ROUTINE", entityId = r.id, operation = "UPSERT"))
+        }
+    }
+
+    override suspend fun updateRoutine(routine: RoutineEntity, title: String, stepsPipeSeparated: String, scheduleHint: String) {
+        if (title.isBlank()) return
+        val updated = routine.copy(
+            title = title.trim(),
+            scheduleHint = scheduleHint.trim().ifBlank { routine.scheduleHint },
+            stepsJson = stepsPipeSeparated.trim().ifBlank { routine.stepsJson },
+            updatedAtUtc = System.currentTimeMillis()
+        )
+        db.withTransaction {
+            planningDao.upsertRoutine(updated)
+            syncDao.enqueue(SyncOperationEntity(entityType = "ROUTINE", entityId = updated.id, operation = "UPSERT"))
+        }
     }
 
     override suspend fun toggleRoutineStep(routine: RoutineEntity, stepIndex: Int) {
         val mask = routine.completedMask xor (1 shl stepIndex)
-        planningDao.upsertRoutine(routine.copy(completedMask = mask, updatedAtUtc = System.currentTimeMillis()))
+        db.withTransaction {
+            planningDao.upsertRoutine(routine.copy(completedMask = mask, updatedAtUtc = System.currentTimeMillis()))
+            syncDao.enqueue(SyncOperationEntity(entityType = "ROUTINE", entityId = routine.id, operation = "UPSERT"))
+        }
     }
 
     override suspend fun resetRoutine(routine: RoutineEntity) {
-        planningDao.upsertRoutine(routine.copy(completedMask = 0, updatedAtUtc = System.currentTimeMillis()))
+        db.withTransaction {
+            planningDao.upsertRoutine(routine.copy(completedMask = 0, updatedAtUtc = System.currentTimeMillis()))
+            syncDao.enqueue(SyncOperationEntity(entityType = "ROUTINE", entityId = routine.id, operation = "UPSERT"))
+        }
     }
 
-    override suspend fun deleteRoutine(id: String) = planningDao.softDeleteRoutine(id, System.currentTimeMillis())
+    override suspend fun deleteRoutine(id: String) {
+        db.withTransaction {
+            planningDao.softDeleteRoutine(id, System.currentTimeMillis())
+            syncDao.enqueue(SyncOperationEntity(entityType = "ROUTINE", entityId = id, operation = "DELETE"))
+        }
+    }
 }
 
 @Singleton
@@ -421,18 +568,33 @@ class KnowledgeRepositoryImpl @Inject constructor(
             revisionCount = existing.revisionCount + 1,
             updatedAtUtc = System.currentTimeMillis()
         )
-        knowledgeDao.upsertNote(updated)
+        db.withTransaction {
+            knowledgeDao.upsertNote(updated)
+            syncDao.enqueue(SyncOperationEntity(entityType = "NOTE", entityId = updated.id, operation = "UPSERT"))
+        }
     }
 
     override suspend fun togglePinNote(existing: NoteEntity) {
-        knowledgeDao.upsertNote(existing.copy(isPinned = !existing.isPinned, updatedAtUtc = System.currentTimeMillis()))
+        db.withTransaction {
+            knowledgeDao.upsertNote(existing.copy(isPinned = !existing.isPinned, updatedAtUtc = System.currentTimeMillis()))
+            syncDao.enqueue(SyncOperationEntity(entityType = "NOTE", entityId = existing.id, operation = "UPSERT"))
+        }
     }
 
-    override suspend fun deleteNote(id: String) = knowledgeDao.softDeleteNote(id, System.currentTimeMillis())
+    override suspend fun deleteNote(id: String) {
+        db.withTransaction {
+            knowledgeDao.softDeleteNote(id, System.currentTimeMillis())
+            syncDao.enqueue(SyncOperationEntity(entityType = "NOTE", entityId = id, operation = "DELETE"))
+        }
+    }
 
     override suspend fun saveResource(title: String, url: String, type: String) {
         if (title.isBlank()) return
-        knowledgeDao.upsertResource(ResourceEntity(title = title.trim(), url = url.trim(), type = type.ifBlank { "ARTICLE" }))
+        val res = ResourceEntity(title = title.trim(), url = url.trim(), type = type.ifBlank { "ARTICLE" })
+        db.withTransaction {
+            knowledgeDao.upsertResource(res)
+            syncDao.enqueue(SyncOperationEntity(entityType = "RESOURCE", entityId = res.id, operation = "UPSERT"))
+        }
     }
 
     override suspend fun cycleResourceStatus(resource: ResourceEntity) {
@@ -442,32 +604,49 @@ class KnowledgeRepositoryImpl @Inject constructor(
             "COMPLETED" -> "REFERENCE"
             else -> "TO_READ"
         }
-        knowledgeDao.upsertResource(resource.copy(status = next, updatedAtUtc = System.currentTimeMillis()))
+        db.withTransaction {
+            knowledgeDao.upsertResource(resource.copy(status = next, updatedAtUtc = System.currentTimeMillis()))
+            syncDao.enqueue(SyncOperationEntity(entityType = "RESOURCE", entityId = resource.id, operation = "UPSERT"))
+        }
     }
 
-    override suspend fun deleteResource(id: String) = knowledgeDao.softDeleteResource(id, System.currentTimeMillis())
+    override suspend fun deleteResource(id: String) {
+        db.withTransaction {
+            knowledgeDao.softDeleteResource(id, System.currentTimeMillis())
+            syncDao.enqueue(SyncOperationEntity(entityType = "RESOURCE", entityId = id, operation = "DELETE"))
+        }
+    }
 }
 
 @Singleton
 class FinanceRepositoryImpl @Inject constructor(
-    private val financeDao: FinanceDao
+    private val db: WateeraDatabase,
+    private val financeDao: FinanceDao,
+    private val syncDao: SyncDao
 ) : FinanceRepository {
     override fun observeTransactions(): Flow<List<FinanceTransactionEntity>> = financeDao.observeTransactions()
 
     override suspend fun saveTransaction(title: String, minorUnits: Long, isIncome: Boolean, category: String) {
         if (title.isBlank() || minorUnits <= 0L) return
-        financeDao.upsertTransaction(
-            FinanceTransactionEntity(
-                title = title.trim(),
-                amountMinorUnits = minorUnits,
-                isIncome = isIncome,
-                category = category.ifBlank { "General" },
-                epochDay = LocalDate.now().toEpochDay()
-            )
+        val tx = FinanceTransactionEntity(
+            title = title.trim(),
+            amountMinorUnits = minorUnits,
+            isIncome = isIncome,
+            category = category.ifBlank { "General" },
+            epochDay = LocalDate.now().toEpochDay()
         )
+        db.withTransaction {
+            financeDao.upsertTransaction(tx)
+            syncDao.enqueue(SyncOperationEntity(entityType = "FINANCE", entityId = tx.id, operation = "UPSERT"))
+        }
     }
 
-    override suspend fun deleteTransaction(id: String) = financeDao.softDeleteTransaction(id, System.currentTimeMillis())
+    override suspend fun deleteTransaction(id: String) {
+        db.withTransaction {
+            financeDao.softDeleteTransaction(id, System.currentTimeMillis())
+            syncDao.enqueue(SyncOperationEntity(entityType = "FINANCE", entityId = id, operation = "DELETE"))
+        }
+    }
 
     override suspend fun exportCsv(): String {
         val list = financeDao.observeTransactions().first()
@@ -491,35 +670,46 @@ class BackupSyncRepositoryImpl @Inject constructor(
     private val planningDao: PlanningDao,
     private val knowledgeDao: KnowledgeDao,
     private val financeDao: FinanceDao,
-    private val syncDao: SyncDao
+    private val syncDao: SyncDao,
+    private val prefsStore: UserPreferencesStore
 ) : BackupSyncRepository {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
     override fun observePendingSyncCount(): Flow<Int> = syncDao.observePendingCount()
 
     override suspend fun exportFullBackupJson(): String {
+        val activeAndArchivedTasks = taskDao.observeActive().first() + taskDao.observeArchived().first()
+        val validTaskIds = activeAndArchivedTasks.map { it.id }.toSet()
+        val activeHabits = habitDao.observeHabits().first()
+        val validHabitIds = activeHabits.map { it.id }.toSet()
         val snapshot = WateeraBackupV3(
-            tasks = taskDao.observeActive().first() + taskDao.observeArchived().first(),
-            subtasks = taskDao.getAllSubtasks(),
-            habits = habitDao.observeHabits().first(),
-            habitLogs = habitDao.observeAllLogs().first(),
+            tasks = activeAndArchivedTasks,
+            subtasks = taskDao.getAllSubtasks().filter { it.parentTaskId in validTaskIds },
+            habits = activeHabits,
+            habitLogs = habitDao.observeAllLogs().first().filter { it.habitId in validHabitIds },
             events = calendarDao.observeEvents().first(),
             projects = planningDao.observeProjects().first(),
             goals = planningDao.observeGoals().first(),
             routines = planningDao.observeRoutines().first(),
             notes = knowledgeDao.observeNotes().first(),
             resources = knowledgeDao.observeResources().first(),
-            finance = financeDao.observeTransactions().first()
+            finance = financeDao.observeTransactions().first(),
+            preferences = prefsStore.exportBackupPrefsMap()
         )
         return json.encodeToString(snapshot)
     }
 
     override suspend fun restoreFromBackupJson(jsonText: String): Boolean = runCatching {
         val snapshot = json.decodeFromString<WateeraBackupV3>(jsonText)
+        val validTaskIds = snapshot.tasks.map { it.id }.toSet()
+        val validHabitIds = snapshot.habits.map { it.id }.toSet()
+        val safeSubtasks = snapshot.subtasks.filter { it.parentTaskId in validTaskIds }
+        val safeHabitLogs = snapshot.habitLogs.filter { it.habitId in validHabitIds }
         db.withTransaction {
             if (snapshot.tasks.isNotEmpty()) taskDao.upsertAll(snapshot.tasks)
+            if (safeSubtasks.isNotEmpty()) taskDao.upsertSubtasks(safeSubtasks)
             if (snapshot.habits.isNotEmpty()) habitDao.upsertHabits(snapshot.habits)
-            if (snapshot.habitLogs.isNotEmpty()) habitDao.upsertLogs(snapshot.habitLogs)
+            if (safeHabitLogs.isNotEmpty()) habitDao.upsertLogs(safeHabitLogs)
             if (snapshot.events.isNotEmpty()) calendarDao.upsertAll(snapshot.events)
             if (snapshot.projects.isNotEmpty()) planningDao.upsertProjects(snapshot.projects)
             if (snapshot.goals.isNotEmpty()) planningDao.upsertGoals(snapshot.goals)
@@ -527,6 +717,9 @@ class BackupSyncRepositoryImpl @Inject constructor(
             if (snapshot.notes.isNotEmpty()) knowledgeDao.upsertNotes(snapshot.notes)
             if (snapshot.resources.isNotEmpty()) knowledgeDao.upsertResources(snapshot.resources)
             if (snapshot.finance.isNotEmpty()) financeDao.upsertTransactions(snapshot.finance)
+        }
+        if (snapshot.preferences.isNotEmpty()) {
+            prefsStore.restoreBackupPrefsMap(snapshot.preferences)
         }
         true
     }.getOrDefault(false)

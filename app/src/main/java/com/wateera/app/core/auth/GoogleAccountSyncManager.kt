@@ -131,13 +131,19 @@ object GoogleAccountSyncManager {
         getSignInClient(context).signOut().addOnCompleteListener { onComplete() }
     }
 
-    private fun fetchAccessToken(context: Context): String {
+    private fun requestToken(context: Context, scope: String, invalidateToken: String? = null): String {
         val account: GoogleSignInAccount = GoogleSignIn.getLastSignedInAccount(context)
             ?: throw IllegalStateException("Please sign in with Google first")
         val androidAccount = account.account
             ?: throw IllegalStateException("Google account handle unavailable")
-        return GoogleAuthUtil.getToken(context, androidAccount, "oauth2:$DRIVE_APPDATA_SCOPE")
+        if (!invalidateToken.isNullOrBlank()) {
+            runCatching { GoogleAuthUtil.clearToken(context, invalidateToken) }
+        }
+        return GoogleAuthUtil.getToken(context, androidAccount, "oauth2:$scope")
     }
+
+    private fun fetchAccessToken(context: Context, invalidateToken: String? = null): String =
+        requestToken(context, DRIVE_APPDATA_SCOPE, invalidateToken)
 
     private fun findExistingBackupFileId(token: String): String? {
         val queryUrl = "$DRIVE_FILES_URL?spaces=appDataFolder&fields=files(id,name,modifiedTime)&q=name%3D'$BACKUP_FILENAME'&pageSize=1"
@@ -160,78 +166,100 @@ object GoogleAccountSyncManager {
 
     suspend fun uploadBackupToDrive(context: Context, jsonPayload: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val token = fetchAccessToken(context)
-            val existingId = findExistingBackupFileId(token)
-            if (existingId != null) {
-                val conn = (URL("$DRIVE_UPLOAD_URL/$existingId?uploadType=media").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "PATCH"
-                    doOutput = true
-                    connectTimeout = 15_000
-                    readTimeout = 15_000
-                    setRequestProperty("Authorization", "Bearer $token")
-                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                }
-                try {
-                    conn.outputStream.use { it.write(jsonPayload.toByteArray(Charsets.UTF_8)) }
-                    if (conn.responseCode !in 200..299) {
-                        throw IllegalStateException("Drive update failed (${conn.responseCode})")
+            fun execute(token: String): Pair<Int, String> {
+                val existingId = findExistingBackupFileId(token)
+                return if (existingId != null) {
+                    val conn = (URL("$DRIVE_UPLOAD_URL/$existingId?uploadType=media").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "PATCH"
+                        doOutput = true
+                        connectTimeout = 15_000
+                        readTimeout = 15_000
+                        setRequestProperty("Authorization", "Bearer $token")
+                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                     }
-                    "Updated"
-                } finally {
-                    conn.disconnect()
-                }
-            } else {
-                val boundary = "wateera_boundary_${System.currentTimeMillis()}"
-                val metaJson = JSONObject().put("name", BACKUP_FILENAME).put("parents", org.json.JSONArray().put("appDataFolder")).toString()
-                val multipart = buildString {
-                    append("--$boundary\r\n")
-                    append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
-                    append(metaJson).append("\r\n")
-                    append("--$boundary\r\n")
-                    append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
-                    append(jsonPayload).append("\r\n")
-                    append("--$boundary--\r\n")
-                }
-                val conn = (URL("$DRIVE_UPLOAD_URL?uploadType=multipart").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    doOutput = true
-                    connectTimeout = 15_000
-                    readTimeout = 15_000
-                    setRequestProperty("Authorization", "Bearer $token")
-                    setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
-                }
-                try {
-                    conn.outputStream.use { it.write(multipart.toByteArray(Charsets.UTF_8)) }
-                    if (conn.responseCode !in 200..299) {
-                        throw IllegalStateException("Drive upload failed (${conn.responseCode})")
+                    try {
+                        conn.outputStream.use { it.write(jsonPayload.toByteArray(Charsets.UTF_8)) }
+                        conn.responseCode to "Updated"
+                    } finally {
+                        conn.disconnect()
                     }
-                    "Created"
-                } finally {
-                    conn.disconnect()
+                } else {
+                    val boundary = "wateera_boundary_${System.currentTimeMillis()}"
+                    val metaJson = JSONObject().put("name", BACKUP_FILENAME).put("parents", org.json.JSONArray().put("appDataFolder")).toString()
+                    val multipart = buildString {
+                        append("--$boundary\r\n")
+                        append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+                        append(metaJson).append("\r\n")
+                        append("--$boundary\r\n")
+                        append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+                        append(jsonPayload).append("\r\n")
+                        append("--$boundary--\r\n")
+                    }
+                    val conn = (URL("$DRIVE_UPLOAD_URL?uploadType=multipart").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        doOutput = true
+                        connectTimeout = 15_000
+                        readTimeout = 15_000
+                        setRequestProperty("Authorization", "Bearer $token")
+                        setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
+                    }
+                    try {
+                        conn.outputStream.use { it.write(multipart.toByteArray(Charsets.UTF_8)) }
+                        conn.responseCode to "Created"
+                    } finally {
+                        conn.disconnect()
+                    }
                 }
             }
+            var token = fetchAccessToken(context)
+            var (code, label) = execute(token)
+            if (code == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                token = fetchAccessToken(context, invalidateToken = token)
+                val retry = execute(token)
+                code = retry.first
+                label = retry.second
+            }
+            if (code !in 200..299) {
+                throw IllegalStateException("Drive upload failed ($code)")
+            }
+            label
         }
     }
 
     suspend fun downloadBackupFromDrive(context: Context): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val token = fetchAccessToken(context)
-            val existingId = findExistingBackupFileId(token)
-                ?: throw IllegalStateException("No Wateera backup found in your Google Drive yet")
-            val conn = (URL("$DRIVE_FILES_URL/$existingId?alt=media").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 15_000
-                readTimeout = 15_000
-                setRequestProperty("Authorization", "Bearer $token")
-            }
-            try {
-                if (conn.responseCode !in 200..299) {
-                    throw IllegalStateException("Drive download failed (${conn.responseCode})")
+            fun execute(token: String): Pair<Int, String?> {
+                val existingId = findExistingBackupFileId(token)
+                    ?: return HttpURLConnection.HTTP_NOT_FOUND to null
+                val conn = (URL("$DRIVE_FILES_URL/$existingId?alt=media").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15_000
+                    readTimeout = 15_000
+                    setRequestProperty("Authorization", "Bearer $token")
                 }
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                conn.disconnect()
+                return try {
+                    val code = conn.responseCode
+                    val body = if (code in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else null
+                    code to body
+                } finally {
+                    conn.disconnect()
+                }
             }
+            var token = fetchAccessToken(context)
+            var (code, body) = execute(token)
+            if (code == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                token = fetchAccessToken(context, invalidateToken = token)
+                val retry = execute(token)
+                code = retry.first
+                body = retry.second
+            }
+            if (code == HttpURLConnection.HTTP_NOT_FOUND) {
+                throw IllegalStateException("No Wateera backup found in your Google Drive yet")
+            }
+            if (code !in 200..299 || body == null) {
+                throw IllegalStateException("Drive download failed ($code)")
+            }
+            body
         }
     }
 
@@ -242,7 +270,8 @@ object GoogleAccountSyncManager {
         val epochDay: Long,
         val startHour: Int,
         val durationMinutes: Int,
-        val timeDisplay: String
+        val timeDisplay: String,
+        val startMinute: Int = 0
     )
 
     private fun readHttpErrorDetail(conn: HttpURLConnection): String {
@@ -269,25 +298,23 @@ object GoogleAccountSyncManager {
             if (!GoogleSignIn.hasPermissions(account, Scope(CALENDAR_READONLY_SCOPE))) {
                 throw IllegalStateException("Calendar permission not granted — please Sign Out and Sign In again to allow Google Calendar access")
             }
-            val androidAccount = account.account
-                ?: throw IllegalStateException("Google account handle unavailable")
-            val token = GoogleAuthUtil.getToken(context, androidAccount, "oauth2:$CALENDAR_READONLY_SCOPE")
+            var token = requestToken(context, CALENDAR_READONLY_SCOPE)
             val timeMinIso = java.time.Instant.now().minus(java.time.Duration.ofDays(7)).toString()
             val timeMaxIso = java.time.Instant.now().plus(java.time.Duration.ofDays(90)).toString()
             val encMin = java.net.URLEncoder.encode(timeMinIso, "UTF-8")
             val encMax = java.net.URLEncoder.encode(timeMaxIso, "UTF-8")
 
-            // Discover all selected calendars (primary + personal/work/holidays), fallback to primary
-            val calendarIds = mutableListOf<String>()
-            runCatching {
+            fun loadCalendars(tok: String): Pair<Int, List<Pair<String, Boolean>>> {
+                val list = mutableListOf<Pair<String, Boolean>>()
                 val listConn = (URL("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 10_000
                     readTimeout = 10_000
-                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Authorization", "Bearer $tok")
                 }
-                try {
-                    if (listConn.responseCode in 200..299) {
+                return try {
+                    val code = listConn.responseCode
+                    if (code in 200..299) {
                         val body = listConn.inputStream.bufferedReader().use { it.readText() }
                         val arr = JSONObject(body).optJSONArray("items")
                         if (arr != null) {
@@ -296,23 +323,32 @@ object GoogleAccountSyncManager {
                                 val id = cal?.optString("id", "").orEmpty()
                                 val selected = cal?.optBoolean("selected", true) ?: true
                                 val hidden = cal?.optBoolean("hidden", false) ?: false
+                                val isPrimary = cal?.optBoolean("primary", false) == true || id == "primary"
                                 if (id.isNotBlank() && selected && !hidden) {
-                                    calendarIds.add(id)
+                                    list.add(id to isPrimary)
                                 }
                             }
                         }
                     }
+                    code to list
                 } finally {
                     listConn.disconnect()
                 }
             }
-            if (calendarIds.isEmpty()) calendarIds.add("primary")
+
+            var (listCode, calendarPairs) = runCatching { loadCalendars(token) }.getOrDefault(0 to emptyList())
+            if (listCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                token = requestToken(context, CALENDAR_READONLY_SCOPE, invalidateToken = token)
+                val retry = runCatching { loadCalendars(token) }.getOrDefault(0 to emptyList())
+                calendarPairs = retry.second
+            }
+            if (calendarPairs.isEmpty()) calendarPairs = listOf("primary" to true)
 
             val seenIds = mutableSetOf<String>()
             val out = mutableListOf<ImportedGoogleEvent>()
             val fmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
 
-            calendarIds.take(6).forEach { calId ->
+            calendarPairs.take(6).forEach { (calId, isPrimary) ->
                 val encCal = java.net.URLEncoder.encode(calId, "UTF-8")
                 val url = "https://www.googleapis.com/calendar/v3/calendars/$encCal/events?singleEvents=true&orderBy=startTime&maxResults=100&timeMin=$encMin&timeMax=$encMax"
                 val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -322,8 +358,12 @@ object GoogleAccountSyncManager {
                     setRequestProperty("Authorization", "Bearer $token")
                 }
                 try {
+                    if (conn.responseCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                        token = requestToken(context, CALENDAR_READONLY_SCOPE, invalidateToken = token)
+                        throw IllegalStateException("Session refreshed — please tap Pull Events again")
+                    }
                     if (conn.responseCode !in 200..299) {
-                        if (calId == "primary" || calendarIds.size == 1) {
+                        if (isPrimary || calendarPairs.size == 1) {
                             throw IllegalStateException("Google Calendar sync failed (${conn.responseCode}): ${readHttpErrorDetail(conn)}")
                         }
                     } else {
@@ -335,16 +375,18 @@ object GoogleAccountSyncManager {
                             val startObj = obj?.optJSONObject("start")
                             val endObj = obj?.optJSONObject("end")
                             if (obj != null && rawId.isNotBlank() && startObj != null) {
-                                val uniqueKey = "gcal_${calId.hashCode()}_$rawId"
+                                val uniqueKey = if (isPrimary) "gcal_primary_$rawId" else "gcal_${calId.hashCode()}_$rawId"
                                 if (seenIds.add(uniqueKey)) {
                                     val title = obj.optString("summary", "").ifBlank { "Google Event" }
                                     val location = obj.optString("location", "")
                                     val dtStr = startObj.optString("dateTime", "")
                                     val dStr = startObj.optString("date", "")
+                                    var parsedMinute = 0
                                     val parsed: Triple<Long, Int, String>? = when {
                                         dtStr.isNotBlank() -> {
                                             val zdt = runCatching { java.time.OffsetDateTime.parse(dtStr).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull()
                                             if (zdt != null) {
+                                                parsedMinute = zdt.minute
                                                 Triple(zdt.toLocalDate().toEpochDay(), zdt.hour, zdt.format(fmt))
                                             } else {
                                                 Triple(java.time.LocalDate.now().toEpochDay(), 9, dtStr.take(16))
@@ -373,7 +415,8 @@ object GoogleAccountSyncManager {
                                                 epochDay = parsed.first,
                                                 startHour = parsed.second,
                                                 durationMinutes = durationMin,
-                                                timeDisplay = parsed.third
+                                                timeDisplay = parsed.third,
+                                                startMinute = parsedMinute
                                             )
                                         )
                                     }
@@ -385,7 +428,7 @@ object GoogleAccountSyncManager {
                     conn.disconnect()
                 }
             }
-            out.sortedWith(compareBy<ImportedGoogleEvent> { it.epochDay }.thenBy { it.startHour })
+            out.sortedWith(compareBy<ImportedGoogleEvent> { it.epochDay }.thenBy { it.startHour }.thenBy { it.startMinute })
         }
     }
 
@@ -395,43 +438,62 @@ object GoogleAccountSyncManager {
         location: String,
         epochDay: Long,
         startHour: Int,
-        durationMinutes: Int = 60
+        durationMinutes: Int = 60,
+        startMinute: Int = 0,
+        isAllDay: Boolean = false
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val account = GoogleSignIn.getLastSignedInAccount(context)
-                ?: throw IllegalStateException("Please sign in with Google first")
-            val androidAccount = account.account
-                ?: throw IllegalStateException("Google account handle unavailable")
-            val token = GoogleAuthUtil.getToken(context, androidAccount, "oauth2:$CALENDAR_READONLY_SCOPE")
             val zone = java.time.ZoneId.systemDefault()
-            val startZdt = java.time.LocalDate.ofEpochDay(epochDay)
-                .atTime(startHour.coerceIn(0, 23), 0)
-                .atZone(zone)
-            val endZdt = startZdt.plusMinutes(durationMinutes.coerceAtLeast(15).toLong())
-            val payload = JSONObject()
-                .put("summary", title)
-                .put("location", location)
-                .put("start", JSONObject().put("dateTime", startZdt.toOffsetDateTime().toString()).put("timeZone", zone.id))
-                .put("end", JSONObject().put("dateTime", endZdt.toOffsetDateTime().toString()).put("timeZone", zone.id))
-                .toString()
-            val conn = (URL(CALENDAR_EVENTS_URL).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = 15_000
-                readTimeout = 15_000
-                setRequestProperty("Authorization", "Bearer $token")
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            val baseDate = java.time.LocalDate.ofEpochDay(epochDay)
+            val payload = if (isAllDay) {
+                JSONObject()
+                    .put("summary", title)
+                    .put("location", location)
+                    .put("start", JSONObject().put("date", baseDate.toString()))
+                    .put("end", JSONObject().put("date", baseDate.plusDays(1).toString()))
+                    .toString()
+            } else {
+                val startZdt = baseDate
+                    .atTime(startHour.coerceIn(0, 23), startMinute.coerceIn(0, 59))
+                    .atZone(zone)
+                val endZdt = startZdt.plusMinutes(durationMinutes.coerceAtLeast(15).toLong())
+                JSONObject()
+                    .put("summary", title)
+                    .put("location", location)
+                    .put("start", JSONObject().put("dateTime", startZdt.toOffsetDateTime().toString()).put("timeZone", zone.id))
+                    .put("end", JSONObject().put("dateTime", endZdt.toOffsetDateTime().toString()).put("timeZone", zone.id))
+                    .toString()
             }
-            try {
-                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode !in 200..299) {
-                    throw IllegalStateException("Google Calendar push failed (${conn.responseCode})")
+            fun execute(tok: String): Pair<Int, String> {
+                val conn = (URL(CALENDAR_EVENTS_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 15_000
+                    readTimeout = 15_000
+                    setRequestProperty("Authorization", "Bearer $tok")
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 }
-                val resp = conn.inputStream.bufferedReader().use { it.readText() }
-                JSONObject(resp).optString("id", "created")
-            } finally {
-                conn.disconnect()
+                return try {
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    val code = conn.responseCode
+                    val resp = if (code in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else ""
+                    code to resp
+                } finally {
+                    conn.disconnect()
+                }
             }
+            var token = requestToken(context, CALENDAR_READONLY_SCOPE)
+            var (code, resp) = execute(token)
+            if (code == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                token = requestToken(context, CALENDAR_READONLY_SCOPE, invalidateToken = token)
+                val retry = execute(token)
+                code = retry.first
+                resp = retry.second
+            }
+            if (code !in 200..299) {
+                throw IllegalStateException("Google Calendar push failed ($code)")
+            }
+            JSONObject(resp).optString("id", "created")
         }
     }
 }

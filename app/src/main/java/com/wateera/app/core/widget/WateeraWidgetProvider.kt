@@ -47,15 +47,16 @@ class WateeraWidgetProvider : AppWidgetProvider() {
                 val doneCount = todayTasks.count { it.isCompleted }
                 val pendingTasks = todayTasks.filter { !it.isCompleted }.take(3)
 
-                val prayerLine = if (prefs.religion == "MUSLIM") {
+                val showPrayer = prefs.religion != "OTHER" && prefs.religion != "SKIPPED"
+                val prayerLine = if (showPrayer) {
                     val city = PrayerTimeCalculator.cityById(prefs.prayerCityId)
                     val auth = PrayerTimeCalculator.authorityById(prefs.prayerAuthorityId)
                     val schedule = PrayerTimeCalculator.calculate(LocalDate.now(), city, auth, prefs.hanafiAsr)
                     val (key, time) = schedule.nextPrayer(LocalTime.now())
-                    val label = prayerDisplayName(key, isArabic)
-                    val prefix = if (isArabic) "الصلاة القادمة:" else "Next Prayer:"
+                    val label = prayerDisplayName(context, key)
+                    val prefix = context.getString(R.string.prayer_next_label)
                     val fmt = time.format(DateTimeFormatter.ofPattern("hh:mm a"))
-                    "$prefix $label · $fmt"
+                    "$prefix: $label · $fmt"
                 } else ""
 
                 val openAppIntent = PendingIntent.getActivity(
@@ -79,7 +80,7 @@ class WateeraWidgetProvider : AppWidgetProvider() {
 
                 appWidgetIds.forEach { widgetId ->
                     val views = RemoteViews(context.packageName, R.layout.widget_wateera_today)
-                    views.setTextViewText(R.id.widget_title, if (isArabic) "وَتيرة · اليوم" else "Wateera · Today")
+                    views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_header_today))
                     views.setTextViewText(R.id.widget_progress, "$doneCount/${todayTasks.size}")
                     views.setOnClickPendingIntent(R.id.widget_root, openAppIntent)
                     views.setOnClickPendingIntent(R.id.widget_quick_add, quickCaptureIntent)
@@ -94,7 +95,7 @@ class WateeraWidgetProvider : AppWidgetProvider() {
                     val ids = listOf(R.id.widget_task_1, R.id.widget_task_2, R.id.widget_task_3)
                     if (pendingTasks.isEmpty()) {
                         views.setViewVisibility(ids[0], View.VISIBLE)
-                        views.setTextViewText(ids[0], if (isArabic) "✓ يومك صافٍ ومكتمل!" else "✓ All caught up for today!")
+                        views.setTextViewText(ids[0], context.getString(R.string.widget_all_done))
                         views.setViewVisibility(ids[1], View.GONE)
                         views.setViewVisibility(ids[2], View.GONE)
                     } else {
@@ -116,12 +117,12 @@ class WateeraWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun prayerDisplayName(key: String, isArabic: Boolean): String = when (key) {
-        "FAJR" -> if (isArabic) "الفجر" else "Fajr"
-        "DHUHR" -> if (isArabic) "الظهر" else "Dhuhr"
-        "ASR" -> if (isArabic) "العصر" else "Asr"
-        "MAGHRIB" -> if (isArabic) "المغرب" else "Maghrib"
-        "ISHA" -> if (isArabic) "العشاء" else "Isha"
+    private fun prayerDisplayName(context: Context, key: String): String = when (key) {
+        "FAJR" -> context.getString(R.string.prayer_fajr)
+        "DHUHR" -> context.getString(R.string.prayer_dhuhr)
+        "ASR" -> context.getString(R.string.prayer_asr)
+        "MAGHRIB" -> context.getString(R.string.prayer_maghrib)
+        "ISHA" -> context.getString(R.string.prayer_isha)
         else -> key
     }
 

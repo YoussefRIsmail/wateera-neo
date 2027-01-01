@@ -6,22 +6,23 @@ import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,11 +30,16 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.*
+import com.wateera.app.core.notifications.WateeraAlarmScheduler
 import com.wateera.app.data.local.ItemModuleType
 import com.wateera.app.data.local.PriorityLevel
+import com.wateera.app.domain.engine.DomainCalculators
 import com.wateera.app.feature.detail.ItemDetailViewModel
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickCaptureScreen(
     prefillText: String = "",
@@ -51,11 +57,62 @@ fun QuickCaptureScreen(
     var priority by remember { mutableStateOf(PriorityLevel.HIGH.name) }
     var recurrence by remember { mutableStateOf("NONE") }
     var notes by remember(prefillText) { mutableStateOf(prefillText) }
+    var dueEpochDay by remember { mutableStateOf<Long?>(LocalDate.now().toEpochDay()) }
+    var dueTimeLabel by remember { mutableStateOf("") }
+    var reminderLabel by remember { mutableStateOf("AT_TIME") }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    if (showDatePicker) {
+        val initMillis = (dueEpochDay ?: LocalDate.now().toEpochDay()).let {
+            LocalDate.ofEpochDay(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
+        val state = rememberDatePickerState(initialSelectedDateMillis = initMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { millis ->
+                        dueEpochDay = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                    }
+                    showDatePicker = false
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        ) { DatePicker(state = state) }
+    }
+
+    if (showTimePicker) {
+        val existingTime = remember(dueTimeLabel) { WateeraAlarmScheduler.parseLocalTime(dueTimeLabel) }
+        val tState = rememberTimePickerState(
+            initialHour = existingTime?.hour ?: 10,
+            initialMinute = existingTime?.minute ?: 0,
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text(stringResource(R.string.action_pick_time)) },
+            text = { TimePicker(state = tState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dueTimeLabel = String.format("%02d:%02d", tState.hour, tState.minute)
+                    showTimePicker = false
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { dueTimeLabel = ""; showTimePicker = false }) { Text(stringResource(R.string.action_clear_time)) }
+                    TextButton(onClick = { showTimePicker = false }) { Text(stringResource(R.string.action_cancel)) }
+                }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -95,6 +152,22 @@ fun QuickCaptureScreen(
         TactileDropdownField(stringResource(R.string.field_module_type), stringResource(R.string.field_module_helper), ItemModuleType.entries.map { it.name }, moduleType, { WateeraLabelFormatter.formatModuleType(it, isArabic) }) { moduleType = it }
         TactileDropdownField(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority, { WateeraLabelFormatter.formatPriority(it, isArabic) }) { priority = it }
         TactileDropdownField(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Home", "Finance", "Relationships"), lifeArea, { WateeraLabelFormatter.formatLifeArea(it, isArabic) }) { lifeArea = it }
+        if (moduleType == ItemModuleType.TASK.name || moduleType == ItemModuleType.EVENT.name) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = dueEpochDay != null,
+                    onClick = { showDatePicker = true },
+                    leadingIcon = { Icon(Icons.Rounded.CalendarToday, null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(dueEpochDay?.let { LocalDate.ofEpochDay(it).toString() } ?: stringResource(R.string.action_pick_date)) }
+                )
+                FilterChip(
+                    selected = dueTimeLabel.isNotBlank(),
+                    onClick = { showTimePicker = true },
+                    leadingIcon = { Icon(Icons.Rounded.Schedule, null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(dueTimeLabel.ifBlank { stringResource(R.string.action_pick_time) }) }
+                )
+            }
+        }
         if (moduleType == ItemModuleType.TASK.name) {
             TactileDropdownField(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence, { WateeraLabelFormatter.formatRecurrence(it, isArabic) }) { recurrence = it }
         }
@@ -104,7 +177,7 @@ fun QuickCaptureScreen(
             WateeraPillButton(stringResource(R.string.action_discard), onBack, filled = false, modifier = Modifier.weight(1f))
             WateeraPillButton(stringResource(R.string.action_save_capture), {
                 if (title.isNotBlank()) {
-                    viewModel.saveCapture(title, moduleType, lifeArea, priority, recurrence, notes)
+                    viewModel.saveCapture(title, moduleType, lifeArea, priority, recurrence, notes, dueEpochDay, dueTimeLabel, reminderLabel)
                     onBack()
                 }
             }, filled = true, modifier = Modifier.weight(1.35f))
@@ -112,6 +185,7 @@ fun QuickCaptureScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditItemScreen(
     taskId: String,
@@ -122,22 +196,89 @@ fun EditItemScreen(
     viewModel: ItemDetailViewModel = hiltViewModel()
 ) {
     val task by viewModel.observeTask(taskId).collectAsStateWithLifecycle(null)
+    val projects by viewModel.projects.collectAsStateWithLifecycle()
     val current = task ?: return
     val colors = WateeraTheme.colors
     var title by remember(current.id) { mutableStateOf(current.title) }
     var lifeArea by remember(current.id) { mutableStateOf(current.lifeArea) }
     var priority by remember(current.id) { mutableStateOf(current.priority) }
-    var dueDateIso by remember(current.id) {
-        mutableStateOf(current.dueEpochDay?.let { LocalDate.ofEpochDay(it).toString() } ?: LocalDate.now().toString())
+    var dueEpochDay by remember(current.id) { mutableStateOf(current.dueEpochDay ?: LocalDate.now().toEpochDay()) }
+    var dueTimeLabel by remember(current.id) { mutableStateOf(current.dueTimeLabel) }
+    var projectId by remember(current.id) { mutableStateOf(current.projectId ?: "") }
+    var reminderCode by remember(current.id) {
+        mutableStateOf(
+            when (current.reminderLabel.uppercase()) {
+                "NONE", "AT_TIME", "15M_BEFORE", "30M_BEFORE", "1H_BEFORE" -> current.reminderLabel.uppercase()
+                else -> if (current.dueTimeLabel.isNotBlank()) "AT_TIME" else "NONE"
+            }
+        )
     }
     var recurrence by remember(current.id) { mutableStateOf(current.recurrenceRule) }
     var location by remember(current.id) { mutableStateOf(current.locationLabel) }
     var notes by remember(current.id) { mutableStateOf(current.notes) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    if (showDatePicker) {
+        val initMillis = LocalDate.ofEpochDay(dueEpochDay).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val state = rememberDatePickerState(initialSelectedDateMillis = initMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { millis ->
+                        dueEpochDay = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                    }
+                    showDatePicker = false
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        ) { DatePicker(state = state) }
+    }
+
+    if (showTimePicker) {
+        val existingTime = remember(dueTimeLabel) { WateeraAlarmScheduler.parseLocalTime(dueTimeLabel) }
+        val tState = rememberTimePickerState(
+            initialHour = existingTime?.hour ?: 10,
+            initialMinute = existingTime?.minute ?: 0,
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text(stringResource(R.string.action_pick_time)) },
+            text = { TimePicker(state = tState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dueTimeLabel = String.format("%02d:%02d", tState.hour, tState.minute)
+                    if (reminderCode == "NONE") reminderCode = "AT_TIME"
+                    showTimePicker = false
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { dueTimeLabel = ""; reminderCode = "NONE"; showTimePicker = false }) {
+                        Text(stringResource(R.string.action_clear_time))
+                    }
+                    TextButton(onClick = { showTimePicker = false }) { Text(stringResource(R.string.action_cancel)) }
+                }
+            }
+        )
+    }
+
+    val reminderLabels = mapOf(
+        "NONE" to stringResource(R.string.reminder_none),
+        "AT_TIME" to stringResource(R.string.reminder_at_time),
+        "15M_BEFORE" to stringResource(R.string.reminder_15m),
+        "30M_BEFORE" to stringResource(R.string.reminder_30m),
+        "1H_BEFORE" to stringResource(R.string.reminder_1h)
+    )
+    val noProjectLabel = stringResource(R.string.project_none)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -147,7 +288,51 @@ fun EditItemScreen(
 
         TactileFieldBlock(stringResource(R.string.field_item_title), stringResource(R.string.field_title_helper), title) { title = it }
         TactileDropdownField(stringResource(R.string.field_priority), stringResource(R.string.field_priority_helper), listOf("URGENT", "HIGH", "MEDIUM", "LOW"), priority, { WateeraLabelFormatter.formatPriority(it, isArabic) }) { priority = it }
-        TactileFieldBlock(stringResource(R.string.prop_due_date), "YYYY-MM-DD", dueDateIso) { dueDateIso = it }
+
+        // Material 3 Date & Time Pickers (replaces raw YYYY-MM-DD text input)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.prop_due_date), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WateeraOutlinedCard(modifier = Modifier.weight(1f), cornerRadius = 14.dp, onClick = { showDatePicker = true }) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.CalendarToday, null, tint = colors.primaryEmerald, modifier = Modifier.size(18.dp))
+                        Text(DomainCalculators.formatDualDate(LocalDate.ofEpochDay(dueEpochDay), isArabic, true), style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                    }
+                }
+                WateeraOutlinedCard(cornerRadius = 14.dp, onClick = { showTimePicker = true }) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Schedule, null, tint = colors.primaryEmerald, modifier = Modifier.size(18.dp))
+                        Text(dueTimeLabel.ifBlank { stringResource(R.string.action_pick_time) }, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                    }
+                }
+            }
+        }
+
+        // Reminder timing chips (used to schedule real AlarmManager notifications)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.field_reminder_timing), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("NONE", "AT_TIME", "15M_BEFORE", "30M_BEFORE", "1H_BEFORE")) { code ->
+                    FilterChip(
+                        selected = reminderCode == code,
+                        onClick = { reminderCode = code },
+                        label = { Text(reminderLabels[code] ?: code) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
+                    )
+                }
+            }
+        }
+
+        // Project link dropdown
+        val projectOptions = listOf("") + projects.map { it.id }
+        TactileDropdownField(
+            label = stringResource(R.string.field_project_link),
+            helper = stringResource(R.string.field_module_helper),
+            options = projectOptions,
+            selected = projectId,
+            labelFormatter = { id -> if (id.isBlank()) noProjectLabel else (projects.firstOrNull { it.id == id }?.name ?: noProjectLabel) }
+        ) { projectId = it }
+
         TactileDropdownField(stringResource(R.string.field_life_area), stringResource(R.string.field_life_area_helper), listOf("Work", "Personal", "Health", "Learning", "Home", "Finance", "Relationships"), lifeArea, { WateeraLabelFormatter.formatLifeArea(it, isArabic) }) { lifeArea = it }
         TactileDropdownField(stringResource(R.string.field_recurrence), stringResource(R.string.field_recurrence_helper), listOf("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY"), recurrence, { WateeraLabelFormatter.formatRecurrence(it, isArabic) }) { recurrence = it }
         TactileFieldBlock(stringResource(R.string.field_location), stringResource(R.string.field_location_helper), location) { location = it }
@@ -156,7 +341,19 @@ fun EditItemScreen(
         Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WateeraPillButton(stringResource(R.string.action_cancel), onBack, filled = false, modifier = Modifier.weight(1f))
             WateeraPillButton(stringResource(R.string.action_save_changes), {
-                viewModel.updateTask(current, title, priority, recurrence, lifeArea, location, notes, dueDateIso)
+                viewModel.updateTask(
+                    existing = current,
+                    title = title,
+                    priority = priority,
+                    recurrence = recurrence,
+                    lifeArea = lifeArea,
+                    location = location,
+                    notes = notes,
+                    dueEpochDay = dueEpochDay,
+                    dueTimeLabel = dueTimeLabel,
+                    projectId = projectId.ifBlank { null },
+                    reminderLabel = reminderCode
+                )
                 onBack()
             }, filled = true, modifier = Modifier.weight(1.35f))
         }

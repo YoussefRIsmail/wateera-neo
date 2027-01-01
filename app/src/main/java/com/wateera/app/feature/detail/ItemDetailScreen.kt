@@ -30,14 +30,18 @@ fun ItemDetailScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     onDeleted: (String) -> Unit,
+    onStartFocus: () -> Unit = {},
+    onOpenLifeHub: (Int) -> Unit = {},
     onOpenSearch: () -> Unit,
     onOpenNotifications: () -> Unit,
     viewModel: ItemDetailViewModel = hiltViewModel()
 ) {
     val task by viewModel.observeTask(taskId).collectAsStateWithLifecycle(initialValue = null)
     val subtasks by viewModel.observeSubtasks(taskId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val projects by viewModel.projects.collectAsStateWithLifecycle()
     val colors = WateeraTheme.colors
     val context = LocalContext.current
+    val shareNoAppMsg = stringResource(R.string.share_no_app)
     var showAddSubtask by remember { mutableStateOf(false) }
     var subTitle by remember { mutableStateOf("") }
     var subDesc by remember { mutableStateOf("") }
@@ -73,7 +77,7 @@ fun ItemDetailScreen(
 
         val current = task
         if (current != null) {
-            // Screenshot 2 Solid Emerald Hero Card with 3 circular white action icons
+            val linkedProject = projects.firstOrNull { it.id == current.projectId }
             item {
                 WateeraOutlinedCard(containerColor = colors.primaryEmerald, cornerRadius = 22.dp) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -96,7 +100,7 @@ fun ItemDetailScreen(
                                             putExtra(Intent.EXTRA_TEXT, "${current.title}\n${current.notes}")
                                         }
                                         runCatching { context.startActivity(Intent.createChooser(share, current.title)) }
-                                            .onFailure { android.widget.Toast.makeText(context, it.localizedMessage ?: "No app available to share", android.widget.Toast.LENGTH_SHORT).show() }
+                                            .onFailure { android.widget.Toast.makeText(context, shareNoAppMsg, android.widget.Toast.LENGTH_SHORT).show() }
                                     },
                                     containerColor = colors.surfaceCard,
                                     iconTint = colors.primaryEmerald,
@@ -116,12 +120,28 @@ fun ItemDetailScreen(
                         if (current.notes.isNotBlank()) {
                             Text(current.notes, style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryEmerald.copy(alpha = 0.9f))
                         }
-                        WateeraPillBadge("${WateeraLabelFormatter.formatLifeArea(current.lifeArea, isArabic)} · ${WateeraLabelFormatter.formatPriority(current.priority, isArabic)}", colors.onPrimaryEmerald.copy(alpha = 0.18f), colors.onPrimaryEmerald, bordered = false)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            WateeraPillBadge("${WateeraLabelFormatter.formatLifeArea(current.lifeArea, isArabic)} · ${WateeraLabelFormatter.formatPriority(current.priority, isArabic)}", colors.onPrimaryEmerald.copy(alpha = 0.18f), colors.onPrimaryEmerald, bordered = false)
+                            if (linkedProject != null) {
+                                WateeraPillBadge(linkedProject.name, colors.brandGold, colors.onBrandGold, bordered = false)
+                            }
+                        }
                     }
                 }
             }
 
-            // Subtasks Checklist (Screenshot 2 colored icon tiles)
+            // Direct Focus Link Button
+            if (!current.isCompleted) {
+                item {
+                    WateeraPillButton(
+                        text = stringResource(R.string.focus_start_for_task),
+                        onClick = { viewModel.startFocusForTask(current); onStartFocus() },
+                        modifier = Modifier.fillMaxWidth(),
+                        filled = true
+                    )
+                }
+            }
+
             item { WateeraSectionHeader(stringResource(R.string.subtasks_title), subtasks.size, stringResource(R.string.add_subtask), { showAddSubtask = true }) }
 
             itemsIndexed(subtasks, key = { _, s -> s.id }) { idx, sub ->
@@ -138,12 +158,11 @@ fun ItemDetailScreen(
                             if (sub.subtitle.isNotBlank()) Text(sub.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                         Checkbox(checked = sub.isCompleted, onCheckedChange = { viewModel.toggleSubtask(sub) }, colors = CheckboxDefaults.colors(checkedColor = colors.primaryEmerald))
-                        IconButton(onClick = { viewModel.deleteSubtask(sub.id) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = colors.dangerMuted) }
+                        IconButton(onClick = { viewModel.deleteSubtask(sub.id) }) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.action_delete), tint = colors.dangerMuted) }
                     }
                 }
             }
 
-            // Action Row: Reminder + Duplicate + Archive + Trash
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WateeraPillButton(
@@ -163,11 +182,10 @@ fun ItemDetailScreen(
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WateeraPillButton(stringResource(R.string.action_archive), { viewModel.archive(current.id); onBack() }, modifier = Modifier.weight(1f), filled = false)
-                    WateeraPillButton(stringResource(R.string.action_move_to_trash), { viewModel.softDelete(current.id); onDeleted(current.id); onBack() }, modifier = Modifier.weight(1f), filled = false)
+                    WateeraPillButton(stringResource(R.string.action_move_to_trash), { viewModel.softDelete(current); onDeleted(current.id); onBack() }, modifier = Modifier.weight(1f), filled = false)
                 }
             }
 
-            // Screenshot 2 Properties Card
             item {
                 Text(stringResource(R.string.task_properties), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                 Spacer(Modifier.height(8.dp))
@@ -175,10 +193,21 @@ fun ItemDetailScreen(
                 WateeraOutlinedCard(cornerRadius = 18.dp) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         PropertyRow(stringResource(R.string.prop_due_date), formattedDue)
+                        if (current.dueTimeLabel.isNotBlank()) {
+                            HorizontalDivider(color = colors.dividerSubtle)
+                            PropertyRow(stringResource(R.string.field_due_time), current.dueTimeLabel)
+                        }
+                        if (linkedProject != null) {
+                            HorizontalDivider(color = colors.dividerSubtle)
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.prop_project), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                TextButton(onClick = { onOpenLifeHub(0) }) { Text(linkedProject.name, fontWeight = FontWeight.Bold) }
+                            }
+                        }
                         HorizontalDivider(color = colors.dividerSubtle)
                         PropertyRow(stringResource(R.string.prop_recurrence), WateeraLabelFormatter.formatRecurrence(current.recurrenceRule, isArabic))
                         HorizontalDivider(color = colors.dividerSubtle)
-                        PropertyRow(stringResource(R.string.prop_reminder), current.reminderLabel.ifBlank { "30m" })
+                        PropertyRow(stringResource(R.string.prop_reminder), current.reminderLabel.ifBlank { "—" })
                         HorizontalDivider(color = colors.dividerSubtle)
                         PropertyRow(stringResource(R.string.prop_status), WateeraLabelFormatter.formatStatus(current.status, isArabic))
                         HorizontalDivider(color = colors.dividerSubtle)

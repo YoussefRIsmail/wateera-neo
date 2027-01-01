@@ -47,6 +47,7 @@ import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(
     isArabic: Boolean,
@@ -70,37 +71,100 @@ fun CalendarScreen(
             ?: state.events.firstOrNull { it.epochDay >= todayEpoch }
             ?: state.events.firstOrNull()
     }
+    val googleSignedIn = remember {
+        com.wateera.app.core.auth.GoogleAccountSyncManager.getLastSignedInProfile(context) != null
+    }
+    val googleSyncedMsg = stringResource(R.string.cal_synced_google_toast)
+    val shareNoAppMsg = stringResource(R.string.share_no_app)
 
     var showAddEvent by remember { mutableStateOf(false) }
     var evTitle by remember { mutableStateOf("") }
     var evLoc by remember { mutableStateOf("") }
     var evArea by remember { mutableStateOf("Work") }
-    var evHour by remember { mutableStateOf("10") }
+    var evHour by remember { mutableIntStateOf(10) }
+    var evMinute by remember { mutableIntStateOf(0) }
+    var evDuration by remember { mutableIntStateOf(60) }
     var evAllDay by remember { mutableStateOf(false) }
+    var evSyncGoogle by remember { mutableStateOf(googleSignedIn) }
+    var showEvTimePicker by remember { mutableStateOf(false) }
     var inspectedEvent by remember { mutableStateOf<CalendarEventEntity?>(null) }
 
-    // Add Event Dialog
+    if (showEvTimePicker) {
+        val tpState = rememberTimePickerState(initialHour = evHour, initialMinute = evMinute, is24Hour = false)
+        AlertDialog(
+            onDismissRequest = { showEvTimePicker = false },
+            title = { Text(stringResource(R.string.action_pick_time)) },
+            text = { TimePicker(state = tpState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    evHour = tpState.hour
+                    evMinute = tpState.minute
+                    showEvTimePicker = false
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEvTimePicker = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
+
+    // Add Event Dialog with M3 TimePicker, Duration Chips & Google Calendar Sync
     if (showAddEvent) {
         AlertDialog(
             onDismissRequest = { showAddEvent = false },
             title = { Text(stringResource(R.string.add_event_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(evTitle, { evTitle = it }, label = { Text(stringResource(R.string.field_item_title)) }, singleLine = true)
-                    OutlinedTextField(evLoc, { evLoc = it }, label = { Text(stringResource(R.string.field_location)) }, singleLine = true)
-                    OutlinedTextField(evArea, { evArea = it }, label = { Text(stringResource(R.string.field_life_area)) }, singleLine = true)
+                    OutlinedTextField(evTitle, { evTitle = it }, label = { Text(stringResource(R.string.field_item_title)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(evLoc, { evLoc = it }, label = { Text(stringResource(R.string.field_location)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(evArea, { evArea = it }, label = { Text(stringResource(R.string.field_life_area)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.cal_all_day_label), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = evAllDay, onCheckedChange = { evAllDay = it })
                     }
                     if (!evAllDay) {
-                        OutlinedTextField(evHour, { evHour = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.event_hour_hint)) }, singleLine = true)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.action_pick_time), style = MaterialTheme.typography.bodyMedium)
+                            WateeraPillButton(
+                                text = String.format("%02d:%02d", evHour, evMinute),
+                                onClick = { showEvTimePicker = true },
+                                filled = false
+                            )
+                        }
+                        Text(stringResource(R.string.cal_duration_label), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(listOf(30, 60, 90, 120)) { mins ->
+                                FilterChip(
+                                    selected = evDuration == mins,
+                                    onClick = { evDuration = mins },
+                                    label = { Text(if (isArabic) "$mins د" else "${mins}m") }
+                                )
+                            }
+                        }
+                    }
+                    if (googleSignedIn) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.cal_sync_to_google), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Switch(checked = evSyncGoogle, onCheckedChange = { evSyncGoogle = it })
+                        }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.addEvent(evTitle, evLoc, evArea, evHour.toIntOrNull() ?: 10, isAllDay = evAllDay)
+                    viewModel.addEvent(
+                        title = evTitle,
+                        location = evLoc,
+                        moduleLabel = evArea,
+                        startHour = evHour,
+                        startMinute = evMinute,
+                        durationMinutes = evDuration,
+                        isAllDay = evAllDay,
+                        syncToGoogle = googleSignedIn && evSyncGoogle,
+                        onGoogleSynced = { ok ->
+                            if (ok) android.widget.Toast.makeText(context, googleSyncedMsg, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    )
                     evTitle = ""; evLoc = ""; evAllDay = false; showAddEvent = false
                 }) { Text(stringResource(R.string.action_save_capture)) }
             },
@@ -140,7 +204,7 @@ fun CalendarScreen(
                             putExtra(Intent.EXTRA_TEXT, "${ev.title}\n$dateStr\n${ev.timeDisplay}\n${ev.location}")
                         }
                         runCatching { context.startActivity(Intent.createChooser(share, ev.title)) }
-                            .onFailure { android.widget.Toast.makeText(context, it.localizedMessage ?: "No app available to share", android.widget.Toast.LENGTH_SHORT).show() }
+                            .onFailure { android.widget.Toast.makeText(context, shareNoAppMsg, android.widget.Toast.LENGTH_SHORT).show() }
                         inspectedEvent = null
                     }) { Text(stringResource(R.string.open_event_action)) }
                 }
@@ -664,18 +728,23 @@ fun CalendarScreen(
                         HorizontalDivider(color = colors.dividerSubtle)
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        val prayerByHour = remember(selectedDate, prefs.religion, prefs.prayerCityId, prefs.prayerAuthorityId, prefs.hanafiAsr, isArabic) {
-                            if (prefs.religion == "MUSLIM") {
+                        val fajrLabel = stringResource(R.string.prayer_fajr)
+                        val dhuhrLabel = stringResource(R.string.prayer_dhuhr)
+                        val asrLabel = stringResource(R.string.prayer_asr)
+                        val maghribLabel = stringResource(R.string.prayer_maghrib)
+                        val ishaLabel = stringResource(R.string.prayer_isha)
+                        val prayerByHour = remember(selectedDate, prefs.religion, prefs.prayerCityId, prefs.prayerAuthorityId, prefs.hanafiAsr, fajrLabel) {
+                            if (prefs.religion != "OTHER" && prefs.religion != "SKIPPED") {
                                 val city = PrayerTimeCalculator.cityById(prefs.prayerCityId)
                                 val auth = PrayerTimeCalculator.authorityById(prefs.prayerAuthorityId)
                                 val sch = PrayerTimeCalculator.calculate(selectedDate, city, auth, prefs.hanafiAsr)
                                 val fmt = DateTimeFormatter.ofPattern("hh:mm a")
                                 listOf(
-                                    (if (isArabic) "الفجر" else "Fajr") to sch.fajr,
-                                    (if (isArabic) "الظهر" else "Dhuhr") to sch.dhuhr,
-                                    (if (isArabic) "العصر" else "Asr") to sch.asr,
-                                    (if (isArabic) "المغرب" else "Maghrib") to sch.maghrib,
-                                    (if (isArabic) "العشاء" else "Isha") to sch.isha
+                                    fajrLabel to sch.fajr,
+                                    dhuhrLabel to sch.dhuhr,
+                                    asrLabel to sch.asr,
+                                    maghribLabel to sch.maghrib,
+                                    ishaLabel to sch.isha
                                 ).associate { (name, t) -> t.hour to "$name · ${t.format(fmt)}" }
                             } else emptyMap()
                         }

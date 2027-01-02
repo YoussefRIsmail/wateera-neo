@@ -54,4 +54,22 @@ object DomainCalculators {
         val s = totalSeconds.coerceAtLeast(0)
         return String.format(Locale.US, "%02d:%02d", s / 60, s % 60)
     }
+
+    /** Parses multi-line batch capture text, stripping list bullets and blank lines. */
+    fun parseBatchCaptureLines(raw: String): List<String> =
+        raw.lines()
+            .map { line ->
+                line.trim()
+                    .removePrefix("- ")
+                    .removePrefix("* ")
+                    .removePrefix("• ")
+                    .trim()
+            }
+            .filter { it.isNotBlank() }
+
+    /** Computes the safe carry-over epoch day (tomorrow) for an unfinished task. */
+    fun planCarryOverEpochDay(dueEpochDay: Long?, todayEpochDay: Long): Long {
+        val tomorrow = todayEpochDay + 1L
+        return if (dueEpochDay == null || dueEpochDay <= todayEpochDay) tomorrow else dueEpochDay
+    }
 }

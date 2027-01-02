@@ -46,6 +46,7 @@ fun PrayerScreen(
     onSelectAuthority: (String) -> Unit,
     onToggleHanafiAsr: (Boolean) -> Unit,
     onToggleExcuseMode: (Boolean) -> Unit,
+    onToggleStreakFreeze: (Boolean) -> Unit = {},
     onTogglePrayerNotify: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
     onUpdateAdhkarCount: (Int, Int) -> Unit = { _, _ -> },
     onResetAdhkarCount: (Int) -> Unit = {},
@@ -192,6 +193,51 @@ fun PrayerScreen(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onPrimaryEmerald.copy(alpha = 0.9f)
+                    )
+                    // Tiimo-style calm elapsed progress bar between Fajr and Isha
+                    val dayStart = schedule.fajr.toSecondOfDay().toFloat()
+                    val dayEnd = schedule.isha.toSecondOfDay().toFloat().coerceAtLeast(dayStart + 1f)
+                    val dayProgress = ((liveNow.toSecondOfDay().toFloat() - dayStart) / (dayEnd - dayStart)).coerceIn(0.03f, 1f)
+                    LinearProgressIndicator(
+                        progress = { dayProgress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                        color = colors.brandGold,
+                        trackColor = colors.onPrimaryEmerald.copy(alpha = 0.25f)
+                    )
+                }
+            }
+        }
+
+        // Pillars-style Pause Streak / Rest Mode Card (persisted in DataStore, zero Room change)
+        item {
+            WateeraOutlinedCard(
+                containerColor = if (prefs.streakFreezeActive) colors.surfaceMintTint else colors.surfaceCard,
+                cornerRadius = 18.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        WateeraColoredIconTile(Icons.Rounded.AcUnit, colors.surfaceMintTint, colors.primaryEmerald, 38.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(R.string.prayer_pause_streak_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                                if (prefs.streakFreezeActive) {
+                                    WateeraPillBadge(stringResource(R.string.prayer_streak_protected_badge), colors.primaryEmerald, colors.onPrimaryEmerald, bordered = false)
+                                }
+                            }
+                            Text(stringResource(R.string.prayer_pause_streak_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                    }
+                    Switch(
+                        checked = prefs.streakFreezeActive,
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleStreakFreeze(it)
+                        },
+                        colors = SwitchDefaults.colors(checkedTrackColor = colors.primaryEmerald)
                     )
                 }
             }

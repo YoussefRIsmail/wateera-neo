@@ -662,4 +662,18 @@
     <string name="theme_system">تلقائي</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_dark">داكن</string>
+    <string name="prayer_pause_streak_title">إيقاف السلسلة مؤقتاً (وضع الراحة)</string>
+    <string name="prayer_pause_streak_desc">احمِ سلسلتك أثناء السفر أو المرض أو العذر دون أن تنكسر.</string>
+    <string name="prayer_streak_protected_badge">السلسلة محمية مؤقتاً</string>
+    <string name="prayer_streak_resume">استئناف</string>
+    <string name="focus_end_early_title">إنهاء الجلسة مبكراً؟</string>
+    <string name="focus_end_early_msg">خذ نفساً هادئاً.. باقي %1$d دقائق فقط.</string>
+    <string name="focus_continue_btn">متابعة التركيز</string>
+    <string name="focus_end_confirm_wait">إنهاء (%1$d ث)</string>
+    <string name="focus_end_confirm_now">إنهاء الجلسة</string>
+    <string name="capture_anchor_fajr">بعد الفجر</string>
+    <string name="capture_anchor_dhuhr">بعد الظهر</string>
+    <string name="capture_anchor_asr">بعد العصر</string>
+    <string name="capture_anchor_evening">هذا المساء</string>
+    <string name="capture_duration_label">المدة</string>
 </resources>

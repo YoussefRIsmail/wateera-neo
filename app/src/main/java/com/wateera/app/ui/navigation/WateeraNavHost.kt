@@ -305,6 +305,7 @@ fun WateeraRootScaffold(
                             onSelectAuthority = shellViewModel::setPrayerAuthority,
                             onToggleHanafiAsr = shellViewModel::setHanafiAsr,
                             onToggleExcuseMode = shellViewModel::setExcuseMode,
+                            onToggleStreakFreeze = shellViewModel::setStreakFreeze,
                             onTogglePrayerNotify = { key, cb -> shellViewModel.togglePrayerNotification(key, cb) },
                             onUpdateAdhkarCount = shellViewModel::setAdhkarCount,
                             onResetAdhkarCount = shellViewModel::resetAdhkarCount,

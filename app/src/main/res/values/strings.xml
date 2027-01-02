@@ -662,4 +662,18 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="prayer_pause_streak_title">Pause streak (Rest mode)</string>
+    <string name="prayer_pause_streak_desc">Protect your streak during travel, illness, or excused rest without breaking it.</string>
+    <string name="prayer_streak_protected_badge">Streak protected</string>
+    <string name="prayer_streak_resume">Resume</string>
+    <string name="focus_end_early_title">End session early?</string>
+    <string name="focus_end_early_msg">Take a calm breath. You have %1$d min remaining.</string>
+    <string name="focus_continue_btn">Continue focusing</string>
+    <string name="focus_end_confirm_wait">End (%1$ds)</string>
+    <string name="focus_end_confirm_now">End session</string>
+    <string name="capture_anchor_fajr">After Fajr</string>
+    <string name="capture_anchor_dhuhr">After Dhuhr</string>
+    <string name="capture_anchor_asr">After Asr</string>
+    <string name="capture_anchor_evening">This evening</string>
+    <string name="capture_duration_label">Duration</string>
 </resources>

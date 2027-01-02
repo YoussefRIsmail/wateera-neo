@@ -40,4 +40,35 @@ class DomainEnginesTest {
         assertFalse(com.wateera.app.core.update.AppUpdateChecker.isNewerVersion("v3.0.0", "3.0.0"))
         assertFalse(com.wateera.app.core.update.AppUpdateChecker.isNewerVersion("2.9.9", "3.0.0"))
     }
+
+    @Test fun batchCapture_parsesBulletsAndSkipsBlanks() {
+        val raw = "  - Buy milk \n\n * Read chapter 2\n• Call mom\n   \nWrite notes  "
+        assertEquals(
+            listOf("Buy milk", "Read chapter 2", "Call mom", "Write notes"),
+            DomainCalculators.parseBatchCaptureLines(raw)
+        )
+    }
+
+    @Test fun smartCarryOver_movesUnfinishedTodayOrOverdueToTomorrow() {
+        val today = 20000L
+        assertEquals(today + 1L, DomainCalculators.planCarryOverEpochDay(null, today))
+        assertEquals(today + 1L, DomainCalculators.planCarryOverEpochDay(today, today))
+        assertEquals(today + 1L, DomainCalculators.planCarryOverEpochDay(today - 3L, today))
+        assertEquals(today + 5L, DomainCalculators.planCarryOverEpochDay(today + 5L, today))
+    }
+
+    @Test fun pauseStreakProtection_preservesStreakAcrossFrozenDays() {
+        val today = 20000L
+        val completed = setOf(today - 3L, today - 4L, today - 5L)
+        assertEquals(0, StreakAndAnalyticsEngine.computeCurrentStreak(completed, today, freezeActive = false))
+        assertEquals(
+            3,
+            StreakAndAnalyticsEngine.computeCurrentStreak(
+                completedEpochDays = completed,
+                todayEpochDay = today,
+                freezeActive = true,
+                freezeStartEpochDay = today - 2L
+            )
+        )
+    }
 }

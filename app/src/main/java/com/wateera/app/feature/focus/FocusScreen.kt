@@ -56,6 +56,48 @@ fun FocusScreen(
     var rTitle by remember { mutableStateOf("") }
     var rSchedule by remember { mutableStateOf("") }
     var rSteps by remember { mutableStateOf("") }
+    var showEndFrictionDialog by remember { mutableStateOf(false) }
+    var endCountdownSec by remember { mutableIntStateOf(5) }
+
+    LaunchedEffect(showEndFrictionDialog) {
+        if (showEndFrictionDialog) {
+            endCountdownSec = 5
+            while (endCountdownSec > 0) {
+                kotlinx.coroutines.delay(1000L)
+                endCountdownSec--
+            }
+        }
+    }
+
+    if (showEndFrictionDialog) {
+        val minsLeft = ((state.focusSession.remainingSeconds + 59) / 60).coerceAtLeast(1)
+        AlertDialog(
+            onDismissRequest = { showEndFrictionDialog = false },
+            title = { Text(stringResource(R.string.focus_end_early_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.focus_end_early_msg, minsLeft)) },
+            confirmButton = {
+                Button(
+                    onClick = { showEndFrictionDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primaryEmerald, contentColor = colors.onPrimaryEmerald)
+                ) { Text(stringResource(R.string.focus_continue_btn)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showEndFrictionDialog = false
+                        viewModel.resetFocusTimer()
+                    },
+                    enabled = endCountdownSec == 0
+                ) {
+                    Text(
+                        if (endCountdownSec > 0) stringResource(R.string.focus_end_confirm_wait, endCountdownSec)
+                        else stringResource(R.string.focus_end_confirm_now),
+                        color = if (endCountdownSec > 0) colors.textSecondary else colors.dangerMuted
+                    )
+                }
+            }
+        )
+    }
 
     if (showRoutineDialog || editingRoutine != null) {
         val current = editingRoutine
@@ -201,13 +243,30 @@ fun FocusScreen(
                         Text(stringResource(R.string.focus_pick_task), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(15, 25, 45, 60).forEach { mins ->
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        item {
+                            FilterChip(
+                                selected = false,
+                                enabled = !session.isRunning,
+                                onClick = { viewModel.setFocusPreset((session.presetMinutes - 5).coerceAtLeast(5)) },
+                                label = { Text("−5") }
+                            )
+                        }
+                        items(listOf(15, 25, 45, 60)) { mins ->
                             FilterChip(
                                 selected = session.presetMinutes == mins,
+                                enabled = !session.isRunning,
                                 onClick = { viewModel.setFocusPreset(mins) },
                                 label = { Text(if (isArabic) "$mins د" else "${mins}m") },
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = false,
+                                enabled = !session.isRunning,
+                                onClick = { viewModel.setFocusPreset((session.presetMinutes + 5).coerceAtMost(120)) },
+                                label = { Text("+5") }
                             )
                         }
                     }
@@ -222,7 +281,15 @@ fun FocusScreen(
                             filled = true,
                             modifier = Modifier.weight(1f)
                         )
-                        WateeraIconCircleButton(Icons.Rounded.Refresh, stringResource(R.string.focus_reset), viewModel::resetFocusTimer, size = 44.dp)
+                        WateeraIconCircleButton(
+                            Icons.Rounded.Refresh,
+                            stringResource(R.string.focus_reset),
+                            onClick = {
+                                if (session.isRunning) showEndFrictionDialog = true
+                                else viewModel.resetFocusTimer()
+                            },
+                            size = 44.dp
+                        )
                         var tickSoundOn by remember { mutableStateOf(false) }
                         val toneGen = remember {
                             runCatching { android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 22) }.getOrNull()

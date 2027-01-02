@@ -114,8 +114,9 @@ fun QuickCaptureScreen(
     var batchMode by remember { mutableStateOf(false) }
     var batchText by remember { mutableStateOf("") }
     val batchLines = remember(batchText) {
-        batchText.lines().map { it.trim() }.filter { it.isNotBlank() }
+        DomainCalculators.parseBatchCaptureLines(batchText)
     }
+    var quickDurationMin by remember { mutableIntStateOf(30) }
     val batchSavedFmt = stringResource(R.string.capture_saved_batch)
 
     Column(
@@ -140,17 +141,53 @@ fun QuickCaptureScreen(
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
             )
         }
-        // Quick Zero-Keyboard Time Presets (Morning / Noon / Evening)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                R.string.capture_time_morning to "08:00",
-                R.string.capture_time_noon to "13:00",
-                R.string.capture_time_evening to "19:00"
-            ).forEach { (labelRes, timeStr) ->
+        // Zero-Keyboard Prayer-Anchored Time Presets
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(
+                listOf(
+                    R.string.capture_anchor_fajr to "06:00",
+                    R.string.capture_anchor_dhuhr to "13:00",
+                    R.string.capture_anchor_asr to "16:30",
+                    R.string.capture_anchor_evening to "19:30"
+                )
+            ) { (labelRes, timeStr) ->
                 FilterChip(
                     selected = dueTimeLabel == timeStr,
                     onClick = { dueTimeLabel = if (dueTimeLabel == timeStr) "" else timeStr },
                     label = { Text(stringResource(labelRes)) }
+                )
+            }
+        }
+        // Zero-Keyboard Duration Chips + (-5 / +5) Steppers
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            item {
+                Text(
+                    stringResource(R.string.capture_duration_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+            }
+            item {
+                FilterChip(
+                    selected = false,
+                    onClick = { quickDurationMin = (quickDurationMin - 5).coerceAtLeast(5) },
+                    label = { Text("−5") }
+                )
+            }
+            items(listOf(15, 30, 45, 60)) { mins ->
+                FilterChip(
+                    selected = quickDurationMin == mins,
+                    onClick = { quickDurationMin = mins },
+                    label = { Text(if (isArabic) "$mins د" else "${mins}m") },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
+                )
+            }
+            item {
+                FilterChip(
+                    selected = false,
+                    onClick = { quickDurationMin = (quickDurationMin + 5).coerceAtMost(180) },
+                    label = { Text("+5") }
                 )
             }
         }

@@ -150,7 +150,7 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = if (state.bestStreak > 0) Icons.Rounded.AutoAwesome else Icons.Rounded.WbSunny,
+                        imageVector = if (state.bestStreak > 0) Icons.Rounded.LocalFireDepartment else Icons.Rounded.Bolt,
                         contentDescription = null,
                         tint = if (state.bestStreak > 0) colors.primaryEmerald else colors.onSecondaryLilac,
                         modifier = Modifier.size(20.dp)

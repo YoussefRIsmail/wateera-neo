@@ -451,7 +451,7 @@ fun WateeraRootScaffold(
                 if (!useRail) {
                     val showFab = currentRoute == "today" || currentRoute == "calendar"
 
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = showFab,
                         enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.74f, animationSpec = WateeraMotionSpecs.PlayfulSpring),
                         exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.75f, animationSpec = tween(140)),

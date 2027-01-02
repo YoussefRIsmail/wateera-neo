@@ -90,6 +90,7 @@ fun TodayScreen(
     var hGoalDays by remember { mutableIntStateOf(21) }
 
     var showMorningRitualSheet by remember { mutableStateOf(false) }
+    var showAllTasks by remember { mutableStateOf(false) }
     var ritualSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var ritualQuickTitle by remember { mutableStateOf("") }
 
@@ -435,6 +436,29 @@ fun TodayScreen(
                                 }
                             }
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.prayer_next_label),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                            val firstPending = state.tasks.firstOrNull { !it.isCompleted }
+                            WateeraPillBadge(
+                                text = "▶ ${stringResource(R.string.today_start_focus)}",
+                                containerColor = colors.primaryEmerald,
+                                contentColor = colors.onPrimaryEmerald,
+                                bordered = false,
+                                modifier = Modifier.wateeraPressBounce(0.94f).clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (firstPending != null) viewModel.startFocusOnTask(firstPending)
+                                    onOpenFocus(0)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -627,8 +651,32 @@ fun TodayScreen(
             }
         }
 
-        // Today Priorities with SwipeToDismissBox & 1-Tap Focus Timer Link
+        // Today Priorities with Busy-Thursday Top-3 Progressive Disclosure & 1-Tap Carry-Over
         item { WateeraSectionHeader(stringResource(R.string.today_priorities), state.tasks.size, stringResource(R.string.see_all), { onOpenFocus(0) }) }
+
+        val overdueTasks = state.tasks.filter { !it.isCompleted && it.dueEpochDay != null && it.dueEpochDay < today.toEpochDay() }
+        if (overdueTasks.isNotEmpty()) {
+            item {
+                WateeraOutlinedCard(containerColor = colors.secondaryLilac, cornerRadius = 16.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.today_carry_over_banner, overdueTasks.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSecondaryLilac,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { viewModel.carryOverUnfinishedToTomorrow() }) {
+                            Text(stringResource(R.string.today_carry_over_btn), fontWeight = FontWeight.Bold, color = colors.primaryEmerald)
+                        }
+                    }
+                }
+            }
+        }
 
         if (state.tasks.isEmpty()) {
             item {
@@ -640,7 +688,8 @@ fun TodayScreen(
                 }
             }
         } else {
-            items(state.tasks.take(6), key = { it.id }) { task ->
+            val visibleTasks = if (showAllTasks) state.tasks else state.tasks.take(3)
+            items(visibleTasks, key = { it.id }) { task ->
                 val dismissState = rememberSwipeToDismissBoxState(
                     positionalThreshold = { it * 0.42f },
                     confirmValueChange = { value ->
@@ -720,6 +769,16 @@ fun TodayScreen(
                             }
                         }
                     }
+                }
+            }
+            if (state.tasks.size > 3) {
+                item {
+                    WateeraPillButton(
+                        text = if (showAllTasks) stringResource(R.string.today_hide_more_tasks) else stringResource(R.string.today_show_more_tasks, state.tasks.size - 3),
+                        onClick = { showAllTasks = !showAllTasks },
+                        filled = false,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }

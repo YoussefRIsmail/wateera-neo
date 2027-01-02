@@ -140,6 +140,31 @@ fun InsightsScreen(prefs: UserPrefs = UserPrefs(), onToggleStreakFreeze: (Boolea
         }
 
         item {
+            WateeraOutlinedCard(
+                containerColor = if (state.bestStreak > 0) colors.surfaceMintTint else colors.secondaryLilac,
+                cornerRadius = 16.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = if (state.bestStreak > 0) Icons.Rounded.AutoAwesome else Icons.Rounded.WbSunny,
+                        contentDescription = null,
+                        tint = if (state.bestStreak > 0) colors.primaryEmerald else colors.onSecondaryLilac,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(if (state.bestStreak > 0) R.string.insights_msg_great else R.string.insights_msg_comeback),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (state.bestStreak > 0) colors.textPrimary else colors.onSecondaryLilac
+                    )
+                }
+            }
+        }
+
+        item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 WateeraOutlinedCard(modifier = Modifier.weight(1f), containerColor = colors.primaryEmerald, cornerRadius = 18.dp) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

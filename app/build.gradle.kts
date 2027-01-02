@@ -15,8 +15,8 @@ android {
         applicationId = "com.wateera.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "7.7.0"
+        versionCode = 27
+        versionName = "8.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en", "ar")

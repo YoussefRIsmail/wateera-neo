@@ -160,6 +160,17 @@ fun FocusScreen(
 
                     // Linked Task Banner
                     if (session.linkedTaskId != null) {
+                        if (session.remainingSeconds == 0) {
+                            WateeraPillButton(
+                                text = stringResource(R.string.action_mark_done),
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.completeLinkedTask()
+                                },
+                                filled = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = colors.surfaceCard,

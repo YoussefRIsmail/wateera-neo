@@ -4,63 +4,93 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
-import androidx.navigation.compose.*
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.wateera.app.R
 import com.wateera.app.core.designsystem.WateeraMotionSpecs
 import com.wateera.app.core.designsystem.WateeraTheme
 import com.wateera.app.core.designsystem.WateeraTransitions
-import com.wateera.app.core.designsystem.WateeraDotGridBackground
 import com.wateera.app.core.designsystem.wateeraPressBounce
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.wateera.app.feature.AppShellViewModel
 import com.wateera.app.feature.calendar.CalendarScreen
 import com.wateera.app.feature.capture.EditItemScreen
 import com.wateera.app.feature.capture.QuickCaptureScreen
 import com.wateera.app.feature.detail.ItemDetailScreen
 import com.wateera.app.feature.focus.FocusScreen
-import com.wateera.app.feature.hub.LifeHubScreen
 import com.wateera.app.feature.insights.InsightsScreen
 import com.wateera.app.feature.notebook.NotebookScreen
+import com.wateera.app.feature.prayer.PrayerScreen
 import com.wateera.app.feature.search.GlobalSearchScreen
 import com.wateera.app.feature.search.NotificationsScreen
-import com.wateera.app.feature.settings.AdminBroadcastScreen
 import com.wateera.app.feature.settings.SettingsScreen
 import com.wateera.app.feature.today.TodayScreen
 import com.wateera.app.feature.trash.TrashArchiveScreen
@@ -68,7 +98,13 @@ import com.wateera.app.feature.trash.TrashArchiveScreen
 private data class PrimaryTab(val route: String, val labelRes: Int, val icon: ImageVector)
 
 @Composable
-fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: String = "", onSharedConsumed: () -> Unit = {}, openQuickCapture: Boolean = false, onQuickCaptureConsumed: () -> Unit = {}) {
+fun WateeraRootScaffold(
+    shellViewModel: AppShellViewModel,
+    sharedIncomingText: String = "",
+    onSharedConsumed: () -> Unit = {},
+    openQuickCapture: Boolean = false,
+    onQuickCaptureConsumed: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val prefs by shellViewModel.prefs.collectAsStateWithLifecycle()
     val lastDeleted by shellViewModel.lastDeletedItem.collectAsStateWithLifecycle()
@@ -78,59 +114,6 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
     val snackbarHostState = remember { SnackbarHostState() }
     val activity = LocalContext.current as? Activity
     var showSmartExitDialog by remember { mutableStateOf(false) }
-    var showMorePopover by remember { mutableStateOf(false) }
-    var showCustomizeBarDialog by remember { mutableStateOf(false) }
-    var draftReligion by remember(prefs.religion) { mutableStateOf(prefs.religion) }
-    var draftGender by remember(prefs.gender) { mutableStateOf(prefs.gender) }
-
-    // One-time, non-blocking, skippable optional complementary profile prompt
-    if (prefs.onboardingCompleted && !prefs.complementaryPromptShown) {
-        AlertDialog(
-            onDismissRequest = { shellViewModel.dismissComplementaryPrompt() },
-            title = { Text(stringResource(R.string.comp_profile_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.comp_profile_desc), style = MaterialTheme.typography.bodySmall)
-                    Text(stringResource(R.string.comp_religion_label), style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = draftReligion == "MUSLIM",
-                            onClick = { draftReligion = "MUSLIM" },
-                            label = { Text(stringResource(R.string.comp_religion_muslim)) }
-                        )
-                        FilterChip(
-                            selected = draftReligion == "OTHER",
-                            onClick = { draftReligion = "OTHER" },
-                            label = { Text(stringResource(R.string.comp_religion_other)) }
-                        )
-                    }
-                    Text(stringResource(R.string.comp_gender_label), style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = draftGender == "MALE",
-                            onClick = { draftGender = "MALE" },
-                            label = { Text(stringResource(R.string.comp_gender_male)) }
-                        )
-                        FilterChip(
-                            selected = draftGender == "FEMALE",
-                            onClick = { draftGender = "FEMALE" },
-                            label = { Text(stringResource(R.string.comp_gender_female)) }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { shellViewModel.setComplementaryProfile(draftReligion, draftGender) }) {
-                    Text(stringResource(R.string.action_save_changes))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { shellViewModel.dismissComplementaryPrompt() }) {
-                    Text(stringResource(R.string.comp_btn_skip))
-                }
-            }
-        )
-    }
 
     LaunchedEffect(openQuickCapture) {
         if (openQuickCapture) {
@@ -139,12 +122,8 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
         }
     }
 
-    BackHandler(enabled = showMorePopover) {
-        showMorePopover = false
-    }
-
-    // Smart Exit Question when pressing Back on the root Home screen
-    BackHandler(enabled = currentRoute == "today" && !showMorePopover) {
+    // Smart Exit confirmation on the root Home tab only
+    BackHandler(enabled = currentRoute == "today") {
         showSmartExitDialog = true
     }
 
@@ -152,7 +131,12 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
         AlertDialog(
             onDismissRequest = { showSmartExitDialog = false },
             title = { Text(stringResource(R.string.smart_exit_title)) },
-            text = { Text(if (pendingTodayCount > 0) stringResource(R.string.smart_exit_message_count, pendingTodayCount) else stringResource(R.string.smart_exit_message_done)) },
+            text = {
+                Text(
+                    if (pendingTodayCount > 0) stringResource(R.string.smart_exit_message_count, pendingTodayCount)
+                    else stringResource(R.string.smart_exit_message_done)
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { showSmartExitDialog = false; activity?.finish() }) {
                     Text(stringResource(R.string.smart_exit_confirm))
@@ -165,10 +149,15 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
             }
         )
     }
+
     val trashMsg = stringResource(R.string.item_moved_to_trash)
     val undoLabel = stringResource(R.string.action_undo)
 
-    LaunchedEffect(sharedIncomingText) { if (sharedIncomingText.isNotBlank()) navController.navigate("quick_capture") { launchSingleTop = true } }
+    LaunchedEffect(sharedIncomingText) {
+        if (sharedIncomingText.isNotBlank()) {
+            navController.navigate("quick_capture") { launchSingleTop = true }
+        }
+    }
     LaunchedEffect(lastDeleted) {
         if (lastDeleted != null) {
             val res = snackbarHostState.showSnackbar(trashMsg, actionLabel = undoLabel, duration = SnackbarDuration.Short)
@@ -176,16 +165,13 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
         }
     }
 
-    val allNavItems = remember {
+    // V8.0: 4 Fixed Thumb-Zone Tabs (MIRAS-inspired calm simplicity)
+    val primaryTabs = remember {
         listOf(
-            PrimaryTab("today", R.string.nav_today, Icons.Rounded.CheckCircleOutline),
-            PrimaryTab("calendar", R.string.nav_calendar, Icons.Rounded.CalendarMonth),
-            PrimaryTab("notebook", R.string.notebook_title, Icons.Rounded.MenuBook),
-            PrimaryTab("insights", R.string.nav_insights, Icons.Rounded.BarChart),
-            PrimaryTab("life_hub", R.string.life_hub, Icons.Rounded.Flag),
-            PrimaryTab("focus", R.string.focus_title, Icons.Rounded.Timer),
-            PrimaryTab("prayer", R.string.prayer_nav_label, Icons.Rounded.NightsStay),
-            PrimaryTab("settings", R.string.nav_settings, Icons.Rounded.Settings)
+            PrimaryTab("today", R.string.nav_today, Icons.Rounded.Today),
+            PrimaryTab("calendar", R.string.nav_plan_tab, Icons.Rounded.CalendarMonth),
+            PrimaryTab("insights", R.string.nav_progress_tab, Icons.Rounded.BarChart),
+            PrimaryTab("settings", R.string.nav_account_tab, Icons.Rounded.Person)
         )
     }
 
@@ -202,8 +188,14 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
 
     val colors = WateeraTheme.colors
     val rtlSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(colors.canvasBg).statusBarsPadding().imePadding()) {
-        WateeraDotGridBackground(modifier = Modifier.fillMaxSize())
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.canvasBg)
+            .statusBarsPadding()
+            .imePadding()
+    ) {
         val useRail = maxWidth >= 600.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -221,7 +213,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     }
                 ) {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        allNavItems.forEach { tab ->
+                        primaryTabs.forEach { tab ->
                             val selected = currentRoute == tab.route
                             NavigationRailItem(
                                 selected = selected,
@@ -234,11 +226,19 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                 }
             }
 
-            Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.TopCenter
+            ) {
                 NavHost(
                     navController = navController,
                     startDestination = "today?manageHabits={manageHabits}",
-                    modifier = Modifier.fillMaxHeight().widthIn(max = WateeraTheme.metrics.maxContentWidth).fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = WateeraTheme.metrics.maxContentWidth)
+                        .fillMaxWidth(),
                     enterTransition = { WateeraTransitions.tabEnter(rtlSign) },
                     exitTransition = { WateeraTransitions.tabExit(rtlSign) },
                     popEnterTransition = { WateeraTransitions.tabPopEnter(rtlSign) },
@@ -257,7 +257,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onOpenFocus = { tab -> navController.navigate("focus?tab=$tab") },
                             onOpenPlan = { navigateTab("calendar") },
                             onOpenNotebook = { tab, noteId -> navController.navigate("notebook?tab=$tab&noteId=$noteId") },
-                            onOpenLifeHub = { tab -> navController.navigate("life_hub?tab=$tab") },
+                            onOpenLifeHub = { navigateTab("calendar") },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") },
                             onOpenPrayer = { navController.navigate("prayer") },
@@ -289,15 +289,15 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onToggleAutoUpdate = shellViewModel::setAutoCheckUpdates,
                             onCheckForUpdates = { shellViewModel.checkForUpdates(manual = true) },
                             onOpenTrash = { navController.navigate("trash") },
-                            onOpenLifeHub = { navController.navigate("life_hub?tab=0") },
+                            onOpenLifeHub = { navigateTab("calendar") },
                             onOpenPrayer = { navController.navigate("prayer") },
-                            onOpenAdminBroadcast = { navController.navigate("admin_broadcast") },
+                            onOpenAdminBroadcast = {},
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
                     }
                     composable("prayer") {
-                        com.wateera.app.feature.prayer.PrayerScreen(
+                        PrayerScreen(
                             prefs = prefs,
                             onBack = { navController.popBackStack() },
                             onTogglePrayer = shellViewModel::togglePrayerDone,
@@ -322,7 +322,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onBack = { navController.popBackStack() },
                             onTaskClick = { navController.navigate("detail/$it") },
                             onOpenQuickCapture = { navController.navigate("quick_capture") },
-                            onOpenLifeHub = { tab -> navController.navigate("life_hub?tab=$tab") },
+                            onOpenLifeHub = { navigateTab("calendar") },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
@@ -344,33 +344,17 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         )
                     }
                     composable(
-                        route = "life_hub?tab={tab}",
-                        arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })
-                    ) { entry ->
-                        LifeHubScreen(
-                            financeEnabled = prefs.financeModuleEnabled,
-                            isArabic = prefs.languageCode == "ar",
-                            initialTab = entry.arguments?.getInt("tab") ?: 0,
-                            onEnableFinance = { shellViewModel.setFinanceEnabled(true) },
-                            onBack = { navController.popBackStack() },
-                            onOpenSearch = { navController.navigate("search") },
-                            onOpenNotifications = { navController.navigate("notifications") }
-                        )
-                    }
-                    composable(
                         route = "trash",
                         enterTransition = { WateeraTransitions.modalEnter() },
                         exitTransition = { WateeraTransitions.modalExit() },
                         popEnterTransition = { WateeraTransitions.tabPopEnter(rtlSign) },
                         popExitTransition = { WateeraTransitions.modalExit() }
-                    ) { TrashArchiveScreen(isArabic = prefs.languageCode == "ar", onBack = { navController.popBackStack() }) }
-                    composable(
-                        route = "admin_broadcast",
-                        enterTransition = { WateeraTransitions.modalEnter() },
-                        exitTransition = { WateeraTransitions.modalExit() },
-                        popEnterTransition = { WateeraTransitions.tabPopEnter(rtlSign) },
-                        popExitTransition = { WateeraTransitions.modalExit() }
-                    ) { AdminBroadcastScreen(onBack = { navController.popBackStack() }) }
+                    ) {
+                        TrashArchiveScreen(
+                            isArabic = prefs.languageCode == "ar",
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
                     composable(
                         route = "search",
                         enterTransition = { WateeraTransitions.modalEnter() },
@@ -386,7 +370,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onOpenPlan = { navigateTab("calendar") },
                             onOpenNotebook = { tab, noteId -> navController.navigate("notebook?tab=$tab&noteId=$noteId") },
                             onOpenPrayer = { navController.navigate("prayer") },
-                            onOpenLifeHub = { tab -> navController.navigate("life_hub?tab=$tab") },
+                            onOpenLifeHub = { navigateTab("calendar") },
                             onOpenHabits = { navController.navigate("today?manageHabits=true") },
                             onOpenSettings = { navigateTab("settings") }
                         )
@@ -433,7 +417,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             onEdit = { navController.navigate("edit/$it") },
                             onDeleted = shellViewModel::notifyTaskDeleted,
                             onStartFocus = { navController.navigate("focus?tab=0") },
-                            onOpenLifeHub = { tab -> navController.navigate("life_hub?tab=$tab") },
+                            onOpenLifeHub = { navigateTab("calendar") },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenNotifications = { navController.navigate("notifications") }
                         )
@@ -456,25 +440,20 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                     }
                 }
 
-                SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
+                SnackbarHost(
+                    snackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 86.dp)
+                )
 
                 if (!useRail) {
-                    val pinnedRoutes = remember(prefs.navBarOrderCsv) {
-                        val parsed = prefs.navBarOrderCsv.split(",").map { it.trim() }.filter { r -> allNavItems.any { it.route == r } }.distinct()
-                        if (parsed.size >= 3) parsed.take(4) else listOf("today", "calendar", "notebook", "insights")
-                    }
-                    val barTabs = remember(pinnedRoutes) {
-                        pinnedRoutes.mapNotNull { r -> allNavItems.firstOrNull { it.route == r } }
-                    }
-                    val moreTabs = remember(pinnedRoutes) {
-                        allNavItems.filter { it.route !in pinnedRoutes }
-                    }
-                    val showFab = !showMorePopover &&
-                        (currentRoute == "today" || currentRoute == "calendar")
+                    val showFab = currentRoute == "today" || currentRoute == "calendar"
 
-                    androidx.compose.animation.AnimatedVisibility(
+                    AnimatedVisibility(
                         visible = showFab,
-                        enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.72f, animationSpec = WateeraMotionSpecs.PlayfulSpring),
+                        enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.74f, animationSpec = WateeraMotionSpecs.PlayfulSpring),
                         exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.75f, animationSpec = tween(140)),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -482,13 +461,13 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             .padding(end = 18.dp, bottom = 78.dp)
                     ) {
                         Surface(
-                            onClick = { navController.navigate("quick_capture") },
+                            onClick = { navController.navigate("quick_capture") { launchSingleTop = true } },
                             modifier = Modifier
                                 .wateeraPressBounce(0.90f)
                                 .size(54.dp),
                             shape = RoundedCornerShape(18.dp),
                             color = colors.primaryEmerald,
-                            shadowElevation = 8.dp
+                            shadowElevation = 6.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -501,106 +480,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                         }
                     }
 
-                    // Floating "More" Popover Scrim & Animated Card
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = showMorePopover,
-                        enter = fadeIn(tween(180)),
-                        exit = fadeOut(tween(140))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(colors.canvasBg.copy(alpha = 0.28f))
-                                .clickable(
-                                    indication = null,
-                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                ) { showMorePopover = false }
-                        )
-                    }
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = showMorePopover,
-                        enter = fadeIn(tween(200)) +
-                            scaleIn(
-                                initialScale = 0.84f,
-                                transformOrigin = TransformOrigin(if (rtlSign < 0) 0.1f else 0.9f, 1f),
-                                animationSpec = WateeraMotionSpecs.PlayfulSpring
-                            ) +
-                            slideInVertically(tween(260, easing = WateeraMotionSpecs.SilkEasing)) { it / 4 },
-                        exit = fadeOut(tween(140)) +
-                            scaleOut(
-                                targetScale = 0.88f,
-                                transformOrigin = TransformOrigin(if (rtlSign < 0) 0.1f else 0.9f, 1f),
-                                animationSpec = tween(140)
-                            ) +
-                            slideOutVertically(tween(160)) { it / 5 },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .navigationBarsPadding()
-                            .padding(end = 14.dp, bottom = 74.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier.widthIn(min = 196.dp, max = 230.dp),
-                            shape = RoundedCornerShape(22.dp),
-                            color = colors.surfaceCard,
-                            border = BorderStroke(1.dp, colors.dividerSubtle),
-                            shadowElevation = 12.dp
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.nav_more_menu),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colors.textSecondary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Surface(
-                                        onClick = { showMorePopover = false; showCustomizeBarDialog = true },
-                                        shape = CircleShape,
-                                        color = colors.surfaceMintTint,
-                                        modifier = Modifier.wateeraPressBounce(0.92f).size(30.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.nav_customize_bar), tint = colors.primaryEmerald, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                }
-                                HorizontalDivider(color = colors.dividerSubtle)
-                                moreTabs.forEach { tab ->
-                                    val isCurrent = currentRoute == tab.route
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .wateeraPressBounce(0.96f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isCurrent) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent)
-                                            .clickable {
-                                                showMorePopover = false
-                                                navigateTab(tab.route)
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Icon(tab.icon, contentDescription = null, tint = if (isCurrent) colors.primaryEmerald else colors.textPrimary, modifier = Modifier.size(20.dp))
-                                        Text(
-                                            text = stringResource(tab.labelRes),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isCurrent) colors.primaryEmerald else colors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Clean Docked Calm Editorial Bottom Bar with Spring Active Pill
+                    // V8.0 Clean 4-Tab Fixed Bottom Bar (Thumb Zone)
                     Surface(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -613,20 +493,20 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
-                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            barTabs.forEach { tab ->
+                            primaryTabs.forEach { tab ->
                                 val selected = currentRoute == tab.route
                                 val pillColor by animateColorAsState(
-                                    targetValue = if (selected) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent,
-                                    animationSpec = tween(220, easing = WateeraMotionSpecs.CalmEasing),
+                                    targetValue = if (selected) colors.surfaceMintTint else Color.Transparent,
+                                    animationSpec = tween(200, easing = WateeraMotionSpecs.CalmEasing),
                                     label = "tabPill_${tab.route}"
                                 )
                                 val contentColor by animateColorAsState(
                                     targetValue = if (selected) colors.primaryEmerald else colors.textSecondary,
-                                    animationSpec = tween(200),
+                                    animationSpec = tween(180),
                                     label = "tabTint_${tab.route}"
                                 )
                                 val iconScale by animateFloatAsState(
@@ -637,12 +517,9 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .wateeraPressBounce(0.92f)
+                                        .wateeraPressBounce(0.93f)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            showMorePopover = false
-                                            navigateTab(tab.route)
-                                        }
+                                        .clickable { navigateTab(tab.route) }
                                         .padding(vertical = 5.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -651,7 +528,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(pillColor)
-                                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                                            .padding(horizontal = 16.dp, vertical = 4.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -659,7 +536,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                                             contentDescription = stringResource(tab.labelRes),
                                             tint = contentColor,
                                             modifier = Modifier
-                                                .size(21.dp)
+                                                .size(22.dp)
                                                 .graphicsLayer {
                                                     scaleX = iconScale
                                                     scaleY = iconScale
@@ -676,141 +553,7 @@ fun WateeraRootScaffold(shellViewModel: AppShellViewModel, sharedIncomingText: S
                                     )
                                 }
                             }
-                            // "More" Button
-                            val moreActive = showMorePopover || moreTabs.any { it.route == currentRoute }
-                            val morePillColor by animateColorAsState(
-                                targetValue = if (moreActive) colors.surfaceMintTint else androidx.compose.ui.graphics.Color.Transparent,
-                                animationSpec = tween(220, easing = WateeraMotionSpecs.CalmEasing),
-                                label = "morePill"
-                            )
-                            val moreTint by animateColorAsState(
-                                targetValue = if (moreActive) colors.primaryEmerald else colors.textSecondary,
-                                animationSpec = tween(200),
-                                label = "moreTint"
-                            )
-                            val moreRotation by animateFloatAsState(
-                                targetValue = if (showMorePopover) 90f else 0f,
-                                animationSpec = WateeraMotionSpecs.PlayfulSpring,
-                                label = "moreRot"
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .wateeraPressBounce(0.92f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { showMorePopover = !showMorePopover }
-                                    .padding(vertical = 5.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(morePillColor)
-                                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.MoreHoriz,
-                                        contentDescription = stringResource(R.string.nav_more_menu),
-                                        tint = moreTint,
-                                        modifier = Modifier
-                                            .size(21.dp)
-                                            .graphicsLayer { rotationZ = moreRotation }
-                                    )
-                                }
-                                Text(
-                                    text = stringResource(R.string.nav_more_menu),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (moreActive) FontWeight.Bold else FontWeight.Medium,
-                                    color = moreTint,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
                         }
-                    }
-
-                    // Bottom Bar Order Customizer Dialog ("ترتيب الشريط")
-                    if (showCustomizeBarDialog) {
-                        var draftOrder by remember(prefs.navBarOrderCsv) {
-                            mutableStateOf(
-                                (pinnedRoutes + allNavItems.map { it.route }.filter { it !in pinnedRoutes }).distinct()
-                            )
-                        }
-                        AlertDialog(
-                            onDismissRequest = { showCustomizeBarDialog = false },
-                            title = { Text(stringResource(R.string.nav_customize_bar), fontWeight = FontWeight.Bold) },
-                            text = {
-                                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(stringResource(R.string.nav_customize_bar_desc), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                                    Text(stringResource(R.string.nav_in_bar_label), style = MaterialTheme.typography.labelMedium, color = colors.primaryEmerald, fontWeight = FontWeight.Bold)
-                                    draftOrder.forEachIndexed { idx, route ->
-                                        if (idx == 4) {
-                                            Spacer(Modifier.height(4.dp))
-                                            Text(stringResource(R.string.nav_in_more_label), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary, fontWeight = FontWeight.Bold)
-                                        }
-                                        val item = allNavItems.first { it.route == route }
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (idx < 4) colors.surfaceMintTint else colors.surfaceCard,
-                                            border = BorderStroke(1.dp, colors.dividerSubtle)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    Icon(item.icon, null, tint = if (idx < 4) colors.primaryEmerald else colors.textSecondary, modifier = Modifier.size(18.dp))
-                                                    Text(stringResource(item.labelRes), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                                                }
-                                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    IconButton(
-                                                        onClick = {
-                                                            if (idx > 0) {
-                                                                val mutable = draftOrder.toMutableList()
-                                                                val tmp = mutable[idx - 1]
-                                                                mutable[idx - 1] = mutable[idx]
-                                                                mutable[idx] = tmp
-                                                                draftOrder = mutable
-                                                            }
-                                                        },
-                                                        enabled = idx > 0,
-                                                        modifier = Modifier.size(30.dp)
-                                                    ) { Icon(Icons.Rounded.KeyboardArrowUp, null, modifier = Modifier.size(18.dp)) }
-                                                    IconButton(
-                                                        onClick = {
-                                                            if (idx < draftOrder.lastIndex) {
-                                                                val mutable = draftOrder.toMutableList()
-                                                                val tmp = mutable[idx + 1]
-                                                                mutable[idx + 1] = mutable[idx]
-                                                                mutable[idx] = tmp
-                                                                draftOrder = mutable
-                                                            }
-                                                        },
-                                                        enabled = idx < draftOrder.lastIndex,
-                                                        modifier = Modifier.size(30.dp)
-                                                    ) { Icon(Icons.Rounded.KeyboardArrowDown, null, modifier = Modifier.size(18.dp)) }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            confirmButton = {
-                                Button(onClick = {
-                                    shellViewModel.setNavBarOrderCsv(draftOrder.take(4).joinToString(","))
-                                    showCustomizeBarDialog = false
-                                }) { Text(stringResource(R.string.action_save)) }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = {
-                                    shellViewModel.setNavBarOrderCsv("today,calendar,notebook,insights")
-                                    showCustomizeBarDialog = false
-                                }) { Text(stringResource(R.string.nav_reset_order)) }
-                            }
-                        )
                     }
                 }
             }

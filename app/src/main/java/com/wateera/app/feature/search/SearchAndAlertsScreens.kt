@@ -143,8 +143,8 @@ fun GlobalSearchScreen(
                 item {
                     FilterChip(
                         selected = false,
-                        onClick = { onOpenLifeHub(0) },
-                        label = { Text(stringResource(R.string.life_hub)) }
+                        onClick = onOpenPlan,
+                        label = { Text(stringResource(R.string.nav_plan_tab)) }
                     )
                 }
                 item {

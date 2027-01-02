@@ -1,25 +1,28 @@
 package com.wateera.app.core.designsystem
 
 import android.app.Activity
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 
+/**
+ * V8.0 unified look (kept minimal for backwards compatibility with DataStore).
+ */
 enum class WateeraAppLook(
     val id: String,
     val nameEn: String,
@@ -29,56 +32,19 @@ enum class WateeraAppLook(
 ) {
     CALM_DOT_GRID(
         "CALM_DOT_GRID",
-        "Wateera Calm Dot-Grid",
-        "ورق نقطي هادئ (هوية وتيرة)",
-        "Warm ivory dot-grid canvas with crisp hairline cards and calm focus",
-        "خلفية ورقية نقطية هادئة مع بطاقات نقية وتنظيم بصري مريح للعين"
-    ),
-    TACTILE_EDITORIAL(
-        "TACTILE_EDITORIAL",
-        "Tactile Editorial",
-        "التحريري الملموس (الأصلي)",
-        "Signature outlined cards with tactile bottom shadow lip",
-        "بطاقات محدّدة بظل سفلي ملموس (تصميم وتيرة الأصلي)"
-    ),
-    PAPER_JOURNAL(
-        "PAPER_JOURNAL",
-        "Paper Journal",
-        "مظهر الورق والمفكرة",
-        "Warm parchment surfaces with subtle notebook paper lines",
-        "خامات ورقية دافئة مع خطوط دفتر هادئة في كل الشاشات"
-    ),
-    SOFT_MINIMAL(
-        "SOFT_MINIMAL",
-        "Soft Minimal",
-        "عصري ناعم (بدون حواف)",
-        "Clean soft-elevated cards with smooth hairline borders",
-        "بطاقات ناعمة بظلال خفيفة وحواف دائرية هادئة"
-    ),
-    NEO_GLASS(
-        "NEO_GLASS",
-        "Neo-Glass Calm",
-        "زجاجي شفاف هادئ",
-        "Frosted translucent surfaces with crisp accent outlines",
-        "أسطح زجاجية هادئة بإطار لوني ناعم"
-    ),
-    HIGH_CONTRAST(
-        "HIGH_CONTRAST",
-        "High-Contrast Crisp",
-        "تباين عالٍ واضح",
-        "Bold crisp borders for maximum clarity day & night",
-        "حدود واضحة وتباين عالٍ لأفضل قراءة نهاراً وليلاً"
+        "Wateera Calm",
+        "وتيرة الهادئ",
+        "Clean flat surfaces with calm emerald accents and fast rendering",
+        "أسطح هادئة وسريعة مع لمسات زمردية واضحة"
     );
 
     companion object {
-        fun fromId(id: String?): WateeraAppLook =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CALM_DOT_GRID
+        fun fromId(@Suppress("UNUSED_PARAMETER") id: String?): WateeraAppLook = CALM_DOT_GRID
     }
 }
 
-val LocalWateeraColors = staticCompositionLocalOf { SakinaLightColors }
+val LocalWateeraColors = staticCompositionLocalOf { LightWateeraColors }
 val LocalWateeraLook = staticCompositionLocalOf { WateeraAppLook.CALM_DOT_GRID }
-
 
 data class WateeraResponsiveMetrics(
     val horizontalPadding: Dp = 16.dp,
@@ -102,7 +68,7 @@ object WateeraTheme {
 @Composable
 fun WateeraAppTheme(
     themeMode: String = "SYSTEM",
-    accentPreset: String = "WATEERA_SAKINA",
+    accentPreset: String = "WATEERA_EMERALD",
     appLook: String = WateeraAppLook.CALM_DOT_GRID.id,
     isRtl: Boolean = true,
     fontScaleStep: Int = 1,
@@ -115,7 +81,6 @@ fun WateeraAppTheme(
         "LIGHT" -> false
         else -> systemDark
     }
-    val resolvedLook = remember(appLook) { WateeraAppLook.fromId(appLook) }
     val extended = remember(useDark, accentPreset) { resolveWateeraPalette(accentPreset, useDark) }
     val m3Scheme = remember(useDark, extended) {
         if (useDark) {
@@ -175,7 +140,7 @@ fun WateeraAppTheme(
     }
     CompositionLocalProvider(
         LocalWateeraColors provides extended,
-        LocalWateeraLook provides resolvedLook,
+        LocalWateeraLook provides WateeraAppLook.fromId(appLook),
         LocalWateeraMetrics provides responsive,
         LocalDensity provides adjustedDensity,
         LocalLayoutDirection provides layoutDirection

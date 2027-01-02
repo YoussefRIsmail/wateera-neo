@@ -1,8 +1,14 @@
-# Wateera (وَتيرة) — v7.7.0 Implementation Status
+# Wateera (وَتيرة) — v8.0.0 Implementation Status
 
-- **Version**: `7.7.0` (`versionCode = 26`) — signed Cloud CI release via GitHub Actions (`YoussefRIsmail/wateera-neo`)
-- **Database**: Room `v4` (`wateera_lifeos_v3.db`) — 100% non-destructive compatibility with `v3.0.0`–`v7.6.0`; no `@Entity` column changes.
-- **Voice-Audit Complete Implementation (`v7.7.0`, transcribed from full 6-minute audio track)**:
+- **Version**: `8.0.0` (`versionCode = 27`) — signed Cloud CI release via GitHub Actions (`YoussefRIsmail/wateera-neo`)
+- **Database**: Room `v4` (`wateera_lifeos_v3.db`) — **zero data loss**; all tables preserved for seamless upgrade from `v3.0.0`–`v7.7.0`.
+- **MIRAS-Inspired Minimalist Re-Architecture (`v8.0.0`)**:
+  - **Phase 1 — Single Fast Identity & De-Bloat:** Unified Light/Dark Emerald+Gold palette (`WateeraColors`, `WateeraTheme`), removed heavy bitmap dot-grid shader (`WateeraComponents`), removed `LifeHubScreen`, `LifeHubViewModel`, and `AdminBroadcastScreen`, and locked **4 fixed thumb-zone tabs** (`Today` · `Plan` · `Progress` · `Account`) in `WateeraNavHost` with zero popups at launch.
+  - **Phase 2 — Today & Batch Capture:** Busy-Thursday **Top-3 Progressive Disclosure** with expandable remaining tasks, one-tap overdue **Carry-Over banner**, unified **Start Focus** action in the Solar Prayer card, and **Batch Add mode** (one task per line, editable preview, quick Morning/Noon/Evening chips) in `QuickCaptureScreen`.
+  - **Phase 3 — Plan, Progress & Focus Cohesion:** Added MIRAS humane encouragement / gentle comeback banner in `InsightsScreen`, instant **Mark Done** completion CTA when a linked Focus session hits `0s`, and removed deprecated LifeHub chip from `GlobalSearchScreen`.
+  - **Phase 4 — Rebuilt Account Screen (`SettingsScreen.kt`):** Reduced from **1,628 lines** to **~375 clean, flat, accessible lines** across **3 groups** (`Account & Sync`, `Prayer & Reminders`, `Appearance, Security & Data`) with auto-refreshing permission states (`ON_RESUME`), `Dispatchers.IO` avatar copy, zero hardcoded colors, and ≥48dp touch targets.
+  - **Phase 5 — Static Verification:** Verified `0` missing `R.string.*` references, `0` force-unwraps (`!!`), `0` `GlobalScope`, `0` `#000000` violations, and 100% EN/AR string parity.
+- **Voice-Audit Complete Implementation (`v7.7.0`)**:
   - **Solar Prayer Arc RTL Direction Fix (`TodayScreen`):** Mirrored `startX`/`endX` when Arabic RTL is active so the sun path flows **RIGHT → LEFT** (`الفجر → العشاء`) in exact alignment with the labels.
   - **Calendar Vertical Scroll Fix (`CalendarScreen`):** Replaced blocking `detectTransformGestures` with two-finger-only pinch detection (`awaitPointerEventScope`) so single-finger vertical scrolling works smoothly.
   - **Focus Timer Calm Seconds & Optional Tick Sound (`FocusScreen`):** Kept minutes steady and animated only the changing seconds digits, plus added an opt-in **Timer Tick Sound** toggle (`ToneGenerator`, OFF by default, safely released in `DisposableEffect`).

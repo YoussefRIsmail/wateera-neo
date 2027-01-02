@@ -110,6 +110,14 @@ fun QuickCaptureScreen(
         )
     }
 
+    val context = LocalContext.current
+    var batchMode by remember { mutableStateOf(false) }
+    var batchText by remember { mutableStateOf("") }
+    val batchLines = remember(batchText) {
+        batchText.lines().map { it.trim() }.filter { it.isNotBlank() }
+    }
+    val batchSavedFmt = stringResource(R.string.capture_saved_batch)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -117,7 +125,101 @@ fun QuickCaptureScreen(
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        val context = LocalContext.current
+        WateeraDetailTopBar(stringResource(R.string.quick_capture), onBack, onOpenSearch, onOpenNotifications)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !batchMode,
+                onClick = { batchMode = false },
+                label = { Text(stringResource(R.string.capture_single_mode)) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
+            )
+            FilterChip(
+                selected = batchMode,
+                onClick = { batchMode = true },
+                label = { Text(stringResource(R.string.capture_batch_mode)) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primaryEmerald, selectedLabelColor = colors.onPrimaryEmerald)
+            )
+        }
+        // Quick Zero-Keyboard Time Presets (Morning / Noon / Evening)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                R.string.capture_time_morning to "08:00",
+                R.string.capture_time_noon to "13:00",
+                R.string.capture_time_evening to "19:00"
+            ).forEach { (labelRes, timeStr) ->
+                FilterChip(
+                    selected = dueTimeLabel == timeStr,
+                    onClick = { dueTimeLabel = if (dueTimeLabel == timeStr) "" else timeStr },
+                    label = { Text(stringResource(labelRes)) }
+                )
+            }
+        }
+        if (batchMode) {
+            WateeraOutlinedCard(cornerRadius = 18.dp) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = batchText,
+                        onValueChange = { batchText = it },
+                        placeholder = { Text(stringResource(R.string.capture_batch_hint)) },
+                        minLines = 5,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (batchLines.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.capture_preview_title, batchLines.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.primaryEmerald
+                        )
+                        batchLines.forEachIndexed { idx, line ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = colors.surfaceMintTint,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("${idx + 1}. $line", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                                    IconButton(
+                                        onClick = {
+                                            val updated = batchLines.toMutableList().apply { removeAt(idx) }
+                                            batchText = updated.joinToString("\n")
+                                        },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_delete), tint = colors.dangerMuted, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                        WateeraPillButton(
+                            text = stringResource(R.string.capture_save_all, batchLines.size),
+                            onClick = {
+                                batchLines.forEach { line ->
+                                    viewModel.saveCapture(
+                                        title = line,
+                                        moduleType = ItemModuleType.TASK.name,
+                                        lifeArea = lifeArea,
+                                        priority = priority,
+                                        recurrence = recurrence,
+                                        notes = "",
+                                        dueEpochDay = dueEpochDay,
+                                        dueTimeLabel = dueTimeLabel,
+                                        reminderLabel = reminderLabel
+                                    )
+                                }
+                                Toast.makeText(context, String.format(batchSavedFmt, batchLines.size), Toast.LENGTH_SHORT).show()
+                                onBack()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            filled = true
+                        )
+                    }
+                }
+            }
+        } else {
         val voiceUnavailableMsg = stringResource(R.string.voice_capture_unavailable)
         val voicePromptMsg = stringResource(R.string.voice_capture_prompt)
         val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -129,7 +231,6 @@ fun QuickCaptureScreen(
                 }
             }
         }
-        WateeraDetailTopBar(stringResource(R.string.quick_capture), onBack, onOpenSearch, onOpenNotifications)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.new_quick_capture_item), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary, modifier = Modifier.weight(1f))
             WateeraIconCircleButton(
@@ -181,6 +282,7 @@ fun QuickCaptureScreen(
                     onBack()
                 }
             }, filled = true, modifier = Modifier.weight(1.35f))
+        }
         }
     }
 }
